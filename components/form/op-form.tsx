@@ -1,0 +1,171 @@
+"use client";
+
+import { useTranslations } from "next-intl";
+import { useRouter } from "next/navigation";
+import { useRef, useState, type FormEvent } from "react";
+import { Button, type ButtonVariant } from "@/components/ui/button";
+import { Notice } from "@/components/ui/primitives";
+import { callApi } from "./api";
+import { Field } from "./field";
+import type { ApiError, FieldSpec, UploadedFile } from "./types";
+
+type Values = Record<string, unknown>;
+
+export function initialValues(fields: FieldSpec[]): Values {
+  return Object.fromEntries(
+    fields.map((field) => [
+      field.name,
+      field.defaultValue ??
+        (field.type === "checkbox" ? false : field.type === "multiselect" || field.type === "files" ? [] : field.type === "scores" ? {} : ""),
+    ]),
+  );
+}
+
+export function isVisible(field: FieldSpec, values: Values): boolean {
+  return !field.showWhen || field.showWhen.in.includes(String(values[field.showWhen.field] ?? ""));
+}
+
+/** Turns form state into the JSON the API expects. Empty answers are left out. */
+export function toBody(fields: FieldSpec[], values: Values): Values {
+  const body: Values = {};
+  for (const field of fields) {
+    if (!isVisible(field, values)) continue;
+    const value = values[field.name];
+    if (field.type === "files") body[field.name] = ((value as UploadedFile[]) ?? []).map((file) => file.id);
+    else if (value !== "" && value !== undefined) body[field.name] = typeof value === "string" ? value.trim() : value;
+  }
+  return body;
+}
+
+export function OpForm({
+  action,
+  method = "POST",
+  fields,
+  submitLabel,
+  submitVariant = "primary",
+  extra,
+  success,
+  redirectTo,
+  draft,
+  resetOnSuccess = false,
+  note,
+  followUrl = false,
+}: {
+  action: string;
+  method?: string;
+  fields: FieldSpec[];
+  submitLabel: string;
+  submitVariant?: ButtonVariant;
+  extra?: Values;
+  success?: string;
+  /** May contain {id}, replaced from the API response. */
+  redirectTo?: string;
+  draft?: { label: string; success: string };
+  resetOnSuccess?: boolean;
+  note?: string;
+  /** Sends the browser to `url` from the response, used for hosted checkout. */
+  followUrl?: boolean;
+}) {
+  const t = useTranslations("ui");
+  const router = useRouter();
+  const [values, setValues] = useState<Values>(() => initialValues(fields));
+  const [error, setError] = useState<ApiError | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"submit" | "draft" | null>(null);
+  const summary = useRef<HTMLDivElement>(null);
+
+  async function send(intent: "submit" | "draft") {
+    setBusy(intent);
+    setError(null);
+    setDone(null);
+    const result = await callApi<{ id?: string; url?: string }>(action, {
+      method,
+      body: { ...extra, ...toBody(fields, values), ...(draft ? { intent } : {}) },
+      offline: t("offline"),
+      unexpected: t("unexpected"),
+    });
+    if (!result.ok) {
+      setBusy(null);
+      setError(result.error);
+      requestAnimationFrame(() => summary.current?.focus());
+      return;
+    }
+    if (intent === "draft" && draft) {
+      setBusy(null);
+      setDone(draft.success);
+      return;
+    }
+    if (followUrl && result.data.url) {
+      window.location.assign(result.data.url);
+      return;
+    }
+    if (redirectTo) {
+      router.push(redirectTo.replace("{id}", String(result.data.id ?? "")));
+      router.refresh();
+      return;
+    }
+    setBusy(null);
+    setDone(success ?? t("saved"));
+    if (resetOnSuccess) setValues(initialValues(fields));
+    router.refresh();
+    requestAnimationFrame(() => summary.current?.focus());
+  }
+
+  function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    void send("submit");
+  }
+
+  const visible = fields.filter((field) => isVisible(field, values));
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-6">
+      <div ref={summary} tabIndex={-1} className="outline-none">
+        {error ? (
+          <Notice tone="negative" role="alert" title={error.message}>
+            {error.fields && Object.keys(error.fields).length > 0 ? (
+              <ul className="list-disc pl-5">
+                {Object.entries(error.fields).map(([name, message]) => (
+                  <li key={name}>
+                    {fields.find((field) => field.name === name)?.label ?? name}: {message}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+          </Notice>
+        ) : done ? (
+          <Notice tone="positive" role="status" title={done} />
+        ) : null}
+      </div>
+      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
+        {visible.map((field) => (
+          <div key={field.name} className={field.half ? "" : "sm:col-span-2"}>
+            {field.section ? (
+              <div className="mb-5 border-t border-line pt-6">
+                <h3 className="heading text-[1.1875rem]">{field.section.title}</h3>
+                {field.section.intro ? <p className="mt-1 max-w-[66ch] text-sm text-soft">{field.section.intro}</p> : null}
+              </div>
+            ) : null}
+            <Field
+              spec={field}
+              value={values[field.name]}
+              error={error?.fields?.[field.name]}
+              onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+            />
+          </div>
+        ))}
+      </div>
+      {note ? <p className="max-w-[66ch] text-sm text-soft">{note}</p> : null}
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" variant={submitVariant} loading={busy === "submit"} disabled={busy !== null} loadingLabel={t("working")}>
+          {submitLabel}
+        </Button>
+        {draft ? (
+          <Button type="button" variant="secondary" loading={busy === "draft"} disabled={busy !== null} loadingLabel={t("working")} onClick={() => void send("draft")}>
+            {draft.label}
+          </Button>
+        ) : null}
+      </div>
+    </form>
+  );
+}

@@ -1,0 +1,47 @@
+const site = {
+  name: "MAD.",
+  descriptor: "Model Agencies Directory",
+  tagline: "Transparency. Reputation. Accountability.",
+  lockupAlt: "MAD. Model Agencies Directory by VÈLISHE Model Management",
+  metaTitle: "MAD. | Model Agencies Directory",
+  metaDescription:
+    "An independent professional directory for the modelling industry. Evidence-backed reviews of agencies, and of professional conduct, checked before they are published.",
+  skip: "Skip to content",
+  nav: {
+    label: "Main",
+    menu: "Menu",
+    close: "Close",
+    directory: "Directory",
+    how: "How it works",
+    membership: "Membership",
+    trust: "Trust and safety",
+    about: "About",
+    signIn: "Sign in",
+    apply: "Apply",
+    member: "My MAD.",
+  },
+  footer: {
+    founder: "by VÈLISHE MODEL MANAGEMENT",
+    independence: "MAD. applies the same rules to VÈLISHE and its partners as to everyone else.",
+    theme: "Appearance",
+    light: "Light",
+    dark: "Dark",
+    system: "Match device",
+    explore: "Explore",
+    rules: "Policies",
+    cookies: "Cookie choices",
+  },
+  notFound: {
+    title: "This page is not here",
+    body: "The address may have changed, or the page may only be visible to certain members.",
+    home: "Go to the home page",
+    directory: "Search the directory",
+  },
+  error: {
+    title: "This page could not be loaded",
+    body: "Try again. If it keeps happening, contact support and quote the reference below.",
+    retry: "Try again",
+    reference: "Reference: {digest}",
+  },
+};
+export default site;

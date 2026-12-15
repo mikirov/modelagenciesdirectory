@@ -2,7 +2,7 @@
 
 Source brief: `docs/SPEC.md` (MAD. Website Generation & Implementation Specification). Section numbers below (§) refer to it.
 Reference project: `modeling-portfolio` (velishe.vercel.app).
-Status: **draft, waiting for the decisions in section 2.**
+Status: **approved on 15 December 2026. Build in progress.**
 
 ---
 
@@ -22,15 +22,16 @@ All three call the same server-side rules. A versioned JSON API at `/api/v1` use
 
 ---
 
-## 2. Decisions needed from you
+## 2. Decisions
 
-### Before building starts
+### Made on 15 December 2026
 
-| # | Decision | Proposed default |
+| # | Decision | Answer |
 |---|---|---|
+| D0 | How to proceed | Build all checkpoints. Stop before pushing or deploying. |
 | D1 | Where the database lives | A new Railway project, separate from `velishe`. MAD. will hold identity documents, minors' data and reviews of agencies, possibly including VÈLISHE. Keeping it apart supports the independence rule (§1, principle 5). |
-| D2 | Stripe products | Four monthly EUR prices (section 8). Either you paste the IDs or a script creates them in your sandbox. |
-| D3 | Local Agency base fee (§23.3) | Stays unconfirmed. Local agencies can claim a profile and be approved, but checkout shows "pricing to be confirmed". |
+| D2 | Stripe products | Created by a script, `bun run stripe:setup`, run once with the sandbox key. |
+| D3 | Local Agency fee (§23.3) | Local agencies pay only the €9.95 Verified Agency subscription. There is no €5.99 base fee. |
 
 ### Before launch (the build continues without them)
 
@@ -90,9 +91,9 @@ Each of these is a setting in `/admin/settings`. While it is empty, the feature 
 ### Logo
 The asset pack says the artwork must not be redrawn, re-typeset or re-spaced. The site follows that:
 - The **full lockup** is used unaltered on the home page, sign-in, loading and share images.
-- The artwork's background is `#F5F2EB`, while the spec's Warm Ivory is `#F6F2EB`. To avoid a visible box, the lettering is extracted from the master PNG with a transparent background. The letter shapes don't change.
+- The artwork's background drifts between `#F5F2EB` at the edges and `#F6F2EB` in the middle. To avoid a visible box, the lettering is extracted from the master PNG with a transparent background (`scripts/extract-brand.py`). The letter shapes don't change.
 - The same extraction, recoloured to ivory, gives the dark theme its logo.
-- **Please confirm:** the header and browser-tab icon need a small mark. I plan to crop "MAD." from your master file. The pack says the VÈLISHE signature stays in every asset, and the full lockup is unreadable at 32 px.
+- **Please confirm:** the header uses "MAD." cropped from your master file, and the browser-tab icon uses its "M". The pack says the VÈLISHE signature stays in every asset, but the full lockup is unreadable at those sizes.
 
 ### Colour contrast
 Two spec colours miss the WCAG 2.2 AA minimum of 4.5:1 for normal text on Warm Ivory:
@@ -105,7 +106,7 @@ Two spec colours miss the WCAG 2.2 AA minimum of 4.5:1 for normal text on Warm I
 | **Added:** Deep Grey `#6B6257` | 5.4:1 | Secondary text in the light theme |
 | **Added:** Deep Gold `#7D6740` | 4.8:1 | Small accent text in the light theme |
 
-On Obsidian, the original Muted Grey (5.0:1) and Champagne Gold (7.1:1) both pass, so the dark theme uses them as specified.
+On Obsidian, Muted Grey (5.0:1) and Champagne Gold (7.1:1) both pass. The dark theme uses a slightly lighter grey, `#A0968A` (6.5:1), for small text so it stays comfortable to read.
 
 ---
 
@@ -183,9 +184,9 @@ Claim          submitted > under review > approved | rejected | information requ
 | Freelance Model membership | €5.99 / month | `STRIPE_PRICE_FREELANCE_MODEL` |
 | Represented Model membership | €5.99 / month | `STRIPE_PRICE_REPRESENTED_MODEL` |
 | Mother Agency membership | €5.99 / month | `STRIPE_PRICE_MOTHER_AGENCY` |
-| Verified Agency add-on | €9.95 / month | `STRIPE_PRICE_VERIFIED_AGENCY` |
+| Verified Agency (local agencies) | €9.95 / month | `STRIPE_PRICE_VERIFIED_AGENCY` |
 
-Either a `price_…` or a `prod_…` ID works. For a product ID, the site uses that product's default price. At start-up it checks the amount, currency and interval against this table and refuses to open checkout on a mismatch.
+The setup script gives each price a fixed lookup key, so the site finds them without any IDs. The settings above are optional overrides and accept a `price_…` or a `prod_…` ID. Before opening checkout, the site checks the amount, currency and interval against this table and refuses on a mismatch.
 
 ### Flow
 1. Checkout opens only for an approved applicant, and the server chooses the price from the approved role.

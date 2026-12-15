@@ -1,0 +1,36 @@
+import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+const isProduction = process.env.NODE_ENV === "production";
+
+// Content-Security-Policy is set per request in proxy.ts because it needs a nonce.
+const securityHeaders = [
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), browsing-topics=()" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+  ...(isProduction ? [{ key: "Strict-Transport-Security", value: "max-age=63072000" }] : []),
+];
+
+const privateHeaders = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+  { key: "Cache-Control", value: "private, no-store" },
+];
+
+const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  // Brand images are already sized and member images are served by the app itself.
+  images: { unoptimized: true },
+  async headers() {
+    return [
+      { source: "/(.*)", headers: securityHeaders },
+      { source: "/app/:path*", headers: privateHeaders },
+      { source: "/admin/:path*", headers: privateHeaders },
+      { source: "/guardian/:path*", headers: privateHeaders },
+      { source: "/api/:path*", headers: privateHeaders },
+    ];
+  },
+};
+
+export default createNextIntlPlugin("./lib/i18n/request.ts")(nextConfig);

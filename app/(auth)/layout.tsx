@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Lockup, Mark } from "@/components/site/logo";
+import { NotOpen } from "@/components/site/not-open";
+import { isConfigured } from "@/lib/env";
 
 export const metadata = { robots: { index: false } };
 
@@ -14,7 +16,7 @@ export default async function AuthLayout({ children }: { children: ReactNode }) 
       </div>
       <main id="content" tabIndex={-1} className="flex flex-col justify-center px-5 py-12 outline-none sm:px-12 lg:px-20">
         <Link href="/" className="mb-12 self-start lg:hidden"><Mark className="h-7" alt={t("metaTitle")} /></Link>
-        <div className="w-full max-w-md">{children}</div>
+        <div className="w-full max-w-md">{isConfigured() ? children : <NotOpen />}</div>
       </main>
     </div>
   );

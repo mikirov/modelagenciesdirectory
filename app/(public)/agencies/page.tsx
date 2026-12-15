@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { AgencySearch } from "@/components/directory/agency-search";
+import { NotOpen } from "@/components/site/not-open";
 import { PageHeader } from "@/components/ui/primitives";
+import { isConfigured } from "@/lib/env";
 import type { Query } from "@/lib/ui/query";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Query> }): Promise<Metadata> {
@@ -12,6 +14,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
 }
 
 export default async function DirectoryPage({ searchParams }: { searchParams: Promise<Query> }) {
+  if (!isConfigured()) return <div className="mx-auto max-w-[84rem] px-5 py-16 md:px-10"><NotOpen directory /></div>;
   const t = await getTranslations("directory");
   return (
     <div className="mx-auto max-w-[84rem] px-5 py-12 md:px-10 md:py-16">

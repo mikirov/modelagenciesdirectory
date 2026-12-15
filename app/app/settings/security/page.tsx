@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { AuthForm } from "@/components/auth/auth-form";
 import { SessionActions, TwoFactorPanel } from "@/components/auth/security-panels";
 import { SettingsTabs } from "@/components/site/settings-tabs";
+import { ButtonLink } from "@/components/ui/button";
 import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { getAuth } from "@/lib/auth/server";
 import { requireActor } from "@/lib/auth/session";
@@ -31,15 +32,18 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
     getAuth().api.getSession({ headers: await headers() }),
   ]);
   const sessions = await getDb().select().from(schema.sessions).where(eq(schema.sessions.userId, actor.userId)).orderBy(desc(schema.sessions.createdAt)).limit(20);
+  const methods = (await getDb().select({ id: schema.accounts.providerId }).from(schema.accounts).where(eq(schema.accounts.userId, actor.userId))).map((row) => row.id);
+  const hasPassword = methods.includes("credential");
+  const providers = methods.filter((id) => id !== "credential").map((id) => (id === "google" ? "Google" : "Apple")).join(" / ");
   return (
     <>
       <PageHeader title={s("title")} />
       <SettingsTabs current="security" />
       <div className="space-y-6">
         {required && !actor.twoFactorEnabled ? <Notice tone="caution" title={s("required")} /> : null}
-        <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}><TwoFactorPanel enabled={actor.twoFactorEnabled} /></Panel>
+        <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
         <Panel title={t("security.passwordTitle")}>
-          <div className="max-w-md">
+          {hasPassword ? <div className="max-w-md">
             <AuthForm
               endpoint="/change-password" submitLabel={t("security.changePassword")} extra={{ revokeOtherSessions: true }}
               done={{ title: t("security.passwordChanged"), body: "" }}
@@ -48,7 +52,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
                 { name: "newPassword", label: t("newPassword"), help: t("passwordHelp"), type: "password", autoComplete: "new-password", required: true },
               ]}
             />
-          </div>
+          </div> : (
+            <Notice title={t("social.noPasswordTitle", { providers })} actions={<ButtonLink variant="secondary" href="/forgot-password">{t("social.addPassword")}</ButtonLink>}>{t("social.noPasswordBody")}</Notice>
+          )}
         </Panel>
         <Panel title={t("security.sessionsTitle")} intro={t("security.sessionsBody")}>
           <ul className="mb-6 divide-y divide-line border-y border-line">

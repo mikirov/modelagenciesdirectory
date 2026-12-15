@@ -3,8 +3,10 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
+import { SocialButtons } from "@/components/auth/social-buttons";
 import { safeNext } from "@/lib/auth/next-path";
 import { getActor } from "@/lib/auth/session";
+import { enabledProviders } from "@/lib/auth/social";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("auth.signUp"))("title") };
@@ -18,6 +20,14 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
     <>
       <h1 className="display text-[2.5rem]">{t("signUp.title")}</h1>
       <p className="mb-8 mt-4 text-soft">{t("signUp.intro")}</p>
+      <SocialButtons
+        providers={enabledProviders()} next={next} signUp
+        terms={t.rich("social.terms", {
+          providers: enabledProviders().map((provider) => (provider === "google" ? "Google" : "Apple")).join(" / "),
+          terms: (chunks) => <Link className="link" href="/legal/terms">{chunks}</Link>,
+          privacy: (chunks) => <Link className="link" href="/legal/privacy">{chunks}</Link>,
+        })}
+      />
       <AuthForm
         endpoint="/sign-up/email" submitLabel={t("signUp.submit")} extra={{ callbackURL: next }}
         done={{ title: t("signUp.doneTitle"), body: t("signUp.doneBody") }}

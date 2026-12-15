@@ -10,6 +10,10 @@ import { audit } from "@/lib/domain/audit";
 import { requireEnv, siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
+import { sessionAllowed, socialConfig } from "./social";
+
+/** We only need to know who someone is, so nothing that opens their Google or Apple account is kept. */
+const withoutTokens = async () => ({ data: { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } });
 
 function createAuth() {
   const db = getDb();
@@ -24,6 +28,10 @@ function createAuth() {
         verification: schema.verifications, twoFactor: schema.twoFactors, rateLimit: schema.authRateLimits,
       },
     }),
+    socialProviders: socialConfig(),
+    // Apple returns people with a form sent from its own site.
+    trustedOrigins: ["https://appleid.apple.com"],
+    onAPIError: { errorURL: `${siteUrl()}/sign-in` },
     session: { expiresIn: 60 * 60 * 24 * 14, updateAge: 60 * 60 * 24, freshAge: 60 * 15 },
     emailAndPassword: {
       enabled: true,
@@ -56,6 +64,7 @@ function createAuth() {
       max: 60,
       customRules: {
         "/sign-in/email": { window: 300, max: 10 },
+        "/sign-in/social": { window: 300, max: 20 },
         "/sign-up/email": { window: 3600, max: 10 },
         "/request-password-reset": { window: 3600, max: 5 },
         "/send-verification-email": { window: 3600, max: 5 },
@@ -65,12 +74,14 @@ function createAuth() {
     },
     hooks: {
       before: createAuthMiddleware(async (ctx) => {
-        if (ctx.path === "/sign-up/email" && ctx.body?.acceptTerms !== true) {
+        const creates = ctx.path === "/sign-up/email" || (ctx.path === "/sign-in/social" && ctx.body?.requestSignUp === true);
+        if (creates && ctx.body?.acceptTerms !== true) {
           throw new APIError("BAD_REQUEST", { code: "TERMS_REQUIRED", message: "Terms must be accepted" });
         }
       }),
     },
     databaseHooks: {
+      account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
       user: {
         create: {
           after: async (user) => {
@@ -84,18 +95,22 @@ function createAuth() {
           },
         },
         update: {
-          after: async (user) => {
+          after: async (user, ctx) => {
             // Better Auth also calls this for name changes, so check what was stored.
             const [row] = await db.select({ on: schema.users.twoFactorEnabled }).from(schema.users).where(eq(schema.users.id, user.id));
+            // This route changes the account only when the second step is first turned on.
+            // Devices that signed in without it are signed out; this one gets a new session next.
+            if (row?.on && ctx?.path === "/two-factor/verify-totp") await db.delete(schema.sessions).where(eq(schema.sessions.userId, user.id));
             await audit(db, { actorId: user.id, action: "account.update", entityType: "user", entityId: user.id, details: { twoFactor: row?.on === true } });
           },
         },
       },
       session: {
         create: {
-          before: async (session) => {
-            const [user] = await db.select({ suspendedAt: schema.users.suspendedAt }).from(schema.users).where(eq(schema.users.id, session.userId));
+          before: async (session, ctx) => {
+            const [user] = await db.select({ suspendedAt: schema.users.suspendedAt, twoFactor: schema.users.twoFactorEnabled }).from(schema.users).where(eq(schema.users.id, session.userId));
             if (user?.suspendedAt) throw new APIError("FORBIDDEN", { code: "SUSPENDED", message: "Account suspended" });
+            if (!sessionAllowed(ctx?.path, user?.twoFactor === true)) throw new APIError("FORBIDDEN", { code: "TWO_FACTOR_REQUIRED", message: "Use your password and code" });
           },
         },
       },

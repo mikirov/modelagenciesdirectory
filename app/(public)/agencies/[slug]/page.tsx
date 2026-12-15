@@ -8,10 +8,11 @@ import { getDb } from "@/lib/db";
 import { agencyBySlug } from "@/lib/domain/agencies";
 import { countryName } from "@/lib/domain/countries";
 import { publishedReviews } from "@/lib/domain/published-reviews";
+import { isConfigured } from "@/lib/env";
 import { can } from "@/lib/permissions/check";
 
 type Props = { params: Promise<{ slug: string }> };
-const load = cache(async (slug: string) => agencyBySlug(getDb(), slug, await getSettings()));
+const load = cache(async (slug: string) => (isConfigured() ? agencyBySlug(getDb(), slug, await getSettings()) : null));
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const agency = await load((await params).slug);

@@ -1,0 +1,146 @@
+/**
+ * A small stand-in for the parts of Stripe MAD. uses, for automated tests.
+ * It keeps products, prices, customers and subscriptions in memory, shows a
+ * hosted "payment page", and sends signed webhooks like Stripe does.
+ */
+import { createHmac, randomUUID } from "node:crypto";
+import { createServer, type IncomingMessage, type Server } from "node:http";
+
+type Json = Record<string, unknown>;
+const id = (prefix: string) => `${prefix}_${randomUUID().replaceAll("-", "").slice(0, 16)}`;
+
+/** Stripe sends nested form fields, such as line_items[0][price]. */
+function decode(body: string): Json {
+  const root: Json = {};
+  for (const [key, value] of new URLSearchParams(body)) {
+    const path = key.replaceAll("]", "").split("[");
+    let node = root as Record<string, unknown>;
+    path.forEach((part, index) => {
+      if (index === path.length - 1) node[part] = value;
+      else node = (node[part] ??= {}) as Record<string, unknown>;
+    });
+  }
+  return root;
+}
+const read = (request: IncomingMessage) => new Promise<string>((resolve) => {
+  let data = "";
+  request.on("data", (chunk) => (data += chunk)).on("end", () => resolve(data));
+});
+
+export class FakeStripe {
+  prices: Json[] = [];
+  customers = new Map<string, Json>();
+  subscriptions = new Map<string, Json>();
+  sessions = new Map<string, Json>();
+  invoices: Json[] = [];
+  refunds: Json[] = [];
+  server: Server;
+
+  constructor(private readonly options: { port: number; secret: string; webhookUrl?: string }) {
+    this.server = createServer(async (request, response) => {
+      const url = new URL(request.url ?? "/", `http://localhost:${options.port}`);
+      const body = decode(await read(request));
+      if (url.pathname.startsWith("/pay/")) return this.paymentPage(url, request.method ?? "GET", response);
+      const result = this.api(request.method ?? "GET", url, body);
+      response.writeHead(result ? 200 : 404, { "content-type": "application/json" });
+      response.end(JSON.stringify(result ?? { error: { type: "invalid_request_error", message: `No such resource: ${url.pathname}` } }));
+    });
+  }
+  listen = () => new Promise<void>((resolve) => this.server.listen(this.options.port, resolve));
+  close = () => new Promise<void>((resolve) => this.server.close(() => resolve()));
+
+  addPrice(lookup_key: string, unit_amount: number, overrides: Json = {}) {
+    const price = { id: id("price"), object: "price", active: true, currency: "eur", unit_amount, lookup_key, product: id("prod"), recurring: { interval: "month", interval_count: 1 }, ...overrides };
+    this.prices.push(price);
+    return price;
+  }
+
+  addSubscription(customer: string, metadata: Json, status = "active", price: Json = this.prices[0] ?? {}): Json {
+    const invoice: Json = { id: id("in"), object: "invoice", customer, status: "paid", total: price.unit_amount, currency: "eur", created: Math.floor(Date.now() / 1000), hosted_invoice_url: null };
+    const subscription: Json = {
+      id: id("sub"), object: "subscription", customer, status, metadata, cancel_at_period_end: false, cancel_at: null, cancellation_details: { reason: null }, latest_invoice: invoice.id,
+      items: { object: "list", data: [{ id: id("si"), object: "subscription_item", current_period_end: Math.floor(Date.now() / 1000) + 30 * 86_400, price }] },
+    };
+    const payment_intent = id("pi");
+    Object.assign(invoice, { parent: { type: "subscription_details", subscription_details: { subscription: subscription.id } }, payments: { object: "list", data: [{ status: "paid", payment: { type: "payment_intent", payment_intent } }] }, payment_intent });
+    this.invoices.unshift(invoice);
+    this.subscriptions.set(subscription.id as string, subscription);
+    return subscription;
+  }
+
+  private api(method: string, url: URL, body: Json): Json | null {
+    const path = url.pathname.replace("/v1/", "");
+    const list = (data: unknown[]) => ({ object: "list", data, has_more: false, url: url.pathname });
+    if (method === "GET" && path === "prices") {
+      const key = url.searchParams.get("lookup_keys[0]");
+      return list(this.prices.filter((price) => price.lookup_key === key && price.active));
+    }
+    if (method === "POST" && path === "products") return { id: id("prod"), object: "product", ...body };
+    if (method === "POST" && path === "prices") return this.addPrice(String(body.lookup_key), Number(body.unit_amount));
+    if (method === "POST" && path === "customers") {
+      const customer = { id: id("cus"), object: "customer", ...body };
+      this.customers.set(customer.id, customer);
+      return customer;
+    }
+    if (method === "POST" && path === "checkout/sessions") {
+      const session: Json = { id: id("cs"), object: "checkout.session", ...body, subscription: null };
+      session.url = `http://localhost:${this.options.port}/pay/${session.id as string}`;
+      this.sessions.set(session.id as string, session);
+      return session;
+    }
+    if (method === "POST" && path === "billing_portal/sessions") return { id: id("bps"), object: "billing_portal.session", url: `http://localhost:${this.options.port}/pay/portal` };
+    if (method === "GET" && path === "invoices") {
+      const sub = url.searchParams.get("subscription");
+      const customer = url.searchParams.get("customer");
+      return list(this.invoices.filter((invoice) => (!customer || invoice.customer === customer) && (!sub || (invoice.parent as { subscription_details: { subscription: string } }).subscription_details.subscription === sub)));
+    }
+    if (method === "GET" && path === "invoice_payments") {
+      const payment = url.searchParams.get("payment[payment_intent]");
+      return list(this.invoices.filter((invoice) => invoice.payment_intent === payment).map((invoice) => ({ id: id("inpay"), object: "invoice_payment", invoice })));
+    }
+    if (method === "POST" && path === "refunds") {
+      const refund = { id: id("re"), object: "refund", status: "succeeded", ...body };
+      this.refunds.push(refund);
+      return refund;
+    }
+    const [, subscriptionId] = path.match(/^subscriptions\/(\w+)$/) ?? [];
+    const subscription = subscriptionId ? this.subscriptions.get(subscriptionId) : undefined;
+    if (subscription) {
+      if (method === "DELETE") Object.assign(subscription, { status: "canceled", cancellation_details: { reason: "cancellation_requested" } });
+      if (method === "POST" && body.cancel_at_period_end !== undefined) subscription.cancel_at_period_end = body.cancel_at_period_end === "true";
+      return subscription;
+    }
+    return null;
+  }
+
+  private async paymentPage(url: URL, method: string, response: import("node:http").ServerResponse) {
+    const session = this.sessions.get(url.pathname.split("/")[2] ?? "");
+    if (!session) {
+      response.writeHead(200, { "content-type": "text/html" });
+      return response.end("<h1>Test payment provider</h1>");
+    }
+    if (method === "POST") {
+      const price = this.prices.find((item) => item.id === (session.line_items as Record<string, Json>)["0"]!.price);
+      const subscription = this.addSubscription(session.customer as string, (session.subscription_data as { metadata: Json }).metadata, "active", price);
+      session.subscription = subscription.id;
+      await this.send("checkout.session.completed", session);
+      response.writeHead(303, { location: session.success_url as string });
+      return response.end();
+    }
+    response.writeHead(200, { "content-type": "text/html" });
+    response.end(`<h1>Test payment provider</h1><form method="post"><button>Pay</button></form><a href="${String(session.cancel_url)}">Back</a>`);
+  }
+
+  /** The exact body and signature header Stripe would send. */
+  sign(type: string, object: Json, eventId = id("evt"), secret = this.options.secret) {
+    const body = JSON.stringify({ id: eventId, object: "event", type, data: { object }, created: Math.floor(Date.now() / 1000), livemode: false });
+    const time = Math.floor(Date.now() / 1000);
+    return { body, signature: `t=${time},v1=${createHmac("sha256", secret).update(`${time}.${body}`).digest("hex")}`, eventId };
+  }
+  async send(type: string, object: Json) {
+    if (!this.options.webhookUrl) return;
+    const { body, signature } = this.sign(type, object);
+    const response = await fetch(this.options.webhookUrl, { method: "POST", body, headers: { "stripe-signature": signature, "content-type": "application/json" } });
+    if (!response.ok) throw new Error(`Webhook answered ${response.status}`);
+  }
+}

@@ -1,0 +1,62 @@
+import { getTranslations } from "next-intl/server";
+import Link from "next/link";
+import { OpButton } from "@/components/form/op-button";
+import { Badge, Notice, Panel } from "@/components/ui/primitives";
+import type { memberships } from "@/lib/db/schema";
+import { ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
+import { priceOf, type Settings } from "@/lib/domain/settings";
+import { dateFormat } from "@/lib/i18n/format";
+import { formatPrice } from "@/lib/i18n/money";
+import type { Actor } from "@/lib/permissions/check";
+import { toneOf } from "@/lib/ui/tones";
+
+export async function MembershipCard({
+  actor, role, membership, settings, returned, forWard,
+}: {
+  actor: Actor; role: MemberRole; membership: typeof memberships.$inferSelect | undefined; settings: Settings; returned?: string;
+  /** Set when a guardian manages the membership of a young member. */
+  forWard?: { userId: string; name: string };
+}) {
+  const product = ROLE_PRODUCT[role];
+  const price = priceOf(settings, product);
+  const [t, labels, format] = await Promise.all([getTranslations("membership"), getTranslations("labels"), dateFormat(actor)]);
+  const status = price === 0 ? "active" : (membership?.status ?? "none");
+  const confirming = returned === "done" && (status === "pending" || status === "none");
+  const open = status === "none" || status === "pending" || ["cancelled", "expired", "refunded"].includes(status);
+  const features = t.raw(`features.${role}`) as string[];
+  const body = { product, ...(forWard ? { forUserId: forWard.userId } : {}) };
+  return (
+    <Panel
+      title={forWard ? t("forWard", { name: forWard.name }) : labels(`product.${product}`)}
+      actions={<Badge tone={toneOf(status)}>{labels(`membership.${confirming ? "pending" : status === "pending" ? "none" : status}`)}</Badge>}
+    >
+      <div className="grid gap-x-14 gap-y-8 md:grid-cols-[1fr_1.2fr]">
+        <div>
+          <p className="figures heading text-[1.75rem]">{price === null ? "" : price === 0 ? t("free") : t("price", { price: formatPrice(price) })}</p>
+          <p className="mt-5 font-semibold">{t("includes")}</p>
+          <ul className="mt-2 space-y-1.5">{features.map((feature) => <li key={feature} className="border-l-2 border-gold pl-3">{feature}</li>)}</ul>
+          {role === "local_agency" ? <p className="mt-5 text-sm text-soft">{t("agencyFree")}</p> : null}
+        </div>
+        <div className="space-y-5">
+          {price === null ? <Notice>{t("unconfirmed")}</Notice> : null}
+          {confirming ? <Notice role="status">{t("confirming")}</Notice> : returned === "cancelled" && open ? <Notice>{t("cancelledCheckout")}</Notice> : null}
+          {status === "past_due" ? <Notice tone="negative">{t("pastDue")}</Notice> : null}
+          {membership?.currentPeriodEnd && ["active", "past_due"].includes(status) ? <p className="figures">{membership.cancelAtPeriodEnd ? t("ends", { date: format.date(membership.currentPeriodEnd) }) : t("renews", { date: format.date(membership.currentPeriodEnd) })}</p> : null}
+          {price && open && !confirming ? (
+            actor.isMinor && !forWard ? <Notice>{t("guardianPays")}</Notice> : (
+              <>
+                <div>
+                  <h3 className="font-semibold">{t("termsTitle")}</h3>
+                  <p className="mt-1.5 text-sm text-soft">{t("terms")} <Link className="link" href="/legal/subscriptions">{t("termsLink")}</Link></p>
+                </div>
+                <OpButton action="/api/v1/billing/checkout" body={body} label={status === "none" || status === "pending" ? t("activate") : t("reactivate")} variant="primary" followUrl />
+              </>
+            )
+          ) : null}
+          {["active", "past_due"].includes(status) && price !== 0 && !(actor.isMinor && !forWard) ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t("manage")} followUrl /> : null}
+          <p className="text-sm text-soft">{t("neutral")}</p>
+        </div>
+      </div>
+    </Panel>
+  );
+}

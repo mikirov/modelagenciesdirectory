@@ -1,12 +1,12 @@
 import "server-only";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
-  agencyReviews, applications, financialReports, guardianApprovals, guardianConsents, guardianRelationships, modelPrivate, modelProfiles,
-  professionalRelationships, users, verificationDocuments, verificationRecords,
+  agencyReviews, applications, financialReports, guardianApprovals, guardianConsents, guardianRelationships, memberships, modelPrivate, modelProfiles,
+  professionalRelationships, userRoles, users, verificationDocuments, verificationRecords,
 } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/env";
 import { hashToken, newToken } from "@/lib/files/crypto";
@@ -114,6 +114,8 @@ export async function wardsOf(db: Db, guardianUserId: string) {
     consents: await currentConsents(db, row.relationship.id),
     history: await db.select().from(guardianConsents).where(eq(guardianConsents.guardianRelationshipId, row.relationship.id)).orderBy(desc(guardianConsents.createdAt)).limit(50),
     approvals: await db.select().from(guardianApprovals).where(eq(guardianApprovals.guardianRelationshipId, row.relationship.id)).orderBy(desc(guardianApprovals.createdAt)).limit(50),
+    roles: (await db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, row.relationship.minorUserId), isNull(userRoles.revokedAt)))).map((item) => item.role),
+    memberships: await db.select().from(memberships).where(eq(memberships.userId, row.relationship.minorUserId)),
     applications: await db.select({ id: applications.id, role: applications.role, status: applications.status }).from(applications).where(eq(applications.userId, row.relationship.minorUserId)),
   })));
 }

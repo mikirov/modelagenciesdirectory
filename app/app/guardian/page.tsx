@@ -2,11 +2,12 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { ApprovalSubject } from "@/components/site/approval-subject";
+import { MembershipCard } from "@/components/site/membership-card";
 import { OpButton } from "@/components/form/op-button";
 import { Badge, Notice, PageHeader, Panel, Timeline } from "@/components/ui/primitives";
-import { requireActor } from "@/lib/auth/session";
+import { getSettings, requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
-import { CONSENT_TYPES, REQUIRED_CONSENTS } from "@/lib/domain/constants";
+import { CONSENT_TYPES, REQUIRED_CONSENTS, ROLE_PRODUCT } from "@/lib/domain/constants";
 import { wardsOf } from "@/lib/domain/guardians";
 import { dateFormat } from "@/lib/i18n/format";
 import { toneOf } from "@/lib/ui/tones";
@@ -15,8 +16,8 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("guardian.home"))("title") };
 }
 
-export default async function GuardianHomePage() {
-  const actor = await requireActor();
+export default async function GuardianHomePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
+  const [actor, settings, { checkout }] = await Promise.all([requireActor(), getSettings(), searchParams]);
   const [t, labels, format, wards] = await Promise.all([getTranslations("guardian.home"), getTranslations("labels"), dateFormat(actor), wardsOf(getDb(), actor.userId)]);
   if (wards.length === 0) notFound();
   return (
@@ -61,6 +62,7 @@ export default async function GuardianHomePage() {
                   )}
                 </Panel>
               ) : null}
+              {active ? ward.roles.map((role) => <MembershipCard key={role} actor={actor} role={role} settings={settings} membership={ward.memberships.find((row) => row.product === ROLE_PRODUCT[role])} returned={checkout} forWard={{ userId: relationship.minorUserId, name: ward.name }} />) : null}
               {open ? (
                 <Panel title={t("consents")} intro={t("consentsIntro")}>
                   <ul className="divide-y divide-line">

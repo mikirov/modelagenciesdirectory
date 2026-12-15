@@ -30,6 +30,7 @@ export default defineConfig({
       CRON_SECRET: "browser-tests-only",
       STRIPE_SECRET_KEY: "sk_test_synthetic",
       STRIPE_WEBHOOK_SECRET: "whsec_synthetic",
+      STRIPE_STUB_PORT: "12998",
       SMTP_HOST: "",
     },
   },

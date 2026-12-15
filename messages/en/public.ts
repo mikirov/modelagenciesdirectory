@@ -175,6 +175,7 @@ const publicPages = {
     cities: "Cities",
     countries: "Browse by country",
     all: "All agencies",
+    trail: "You are here",
   },
   notOpen: {
     title: "Registration opens soon",

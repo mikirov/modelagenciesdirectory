@@ -15,7 +15,7 @@ export const legalDrafts: Record<PolicySlug, string[]> = {
   ],
   privacy: [
     "## Who is responsible", "[Legal entity and data protection contact to be confirmed.]",
-    "## What we collect", "Account details, application answers, documents you upload, reviews and replies, financial reports, membership status, and technical records needed for security. Payment card details go directly to Stripe and never reach us.",
+    "## What we collect", "Account details, application answers, documents you upload, reviews and replies, financial reports, membership status, and technical records needed for security. If you sign in with Google or Apple, they tell us your name and email address, and we keep nothing that opens your account there. Payment card details go directly to Stripe and never reach us.",
     "## Why we use it", "To decide on applications, verify relationships, run reviews and disputes, provide reports, manage memberships and keep the service secure. [Legal basis for each purpose to be confirmed.]",
     "## What stays private", "Date of birth, guardian details, identity documents, contracts, invoices, contact details and individual financial reports are never shown to other members. Files are encrypted, and each opening is recorded.",
     "## Who helps us", "Hosting and database in the European Union, payment processing by Stripe, and an email delivery service. [Full list, transfers and safeguards to be confirmed.]",

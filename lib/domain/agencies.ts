@@ -62,7 +62,7 @@ const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
  * Search results depend only on the filters and, when asked for, on published
  * reviews. Nothing about payment is read here, so it cannot affect the order.
  */
-export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Settings): Promise<{ rows: PublicAgency[]; total: number }> {
+export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Settings, exact?: { cityNames: string[] }): Promise<{ rows: PublicAgency[]; total: number }> {
   const counted = sql.join(COUNTED_REVIEW_STATUSES.map((status) => sql`${status}`), sql`, `);
   const reviewCount = sql`(select count(*) from ${agencyReviews} r where r.agency_id = ${agencyProfiles.id} and r.status in (${counted}))`;
   const average = sql`(select avg(s.score) from ${agencyReviews} r join review_scores s on s.agency_review_id = r.id where r.agency_id = ${agencyProfiles.id} and r.status in (${counted}))`;
@@ -70,6 +70,7 @@ export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Set
     eq(agencyProfiles.listed, true),
     filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q))) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
+    exact ? inArray(agencyProfiles.city, exact.cityNames) : undefined,
     filter.city ? ilike(agencyProfiles.city, like(filter.city)) : undefined,
     filter.kind ? eq(agencyProfiles.kind, filter.kind) : undefined,
     filter.market ? sql`${filter.market} = any(${agencyProfiles.markets})` : undefined,

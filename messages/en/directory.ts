@@ -1,4 +1,6 @@
 const directory = {
+  metaTitle: "Model agency directory: search agencies by city and country",
+  metaDescription: "Search model agencies worldwide by country, city and type. See who is verified and how models rate them. Free to browse, and payment never changes the order.",
   title: "Agency directory",
   intro: "Search agencies by name, place and market. Listings are free, and payment never changes the order.",
   search: "Agency or city",
@@ -29,6 +31,7 @@ const directory = {
   average: "{score} out of 5, average of {count, plural, one {# review} other {# reviews}}",
   synthetic: "Synthetic data",
   profile: {
+    metaTitle: "{name}, {city}: model agency reviews and details",
     back: "Back to the directory",
     about: "About",
     noDescription: "The agency has not added a description.",

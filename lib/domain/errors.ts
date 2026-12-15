@@ -1,0 +1,29 @@
+import type errors from "@/messages/en/errors";
+
+export type ErrorCode = keyof typeof errors;
+
+const STATUS: Partial<Record<ErrorCode, number>> = {
+  not_signed_in: 401,
+  not_found: 404,
+  rate_limited: 429,
+  invalid: 422,
+  conflict: 409,
+  already_exists: 409,
+  wrong_state: 409,
+};
+
+/** A refusal with a code the interface can translate. Anything else is a bug. */
+export class DomainError extends Error {
+  readonly status: number;
+  constructor(
+    readonly code: ErrorCode,
+    /** Field name to error code. */
+    readonly fields?: Record<string, ErrorCode>,
+  ) {
+    super(code);
+    this.name = "DomainError";
+    this.status = STATUS[code] ?? (fields ? 422 : 403);
+  }
+}
+
+export const invalidField = (field: string, code: ErrorCode) => new DomainError("invalid", { [field]: code });

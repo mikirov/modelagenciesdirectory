@@ -1,0 +1,124 @@
+/** Shared vocabulary. Safe to import anywhere, including client components. */
+
+export const MEMBER_ROLES = [
+  "freelance_model", "represented_model", "mother_agency", "local_agency", "photographer", "brand_client",
+] as const;
+export type MemberRole = (typeof MEMBER_ROLES)[number];
+
+export const MODEL_ROLES: readonly MemberRole[] = ["freelance_model", "represented_model"];
+export const AGENCY_ROLES: readonly MemberRole[] = ["mother_agency", "local_agency"];
+
+export const STAFF_ROLES = [
+  "super_admin", "membership_reviewer", "verification_reviewer", "content_moderator", "case_reviewer", "billing_admin",
+] as const;
+export type StaffRole = (typeof STAFF_ROLES)[number];
+
+export const APPLICATION_STATUSES = [
+  "draft", "awaiting_guardian", "submitted", "under_review", "info_requested", "approved", "rejected", "withdrawn",
+] as const;
+export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
+
+export const MEMBERSHIP_STATUSES = ["pending", "active", "past_due", "cancelled", "expired", "refunded"] as const;
+export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
+
+/** Each role has one subscription product. Local agencies use the Verified Agency product. */
+export const PRODUCTS = [
+  "freelance_model", "represented_model", "mother_agency", "verified_agency", "photographer", "brand_client",
+] as const;
+export type Product = (typeof PRODUCTS)[number];
+
+export const ROLE_PRODUCT: Record<MemberRole, Product> = {
+  freelance_model: "freelance_model",
+  represented_model: "represented_model",
+  mother_agency: "mother_agency",
+  local_agency: "verified_agency",
+  photographer: "photographer",
+  brand_client: "brand_client",
+};
+
+/**
+ * Monthly prices in euro cents (specification section 13; Local Agency confirmed
+ * 15 December 2026). null means not confirmed: checkout stays closed and no
+ * price is shown. Administrators can change these in settings.
+ */
+export const DEFAULT_PRICES: Record<Product, number | null> = {
+  freelance_model: 599,
+  represented_model: 599,
+  mother_agency: 599,
+  verified_agency: 995,
+  photographer: null,
+  brand_client: null,
+};
+
+/** Fixed Stripe lookup keys, created by `bun run stripe:setup`. */
+export const lookupKey = (product: Product) => `mad_${product}_monthly`;
+
+export const AGENCY_DIMENSIONS = [
+  "financial_transparency", "payment_reliability", "booking_opportunities", "management", "communication",
+  "accommodation", "contract_transparency", "overall_experience",
+] as const;
+export type AgencyDimension = (typeof AGENCY_DIMENSIONS)[number];
+
+/** Professional conduct only. Appearance, body and lifestyle are never rated. */
+export const MODEL_DIMENSIONS = [
+  "professionalism", "punctuality", "communication", "reliability", "work_ethic", "contractual_compliance",
+] as const;
+export type ModelDimension = (typeof MODEL_DIMENSIONS)[number];
+
+export const ALL_DIMENSIONS = [...new Set([...AGENCY_DIMENSIONS, ...MODEL_DIMENSIONS])] as [string, ...string[]];
+
+export const REVIEW_STATUSES = [
+  "draft", "awaiting_guardian", "submitted", "right_of_reply", "published", "disputed", "restricted", "rejected", "removed", "withdrawn",
+] as const;
+export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
+
+/**
+ * Reviews that count towards public averages. A disputed review keeps counting
+ * until it is decided, so a dispute alone cannot remove criticism.
+ */
+export const COUNTED_REVIEW_STATUSES: readonly ReviewStatus[] = ["published", "disputed"];
+
+export const RELATIONSHIP_KINDS = ["representation", "placement", "booking", "photoshoot", "campaign", "other"] as const;
+export type RelationshipKind = (typeof RELATIONSHIP_KINDS)[number];
+
+export const DECISION_STATUSES = ["awaiting_guardian", "pending", "info_requested", "verified", "rejected"] as const;
+export type DecisionStatus = (typeof DECISION_STATUSES)[number];
+
+export const REPORT_STATUSES = [
+  "draft", "awaiting_guardian", "submitted", "under_review", "verified", "disputed", "rejected", "amended",
+] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
+
+export const JOB_CATEGORIES = [
+  "fashion", "commercial", "editorial", "ecommerce", "beauty", "runway", "lookbook", "advertising", "other",
+] as const;
+export type JobCategory = (typeof JOB_CATEGORIES)[number];
+
+export const INVOICE_STATUSES = ["not_invoiced", "invoiced", "partly_paid", "paid"] as const;
+export type InvoiceStatus = (typeof INVOICE_STATUSES)[number];
+
+export const DEDUCTION_CATEGORIES = [
+  "agency_commission", "partner_commission", "accommodation", "composite_cards", "website_fees", "pocket_money", "transport", "other",
+] as const;
+export type DeductionCategory = (typeof DEDUCTION_CATEGORIES)[number];
+
+export const MARKETS = ["fashion", "commercial", "editorial", "ecommerce", "beauty", "runway", "lookbook", "advertising"] as const;
+
+export const FILE_PURPOSES = [
+  "identity", "business", "professional_proof", "guardian", "relationship", "review", "dispute", "financial", "campaign", "claim",
+  "agency_logo", "profile_image",
+] as const;
+export type FilePurpose = (typeof FILE_PURPOSES)[number];
+export const IMAGE_PURPOSES: readonly FilePurpose[] = ["agency_logo", "profile_image"];
+
+export const POLICY_SLUGS = [
+  "terms", "privacy", "cookies", "subscriptions", "reviews", "conduct", "child-safety", "data-requests",
+] as const;
+export type PolicySlug = (typeof POLICY_SLUGS)[number];
+
+export const CONSENT_TYPES = ["account", "data_processing", "profile_visibility", "financial_reports", "reviews"] as const;
+export type ConsentType = (typeof CONSENT_TYPES)[number];
+/** Without these the minor's account cannot exist. The rest are the guardian's choice. */
+export const REQUIRED_CONSENTS: readonly ConsentType[] = ["account", "data_processing"];
+
+export const ADULT_AGE = 18;

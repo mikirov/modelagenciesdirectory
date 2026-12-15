@@ -15,7 +15,8 @@ import reviews from "./reviews";
 import site from "./site";
 import trust from "./trust";
 import ui from "./ui";
+import publicPages from "./public";
 
-const messages = { admin, app, apply, auth, directory, errors, guardian, labels, legal, mail, membership, notifications, profile, reviews, site, trust, ui };
+const messages = { admin, app, apply, auth, directory, errors, guardian, labels, legal, mail, membership, notifications, profile, reviews, site, trust, ui, public: publicPages };
 export default messages;
 export type Messages = typeof messages;

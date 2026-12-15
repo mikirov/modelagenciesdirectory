@@ -40,6 +40,8 @@ def save(name, ink, box, height=None):
     if height:
         img = img.resize((round(img.width * height / img.height), height), Image.LANCZOS)
     img.save(out / name)
+    # Same pixels, lossless, about half the size. Email keeps the PNG.
+    img.save(out / name.replace(".png", ".webp"), lossless=True, quality=100, method=6)
     print(name, img.size)
 
 ys, xs = np.where(alpha > 0.05)
@@ -62,6 +64,7 @@ def icon(path, size, pad, src_name="mark-ink.png"):
 app = out.parent.parent / "app"
 icon(app / "icon.png", 192, 0.14, "m-ink.png")
 (out / "m-ink.png").unlink()
+(out / "m-ink.webp").unlink()
 icon(app / "apple-icon.png", 180, 0.12)
 icon(out / "icon-512.png", 512, 0.12)
 Image.open(src / "png" / "mad_og_image.png").convert("RGB").save(app / "opengraph-image.png", optimize=False)

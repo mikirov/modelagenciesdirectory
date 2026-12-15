@@ -3,7 +3,8 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
-import { siteUrl } from "@/lib/env";
+import { isIndexable, siteUrl } from "@/lib/env";
+import { fontVariables } from "./fonts";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -12,15 +13,19 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl()),
     title: { default: t("metaTitle"), template: "%s | MAD." },
     description: t("metaDescription"),
-    applicationName: "MAD.",
+    applicationName: "MAD. Model Agencies Directory",
     openGraph: { siteName: t("metaTitle"), type: "website", locale: "en" },
     twitter: { card: "summary_large_image" },
+    formatDetection: { telephone: false, address: false, email: false },
+    // Applies to every page: nothing is indexed until the real domain is connected.
+    ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
   };
 }
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   themeColor: "#f6f2eb",
 };
 
@@ -34,7 +39,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const theme = jar.get("mad-theme")?.value;
 
   return (
-    <html lang={locale} data-theme={theme === "dark" || theme === "system" ? theme : "light"}>
+    <html lang={locale} className={fontVariables} data-theme={theme === "dark" || theme === "system" ? theme : "light"}>
       <body>
         <a
           href="#content"

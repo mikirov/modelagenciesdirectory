@@ -24,9 +24,9 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
       ];
 
   return (
-    <header className="border-b border-line">
-      <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-8 px-5 py-4 md:px-10">
-        <Link href="/" className="block shrink-0 py-1">
+    <header className="sticky top-0 z-30 border-b border-line bg-ground lg:static">
+      <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-8 px-5 py-2.5 md:px-10 lg:py-4">
+        <Link href="/" className="block shrink-0 py-2">
           <Mark className="h-6 md:h-7" alt={t("metaTitle")} />
         </Link>
         <nav aria-label={t("nav.label")} className="hidden lg:block">
@@ -48,10 +48,13 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
             </>
           )}
         </div>
-        <NavDrawer
-          groups={[{ items: links }, { items: account }]}
-          labels={{ open: t("nav.menu"), close: t("nav.close"), nav: t("nav.label") }}
-        />
+        <div className="flex items-center gap-5 lg:hidden">
+          <Link href={signedIn ? "/app" : "/sign-up"} className="flex min-h-11 items-center font-medium underline decoration-gold underline-offset-8">{signedIn ? t("nav.member") : t("nav.apply")}</Link>
+          <NavDrawer
+            groups={[{ items: [{ href: "/", label: t("nav.home") }, ...links, { href: "/guides", label: t("nav.guides") }] }, { items: account }]}
+            labels={{ open: t("nav.menu"), close: t("nav.close"), nav: t("nav.label") }}
+          />
+        </div>
       </div>
     </header>
   );
@@ -65,16 +68,18 @@ export async function SiteFooter() {
     { href: "/agencies", label: t("nav.directory") },
     { href: "/how-it-works", label: t("nav.how") },
     { href: "/membership", label: t("nav.membership") },
+    { href: "/trust", label: t("nav.trust") },
+    { href: "/guides", label: t("nav.guides") },
     { href: "/about", label: t("nav.about") },
   ];
   const policies = ["terms", "privacy", "cookies", "subscriptions", "reviews", "conduct", "child-safety", "data-requests"] as const;
   const legal = await getTranslations("legal");
 
   return (
-    <footer className="mt-24 bg-sunken">
+    <footer className="bg-sunken">
       <div className="mx-auto max-w-[84rem] px-5 py-14 md:px-10">
-        <div className="grid gap-12 md:grid-cols-[1.4fr_1fr_1.6fr]">
-          <div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.4fr_1fr_1.6fr] md:gap-12">
+          <div className="col-span-2 md:col-span-1">
             <Mark className="h-9" />
             <p className="heading mt-5 text-[1.1875rem]">{t("tagline")}</p>
             <p className="mt-6 text-sm">{t("footer.founder")}</p>
@@ -84,7 +89,7 @@ export async function SiteFooter() {
             <p id="footer-explore" className="text-sm text-soft">{t("footer.explore")}</p>
             <ul className="mt-3 space-y-1">
               {explore.map((link) => (
-                <li key={link.href}><Link className="inline-block py-1 hover:underline" href={link.href}>{link.label}</Link></li>
+                <li key={link.href}><Link className="inline-block py-1.5 hover:underline" href={link.href}>{link.label}</Link></li>
               ))}
             </ul>
           </nav>
@@ -92,7 +97,7 @@ export async function SiteFooter() {
             <p id="footer-rules" className="text-sm text-soft">{t("footer.rules")}</p>
             <ul className="mt-3 gap-x-8 space-y-1 sm:columns-2">
               {policies.map((slug) => (
-                <li key={slug}><Link className="inline-block py-1 hover:underline" href={`/legal/${slug}`}>{legal(`titles.${slug}`)}</Link></li>
+                <li key={slug}><Link className="inline-block py-1.5 hover:underline" href={`/legal/${slug}`}>{legal(`titles.${slug}`)}</Link></li>
               ))}
             </ul>
           </nav>

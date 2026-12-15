@@ -26,13 +26,17 @@ export function NavDrawer({
 
   return (
     <div className="lg:hidden">
-      <button type="button" onClick={() => ref.current?.showModal()} className="min-h-11 px-1 font-medium">
+      <button type="button" onClick={() => ref.current?.showModal()} className="-mr-1 flex min-h-11 items-center gap-2.5 px-1 font-medium">
         {labels.open}
+        <span aria-hidden className="grid w-5 gap-[5px]"><span className="h-px bg-current" /><span className="h-px bg-current" /></span>
       </button>
       <dialog
         ref={ref}
         aria-label={labels.nav}
-        className="m-0 ml-auto h-dvh max-h-none w-[min(22rem,100vw)] max-w-none bg-ground text-ink"
+        className="drawer m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none overscroll-contain bg-ground text-ink"
+        onClick={(event) => {
+          if (event.target === ref.current) ref.current?.close();
+        }}
       >
         <div className="flex min-h-full flex-col px-6 pb-10 pt-4">
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 self-end font-medium">

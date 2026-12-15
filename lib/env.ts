@@ -9,10 +9,21 @@ export function siteUrl(): string {
   return "http://localhost:3000";
 }
 
-/** True only for the live site, not for previews or local builds. */
-export function isLiveSite(): boolean {
-  return process.env.VERCEL_ENV === "production";
+/**
+ * Search engines are invited only on the real domain. Previews and the
+ * *.vercel.app address stay out of results, so they cannot compete with it.
+ */
+export function isIndexable(): boolean {
+  if (process.env.VERCEL && process.env.VERCEL_ENV !== "production") return false;
+  const host = new URL(siteUrl()).hostname;
+  return host !== "localhost" && !host.endsWith(".vercel.app");
 }
+
+/**
+ * Before the database and sign-in secret are set, the public pages still work
+ * and everything that needs an account says that it is not open yet.
+ */
+export const isConfigured = (): boolean => Boolean(process.env.DATABASE_URL && process.env.BETTER_AUTH_SECRET);
 
 export function requireEnv(name: string): string {
   const value = process.env[name];

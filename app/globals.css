@@ -1,7 +1,4 @@
 @import "tailwindcss";
-@import "@fontsource-variable/bodoni-moda/opsz.css";
-@import "@fontsource-variable/bodoni-moda/opsz-italic.css";
-@import "@fontsource-variable/inter/wght.css";
 
 /*
  * MAD. tokens. Brand colours come from the specification (section 3).
@@ -73,8 +70,8 @@
   --color-positive: var(--positive);
   --color-caution: var(--caution);
   --color-negative: var(--negative);
-  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-display: "Bodoni Moda Variable", Didot, "Bodoni 72", "Playfair Display", Georgia, serif;
+  --font-sans: var(--font-inter), var(--font-inter-ext), var(--font-inter-cyrillic), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-bodoni), var(--font-bodoni-ext), Didot, "Bodoni 72", "Playfair Display", Georgia, serif;
 }
 
 @layer base {
@@ -105,8 +102,10 @@
   .display {
     font-family: var(--font-display);
     font-weight: 400;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.015em;
     line-height: 1.04;
+    /* Large sizes default to hairlines that vanish on phones. This keeps them visible. */
+    font-variation-settings: "opsz" 30;
   }
   .heading {
     font-family: var(--font-display);
@@ -144,7 +143,7 @@
 
   /* The artwork's own device: a gold rule broken by a word. */
   .broken-rule { display: flex; align-items: center; gap: 1.5rem; }
-  .broken-rule::before, .broken-rule::after { content: ""; flex: 1; height: 1px; background: var(--gold); }
+  .broken-rule::before, .broken-rule::after { content: ""; flex: 1; min-width: 1.75rem; height: 1px; background: var(--gold); }
 
   .for-dark { display: none; }
   [data-theme="dark"] .for-dark { display: block; }
@@ -159,6 +158,13 @@
 .skeleton { background: var(--line); animation: pulse-soft 1.6s ease-in-out infinite; border-radius: 2px; }
 
 dialog::backdrop { background: rgb(17 16 15 / 0.55); }
+dialog.drawer { transition: transform 0.22s ease-out, overlay 0.22s allow-discrete, display 0.22s allow-discrete; transform: translateX(100%); }
+dialog.drawer[open] { transform: none; }
+@starting-style { dialog.drawer[open] { transform: translateX(100%); } }
+
+/* Room for the phone tab bar, including the home indicator. */
+.has-tabbar { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 64rem) { .has-tabbar { padding-bottom: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

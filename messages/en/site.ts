@@ -3,7 +3,7 @@ const site = {
   descriptor: "Model Agencies Directory",
   tagline: "Transparency. Reputation. Accountability.",
   lockupAlt: "MAD. Model Agencies Directory by VÈLISHE Model Management",
-  metaTitle: "MAD. | Model Agencies Directory",
+  metaTitle: "MAD. Model Agencies Directory",
   metaDescription:
     "An independent professional directory for the modelling industry. Evidence-backed reviews of agencies, and of professional conduct, checked before they are published.",
   skip: "Skip to content",
@@ -16,6 +16,8 @@ const site = {
     membership: "Membership",
     trust: "Trust and safety",
     about: "About",
+    guides: "Guides",
+    home: "Home",
     signIn: "Sign in",
     apply: "Apply",
     member: "My MAD.",
@@ -29,7 +31,6 @@ const site = {
     system: "Match device",
     explore: "Explore",
     rules: "Policies",
-    cookies: "Cookie choices",
   },
   notFound: {
     title: "This page is not here",

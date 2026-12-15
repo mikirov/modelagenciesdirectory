@@ -6,7 +6,12 @@ import { describeTarget } from "./load-env";
 
 const url = process.env.DATABASE_URL;
 console.log(`migrate: targeting ${describeTarget(url)}`);
-if (!url) process.exit(1);
+if (!url) {
+  // A first deployment without a database still shows the public pages.
+  // Once DATABASE_URL is set, a failed migration stops the release.
+  if (process.env.VERCEL) console.warn("migrate: skipped, because DATABASE_URL is not set. Accounts and the directory stay closed.");
+  process.exit(process.env.VERCEL ? 0 : 1);
+}
 
 const sql = postgres(url, { max: 1, connect_timeout: 20, onnotice: () => {} });
 try {

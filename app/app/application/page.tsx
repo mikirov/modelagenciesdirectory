@@ -1,0 +1,63 @@
+import type { Metadata } from "next";
+import { getTranslations } from "next-intl/server";
+import { OpButton } from "@/components/form/op-button";
+import { ButtonLink } from "@/components/ui/button";
+import { Badge, EmptyState, Notice, PageHeader, Panel, Timeline } from "@/components/ui/primitives";
+import { requireActor } from "@/lib/auth/session";
+import { getDb } from "@/lib/db";
+import { applicationEventsFor, myApplications } from "@/lib/domain/applications";
+import { dateFormat } from "@/lib/i18n/format";
+import { toneOf } from "@/lib/ui/tones";
+
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await getTranslations("apply.status"))("title") };
+}
+
+export default async function ApplicationPage() {
+  const actor = await requireActor();
+  const db = getDb();
+  const [t, labels, format, rows] = await Promise.all([getTranslations("apply"), getTranslations("labels"), dateFormat(actor), myApplications(db, actor.userId)]);
+  const withEvents = await Promise.all(rows.map(async (row) => ({ ...row, events: await applicationEventsFor(db, row.id) })));
+
+  if (rows.length === 0) {
+    return (
+      <>
+        <PageHeader title={t("status.title")} />
+        <EmptyState title={t("status.none")} action={<ButtonLink href="/app/apply">{t("title")}</ButtonLink>}>{t("status.noneBody")}</EmptyState>
+      </>
+    );
+  }
+  return (
+    <>
+      <PageHeader title={t("status.title")} />
+      <div className="max-w-4xl space-y-6">
+        {withEvents.map((row) => {
+          const last = row.events.at(-1);
+          return (
+            <Panel key={row.id} title={labels(`role.${row.role}`)} actions={<Badge tone={toneOf(row.status)}>{labels(`application.${row.status}`)}</Badge>}>
+              <div className="space-y-6">
+                <p>{t(`status.messages.${row.status}`)}</p>
+                {last?.message && ["info_requested", "rejected"].includes(row.status) ? <Notice tone="caution" title={t("status.from")}>{last.message}</Notice> : null}
+                <div className="flex flex-wrap gap-3">
+                  {row.status === "approved" ? <ButtonLink href="/app/membership">{t("status.activate")}</ButtonLink> : null}
+                  {["draft", "info_requested"].includes(row.status) ? <ButtonLink href={`/app/apply/${row.role}`}>{row.status === "draft" ? t("continue") : t("status.respond")}</ButtonLink> : null}
+                  {["rejected", "withdrawn"].includes(row.status) ? <ButtonLink variant="secondary" href={`/app/apply/${row.role}`}>{t("status.reapply")}</ButtonLink> : null}
+                  {row.status === "awaiting_guardian" ? <OpButton action="/api/v1/guardian/invitations/resend" label={t("status.resend")} /> : null}
+                  {["awaiting_guardian", "submitted", "under_review", "info_requested"].includes(row.status) ? (
+                    <OpButton action={`/api/v1/applications/${row.id}/withdraw`} label={t("status.withdraw")} variant="tertiary" confirm={{ title: t("status.withdrawTitle"), body: t("status.withdrawBody"), confirmLabel: t("status.withdraw") }} />
+                  ) : null}
+                </div>
+                {row.events.length > 0 ? (
+                  <div>
+                    <h3 className="mb-4 font-semibold">{t("status.history")}</h3>
+                    <Timeline items={row.events.map((event) => ({ key: event.id, title: labels(`application.${event.toStatus}`), at: format.dateTime(event.createdAt), detail: event.message, tone: toneOf(event.toStatus) }))} />
+                  </div>
+                ) : null}
+              </div>
+            </Panel>
+          );
+        })}
+      </div>
+    </>
+  );
+}

@@ -32,7 +32,7 @@ export async function register(page: Page, email: string, name = "Synthetic Pers
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
   await page.goto(await mailLink(email, /Confirm your email/));
-  await expect(page).toHaveURL(/\/app/);
+  await expect(page).toHaveURL((url) => url.pathname.startsWith(next ?? "/app"));
 }
 
 export async function signIn(page: Page, email: string, password = PASSWORD) {

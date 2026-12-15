@@ -15,5 +15,11 @@ const ui = {
   loading: "Loading",
   ratingLabel: "{category}: {score} out of 5",
   ratingNotShown: "Not shown yet",
+  error: {
+    title: "This page could not be loaded",
+    body: "Try again. If it keeps happening, contact support and quote the reference below.",
+    retry: "Try again",
+    reference: "Reference: {digest}",
+  },
 };
 export default ui;

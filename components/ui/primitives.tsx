@@ -149,7 +149,7 @@ export function Details({
   items,
   columns = 1,
 }: {
-  items: Array<{ label: ReactNode; value: ReactNode } | null | false | undefined>;
+  items: Array<{ label: ReactNode; value: ReactNode } | null | false | "" | undefined>;
   columns?: 1 | 2;
 }) {
   const shown = items.filter((item): item is { label: ReactNode; value: ReactNode } => Boolean(item));

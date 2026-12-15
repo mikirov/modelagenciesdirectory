@@ -1,23 +1,20 @@
 import "server-only";
-import type { z } from "zod";
 import { getAuth } from "@/lib/auth/server";
-import { getDb } from "@/lib/db";
-import { DomainError, type ErrorCode } from "@/lib/domain/errors";
+import { getDb, type Database } from "@/lib/db";
+import { DomainError } from "@/lib/domain/errors";
 import { limitRate } from "@/lib/domain/rate-limit";
-import { loadSettings } from "@/lib/domain/settings";
+import { loadSettings, type Settings } from "@/lib/domain/settings";
 import { siteUrl } from "@/lib/env";
 import { errorText } from "@/lib/i18n/translate";
-import errors from "@/messages/en/errors";
 import { authorizeStaff, type Actor } from "@/lib/permissions/check";
 import { loadActor } from "@/lib/permissions/load-actor";
 import type { Operation } from "./define";
+import { parse } from "./parse";
 
 interface Route {
   operation: Operation;
   pattern: string[];
 }
-
-const isCode = (value: string): value is ErrorCode => value in errors;
 
 export function match(routes: Route[], method: string, segments: string[]): { operation: Operation; params: Record<string, string> } | null {
   for (const { operation, pattern } of routes) {
@@ -47,15 +44,6 @@ function failure(error: DomainError): Response {
   return Response.json({ error: { code: error.code, message: errorText(error.code), fields } }, { status: error.status });
 }
 
-function fromZod(error: z.ZodError): DomainError {
-  const fields: Record<string, ErrorCode> = {};
-  for (const issue of error.issues) {
-    const name = String(issue.path[0] ?? "form");
-    fields[name] ??= isCode(issue.message) ? issue.message : "required";
-  }
-  return new DomainError("invalid", fields);
-}
-
 /** Cookies are sent by browsers automatically, so writes must come from our own pages. */
 function checkOrigin(request: Request): void {
   const origin = request.headers.get("origin");
@@ -66,6 +54,25 @@ function checkOrigin(request: Request): void {
 }
 
 const NO_ACTOR = null as unknown as Actor;
+
+/** Access, rate limit, validation, then the handler: the same order for every operation. */
+export async function execute(
+  operation: Operation,
+  ctx: { db: Database; settings: Settings; actor: Actor | null; raw: unknown; params: Record<string, string>; request: Request },
+): Promise<unknown> {
+  const { db, settings, actor, request, params } = ctx;
+  if (operation.auth !== "public") {
+    if (!actor) throw new DomainError("not_signed_in");
+    if (actor.suspended) throw new DomainError("suspended");
+    if (!actor.emailVerified) throw new DomainError("email_unverified");
+    if (typeof operation.auth === "object") authorizeStaff(actor, operation.auth.staff);
+  }
+  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+  const limit = operation.limit ?? (operation.method === "GET" ? { max: 240, windowSeconds: 60 } : { max: 60, windowSeconds: 60 });
+  await limitRate(db, `${operation.method} ${operation.path} ${actor?.userId ?? ip}`, limit.max, limit.windowSeconds);
+  const input = operation.input ? parse(operation.input, ctx.raw) : {};
+  return operation.handler({ db, settings, actor: actor ?? NO_ACTOR, input: input as never, params, request });
+}
 
 export async function dispatch(request: Request, segments: string[], routes: Route[]): Promise<Response> {
   try {
@@ -84,30 +91,12 @@ export async function dispatch(request: Request, segments: string[], routes: Rou
     const session = await getAuth().api.getSession({ headers: request.headers });
     const actor = session ? await loadActor(db, session.user.id, settings) : null;
 
-    if (operation.auth !== "public") {
-      if (!actor) throw new DomainError("not_signed_in");
-      if (actor.suspended) throw new DomainError("suspended");
-      if (!actor.emailVerified) throw new DomainError("email_unverified");
-      if (typeof operation.auth === "object") authorizeStaff(actor, operation.auth.staff);
-    }
-
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-    const limit = operation.limit ?? (request.method === "GET" ? { max: 240, windowSeconds: 60 } : { max: 60, windowSeconds: 60 });
-    await limitRate(db, `${operation.method} ${operation.path} ${actor?.userId ?? ip}`, limit.max, limit.windowSeconds);
-
-    let input: unknown = {};
-    if (operation.input) {
-      const raw = request.method === "GET"
-        ? Object.fromEntries(new URL(request.url).searchParams)
-        : await request.json().catch(() => {
-            throw new DomainError("invalid");
-          });
-      const parsed = await operation.input.safeParseAsync(raw);
-      if (!parsed.success) throw fromZod(parsed.error);
-      input = parsed.data;
-    }
-
-    const data = await operation.handler({ db, settings, actor: actor ?? NO_ACTOR, input: input as never, params, request });
+    const raw = !operation.input ? {}
+      : request.method === "GET" ? Object.fromEntries(new URL(request.url).searchParams)
+      : await request.json().catch(() => {
+          throw new DomainError("invalid");
+        });
+    const data = await execute(operation, { db, settings, actor, raw, params, request });
     return Response.json({ data: data ?? {} });
   } catch (error) {
     if (error instanceof DomainError) return failure(error);

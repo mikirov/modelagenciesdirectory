@@ -24,7 +24,7 @@ export interface FieldSpec {
   /** Starts a titled group above this field. */
   section?: { title: string; intro?: string };
   /** Only shown (and sent) while another field has one of these values. */
-  showWhen?: { field: string; in: string[] };
+  showWhen?: { field: string; in: string[] } | { field: string; under: number };
   /** For files: what the upload is for. Decides who may open it. */
   purpose?: string;
   maxFiles?: number;

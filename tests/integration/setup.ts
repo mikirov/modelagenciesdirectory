@@ -60,3 +60,34 @@ export async function actorFor(userId: string) {
 export const setSetting = (key: string, value: unknown) =>
   db.insert(schema.platformSettings).values({ key, value: value as object, updatedBy: "test" })
     .onConflictDoUpdate({ target: schema.platformSettings.key, set: { value: value as object } });
+
+/** Runs an API operation as a given person, through the same access checks as a real request. */
+export async function call<T = Record<string, unknown>>(userId: string | null, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body: unknown = {}): Promise<T> {
+  const { execute, match } = await import("@/lib/api/dispatch");
+  const { routes } = await import("@/lib/api/registry");
+  const found = match(routes, method, path.split("/").filter(Boolean));
+  if (!found) throw new Error(`No operation ${method} ${path}`);
+  const settings = await loadSettings(db);
+  return (await execute(found.operation, {
+    db, settings, actor: userId ? await loadActor(db, userId, settings) : null, raw: body, params: found.params,
+    request: new Request("http://localhost/api/v1", { headers: { "x-forwarded-for": "127.0.0.1" } }),
+  })) as T;
+}
+
+/** The refusal code, or "ok". */
+export async function outcome(run: Promise<unknown>): Promise<string> {
+  try {
+    await run;
+    return "ok";
+  } catch (error) {
+    const { code, fields } = error as { code?: string; fields?: Record<string, string> };
+    if (!code) throw error;
+    return fields ? `${code}:${Object.entries(fields).map(([name, value]) => `${name}=${value}`).join(",")}` : code;
+  }
+}
+
+/** A small valid PDF upload, encrypted like any other. */
+export async function upload(userId: string, purpose: Parameters<typeof import("@/lib/domain/files").storeFile>[2]): Promise<string> {
+  const { storeFile } = await import("@/lib/domain/files");
+  return (await storeFile(db, userId, purpose, "synthetic.pdf", Buffer.from("%PDF-1.4\nsynthetic test document"))).id;
+}

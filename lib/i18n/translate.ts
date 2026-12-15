@@ -5,3 +5,4 @@ import messages from "@/messages/en";
 export const errorText = createTranslator({ locale: "en", messages, namespace: "errors" });
 export const mailText = createTranslator({ locale: "en", messages, namespace: "mail" });
 export const notificationText = createTranslator({ locale: "en", messages, namespace: "notifications" });
+export const adminText = createTranslator({ locale: "en", messages, namespace: "admin" });

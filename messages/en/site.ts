@@ -37,11 +37,5 @@ const site = {
     home: "Go to the home page",
     directory: "Search the directory",
   },
-  error: {
-    title: "This page could not be loaded",
-    body: "Try again. If it keeps happening, contact support and quote the reference below.",
-    retry: "Try again",
-    reference: "Reference: {digest}",
-  },
 };
 export default site;

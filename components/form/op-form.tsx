@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, type FormEvent } from "react";
 import { Button, type ButtonVariant } from "@/components/ui/button";
 import { Notice } from "@/components/ui/primitives";
+import { ageOn, isIsoDate, today } from "@/lib/domain/dates";
 import { callApi } from "./api";
 import { Field } from "./field";
 import type { ApiError, FieldSpec, UploadedFile } from "./types";
@@ -22,7 +23,11 @@ export function initialValues(fields: FieldSpec[]): Values {
 }
 
 export function isVisible(field: FieldSpec, values: Values): boolean {
-  return !field.showWhen || field.showWhen.in.includes(String(values[field.showWhen.field] ?? ""));
+  if (!field.showWhen) return true;
+  const value = String(values[field.showWhen.field] ?? "");
+  if ("in" in field.showWhen) return field.showWhen.in.includes(value);
+  // Age rule: shown once a full date of birth makes the person younger than the limit.
+  return isIsoDate(value) && ageOn(value, today()) < field.showWhen.under;
 }
 
 /** Turns form state into the JSON the API expects. Empty answers are left out. */

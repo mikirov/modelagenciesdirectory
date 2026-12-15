@@ -23,5 +23,15 @@ const admin = {
     ownApplication: "This is your own application, so someone else has to review it.", decidedReason: "Reason given", verificationNeeded: "Checks are decided by a verification reviewer.",
   },
   verification: { title: "Guardian checks", intro: "Confirm the guardian’s identity and their legal authority over the named person.", guardianOf: "Guardian of", open: "Documents" },
+  claims: {
+    title: "Agency claims", intro: "Check that the business exists and that the person may act for it.", agency: "Listing", person: "Claimed by", position: "Position", statement: "Statement",
+    approve: "Approve claim", reject: "Reject claim", rejectTitle: "Reject this claim?",
+  },
+  agencies: {
+    title: "Agencies", new: "Add a listing", edit: "Correct listing", intro: "Corrections are recorded in the audit log with your reason.", name: "Name", kind: "Type", country: "Country", city: "City",
+    description: "Description", website: "Website", markets: "Markets", listed: "Show in the public directory", founder: "Belongs to VÈLISHE or one of its partners", founderHelp: "Adds the conflict-of-interest notice to the profile.",
+    booking: "Booking arrangements have been checked", save: "Save listing", saved: "Listing saved", hidden: "Hidden", visible: "Listed", representatives: "Representatives", noRepresentatives: "Nobody has claimed this listing.",
+    legal: "Private details", legalName: "Registered name", registration: "Registration number", email: "Business email", phone: "Business phone", reasonHelp: "Why this listing is added or changed.",
+  },
 };
 export default admin;

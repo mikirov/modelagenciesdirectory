@@ -1,0 +1,157 @@
+import "server-only";
+import { and, asc, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { z } from "zod";
+import { op } from "@/lib/api/define";
+import * as f from "@/lib/api/fields";
+import type { Database, Db } from "@/lib/db";
+import { brandAssociations, campaignRecords, modelProfiles } from "@/lib/db/schema";
+import { authorize, type Actor } from "@/lib/permissions/check";
+import { audit } from "./audit";
+import { JOB_CATEGORIES } from "./constants";
+import { DomainError, invalidField } from "./errors";
+import { ownFiles } from "./files";
+import { notify } from "./notify";
+import { emptyReputation, reputationOf, type Reputation } from "./reputation";
+import type { Settings } from "./settings";
+
+/** What approved agencies, photographers and brands can see. No age, contact or account details. */
+const visibleColumns = {
+  id: modelProfiles.id, slug: modelProfiles.slug, professionalName: modelProfiles.professionalName, country: modelProfiles.country,
+  city: sql<string | null>`case when ${modelProfiles.showCity} then ${modelProfiles.city} end`,
+  bio: modelProfiles.bio, experience: modelProfiles.experience, portfolioUrl: modelProfiles.portfolioUrl, instagramUrl: modelProfiles.instagramUrl,
+  profileImageFileId: modelProfiles.profileImageFileId, synthetic: modelProfiles.synthetic,
+};
+export interface VisibleModel {
+  id: string; slug: string; professionalName: string; country: string; city: string | null; bio: string; experience: string;
+  portfolioUrl: string | null; instagramUrl: string | null; profileImageFileId: string | null; synthetic: boolean; reputation: Reputation | null;
+}
+
+export const MODELS_PER_PAGE = 24;
+const shown = eq(modelProfiles.visibility, "members");
+
+/** Model reviews may be limited to the person they are about. That decision is still open (23.5). */
+export const modelReviewsVisible = (settings: Settings) => settings["visibility.model_reviews"] === "eligible_members";
+
+async function attach(db: Db, rows: Array<Omit<VisibleModel, "reputation">>, settings: Settings): Promise<VisibleModel[]> {
+  if (!modelReviewsVisible(settings)) return rows.map((row) => ({ ...row, reputation: null }));
+  const reputation = await reputationOf(db, "model", rows.map((row) => row.id), settings["reputation.minimum_reviews"]);
+  return rows.map((row) => ({ ...row, reputation: reputation.get(row.id) ?? emptyReputation("model") }));
+}
+
+export async function searchModels(db: Db, actor: Actor, settings: Settings, filter: { q?: string; country?: string; page: number }) {
+  authorize(actor, "browse_models", settings);
+  const where = and(shown, filter.q ? ilike(modelProfiles.professionalName, `%${filter.q.replace(/[\\%_]/g, "\\$&")}%`) : undefined, filter.country ? eq(modelProfiles.country, filter.country) : undefined);
+  const [rows, [total]] = await Promise.all([
+    db.select(visibleColumns).from(modelProfiles).where(where).orderBy(asc(modelProfiles.professionalName), asc(modelProfiles.id)).limit(MODELS_PER_PAGE).offset((filter.page - 1) * MODELS_PER_PAGE),
+    db.select({ n: count() }).from(modelProfiles).where(where),
+  ]);
+  return { rows: await attach(db, rows, settings), total: total?.n ?? 0 };
+}
+
+export async function modelBySlug(db: Db, actor: Actor, settings: Settings, slug: string): Promise<VisibleModel | null> {
+  authorize(actor, "browse_models", settings);
+  const rows = await db.select(visibleColumns).from(modelProfiles).where(and(eq(modelProfiles.slug, slug), shown)).limit(1);
+  return (await attach(db, rows, settings))[0] ?? null;
+}
+
+/** Campaigns appear only when proven. The brand is named only with confirmed permission. */
+export async function provenCampaigns(db: Db, modelId: string) {
+  return db.select({ id: campaignRecords.id, title: campaignRecords.title, category: campaignRecords.category, year: campaignRecords.year,
+    brand: sql<string | null>`case when ${brandAssociations.permissionConfirmed} then ${brandAssociations.brandName} end` })
+    .from(campaignRecords).leftJoin(brandAssociations, eq(brandAssociations.campaignId, campaignRecords.id))
+    .where(and(eq(campaignRecords.modelId, modelId), eq(campaignRecords.status, "verified"))).orderBy(desc(campaignRecords.year));
+}
+
+// --- Own profile ------------------------------------------------------------
+
+export async function ownProfile(db: Db, actor: Actor) {
+  if (!actor.modelProfileId) return null;
+  const [profile] = await db.select().from(modelProfiles).where(eq(modelProfiles.id, actor.modelProfileId)).limit(1);
+  if (!profile) return null;
+  const campaigns = await db.select({ campaign: campaignRecords, brand: brandAssociations.brandName }).from(campaignRecords)
+    .leftJoin(brandAssociations, eq(brandAssociations.campaignId, campaignRecords.id)).where(eq(campaignRecords.modelId, profile.id)).orderBy(desc(campaignRecords.createdAt));
+  return { profile, campaigns };
+}
+
+const profileInput = z.object({
+  professionalName: f.text(120), country: f.country, city: f.text(80), showCity: z.boolean().default(false), bio: f.optionalText(1000), experience: f.text(2000, 20),
+  portfolioUrl: f.url, instagramUrl: f.optionalUrl, image: f.files.default([]),
+});
+
+async function updateProfile(db: Database, actor: Actor, input: z.output<typeof profileInput>) {
+  const own = await ownProfile(db, actor);
+  if (!own) throw new DomainError("not_found");
+  if (actor.isMinor && !actor.guardianRelationshipId) throw new DomainError("guardian_required");
+  const image = input.image[0] ?? null;
+  if (image && image !== own.profile.profileImageFileId) await ownFiles(db, actor.userId, [image], "profile_image", "image");
+  await db.transaction(async (tx) => {
+    await tx.update(modelProfiles).set({
+      professionalName: input.professionalName, country: input.country, city: input.city, bio: input.bio ?? "", experience: input.experience,
+      portfolioUrl: input.portfolioUrl, instagramUrl: input.instagramUrl, profileImageFileId: image,
+      // A young member's city is never shown, whatever the form says.
+      showCity: actor.isMinor ? false : input.showCity, updatedAt: new Date(),
+    }).where(eq(modelProfiles.id, own.profile.id));
+    await audit(tx, { actorId: actor.userId, action: "model.update", entityType: "model", entityId: own.profile.id });
+  });
+}
+
+export const modelOperations = [
+  op({
+    method: "PATCH", path: "/models/me", tag: "Profiles", summary: "Update your own model profile", auth: "user", input: profileInput,
+    handler: ({ db, actor, input }) => updateProfile(db, actor, input),
+  }),
+  op({
+    method: "POST", path: "/models/me/visibility", tag: "Profiles", summary: "Show or hide your profile. For members under 18, only the guardian can", auth: "user",
+    input: z.object({ visibility: z.enum(["private", "members"]) }),
+    handler: async ({ db, actor, input }) => {
+      if (!actor.modelProfileId) throw new DomainError("not_found");
+      // Hiding is always allowed. Showing is the guardian's decision.
+      if (actor.isMinor && input.visibility === "members") throw new DomainError("guardian_only");
+      await db.update(modelProfiles).set({ visibility: input.visibility, updatedAt: new Date() }).where(eq(modelProfiles.id, actor.modelProfileId));
+      await audit(db, { actorId: actor.userId, action: "model.visibility", entityType: "model", entityId: actor.modelProfileId, details: input });
+    },
+  }),
+  op({
+    method: "POST", path: "/models/me/campaigns", tag: "Profiles", summary: "Add a campaign with evidence, for checking", auth: "user",
+    input: z.object({
+      title: f.text(160), brandName: f.text(120), category: f.choice(JOB_CATEGORIES), year: z.coerce.number({ error: f.code("bad_date") }).int().min(1980, f.code("bad_date")).max(new Date().getFullYear() + 1, f.code("bad_date")),
+      permissionConfirmed: z.boolean().default(false), files: f.requiredFiles,
+    }),
+    handler: async ({ db, actor, input }) => {
+      if (!actor.modelProfileId) throw new DomainError("role_not_allowed");
+      const [file] = await ownFiles(db, actor.userId, input.files.slice(0, 1), "campaign");
+      return db.transaction(async (tx) => {
+        const [row] = await tx.insert(campaignRecords).values({ modelId: actor.modelProfileId!, title: input.title, category: input.category, year: input.year, evidenceFileId: file!.id }).returning();
+        // The member's word alone does not publish a brand name: a reviewer confirms it.
+        await tx.insert(brandAssociations).values({ campaignId: row!.id, brandName: input.brandName, permissionConfirmed: false });
+        await audit(tx, { actorId: actor.userId, action: "campaign.submit", entityType: "campaign", entityId: row!.id, details: { claimsPermission: input.permissionConfirmed } });
+        return { id: row!.id };
+      });
+    },
+  }),
+  op({
+    method: "DELETE", path: "/models/me/campaigns/:id", tag: "Profiles", summary: "Remove one of your campaigns", auth: "user", input: z.object({}),
+    handler: async ({ db, actor, params }) => {
+      const [row] = await db.delete(campaignRecords).where(and(eq(campaignRecords.id, params.id!), eq(campaignRecords.modelId, actor.modelProfileId ?? sql`null`))).returning({ id: campaignRecords.id });
+      if (!row) throw new DomainError("not_found");
+      await audit(db, { actorId: actor.userId, action: "campaign.remove", entityType: "campaign", entityId: row.id });
+    },
+  }),
+  op({
+    method: "POST", path: "/admin/campaigns/:id/decide", tag: "Administration", summary: "Confirm or reject a campaign record", auth: { staff: "relationships" },
+    input: z.object({ approve: z.boolean(), permissionConfirmed: z.boolean().default(false), reason: f.optionalText(2000) }),
+    handler: async ({ db, actor, params, input }) => {
+      if (!input.approve && !input.reason) throw invalidField("reason", "required");
+      const row = await db.transaction(async (tx) => {
+        const [done] = await tx.update(campaignRecords).set({ status: input.approve ? "verified" : "rejected", reason: input.reason, decidedBy: actor.userId, decidedAt: new Date() })
+          .where(and(eq(campaignRecords.id, params.id!), eq(campaignRecords.status, "pending"))).returning();
+        if (!done) throw new DomainError("wrong_state");
+        await tx.update(brandAssociations).set({ permissionConfirmed: input.approve && input.permissionConfirmed }).where(eq(brandAssociations.campaignId, done.id));
+        await audit(tx, { actorId: actor.userId, asStaff: true, action: input.approve ? "campaign.verify" : "campaign.reject", entityType: "campaign", entityId: done.id, reason: input.reason });
+        return done;
+      });
+      const [model] = await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, row.modelId));
+      if (model) await notify(db, { userId: model.userId, type: "campaign_decided", href: "/app/profile" });
+    },
+  }),
+];

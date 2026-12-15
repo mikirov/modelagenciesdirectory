@@ -1,5 +1,7 @@
 /** Every refusal a member can see. Keys are used by DomainError. */
 const errors = {
+  unexpected: "Something went wrong on our side. Try again in a moment.",
+
   // Access
   not_signed_in: "Sign in to continue.",
   email_unverified: "Confirm your email address first. The link is in the message we sent you.",

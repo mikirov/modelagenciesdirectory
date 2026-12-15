@@ -1,0 +1,40 @@
+/**
+ * Subjects stay neutral on purpose: they show on lock screens and in shared
+ * inboxes, so they never mention reviews, money, guardians or decisions.
+ */
+const mail = {
+  greeting: "Hello {name},",
+  signature: "MAD. Model Agencies Directory",
+  footer: "You received this because of activity on your MAD. account. MAD. never asks for your password by email.",
+  verify: {
+    subject: "Confirm your email address",
+    body: "Confirm this address to continue with your MAD. registration. The link works for one hour.",
+    action: "Confirm email address",
+  },
+  reset: {
+    subject: "Choose a new password",
+    body: "Someone asked to reset the password for this account. If it was you, choose a new one within one hour. If not, you can ignore this message and your password stays the same.",
+    action: "Choose a new password",
+  },
+  passwordChanged: {
+    subject: "Your password was changed",
+    body: "The password for your MAD. account was just changed. If this was not you, reset it now and contact support.",
+    action: "Open security settings",
+  },
+  twoFactorChanged: {
+    subject: "Your sign-in settings changed",
+    body: "Two-factor sign-in was turned on or off for your MAD. account. If this was not you, reset your password now and contact support.",
+    action: "Open security settings",
+  },
+  guardianInvite: {
+    subject: "Your consent is requested",
+    body: "{minor} is applying to MAD., a professional directory for the modelling industry, and named you as their parent or legal guardian. Nothing goes ahead without you. Open the link to read what is involved, then decide. It works for 7 days.",
+    action: "Read and decide",
+  },
+  update: {
+    subject: "There is an update on your MAD. account",
+    body: "Sign in to see the details. For your privacy they are not included in this message.",
+    action: "Open MAD.",
+  },
+};
+export default mail;

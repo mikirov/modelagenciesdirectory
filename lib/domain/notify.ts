@@ -1,0 +1,57 @@
+import "server-only";
+import { and, eq, inArray, isNull } from "drizzle-orm";
+import type { Db } from "@/lib/db";
+import { agencyRepresentatives, guardianRelationships, notifications, notificationTemplates, users } from "@/lib/db/schema";
+import { siteUrl } from "@/lib/env";
+import { mailText } from "@/lib/i18n/translate";
+import { sendMail } from "@/lib/mail";
+import type notificationMessages from "@/messages/en/notifications";
+
+export type NotificationType = keyof typeof notificationMessages;
+
+export interface Notice {
+  userId: string;
+  type: NotificationType;
+  href: string;
+  params?: Record<string, string>;
+  /** Where a guardian should go instead, when they are the contact. */
+  guardianHref?: string;
+}
+
+/**
+ * Records the notice in MAD. and emails a neutral prompt to sign in. For members
+ * under 18 the guardian is the contact, so the email goes to the guardian.
+ * Call after the transaction that caused it has finished.
+ */
+export async function notify(db: Db, notice: Notice): Promise<void> {
+  await db.insert(notifications).values({ userId: notice.userId, type: notice.type, href: notice.href, params: notice.params ?? {} });
+  const [guardian] = await db
+    .select({ id: users.id, email: users.email, name: users.name })
+    .from(guardianRelationships)
+    .innerJoin(users, eq(users.id, guardianRelationships.guardianUserId))
+    .where(and(eq(guardianRelationships.minorUserId, notice.userId), inArray(guardianRelationships.status, ["consented", "verified"])))
+    .limit(1);
+  let recipient = guardian;
+  if (guardian) {
+    await db.insert(notifications).values({ userId: guardian.id, type: notice.type, href: notice.guardianHref ?? "/app/guardian", params: notice.params ?? {} });
+  } else {
+    [recipient] = await db.select({ id: users.id, email: users.email, name: users.name }).from(users).where(eq(users.id, notice.userId)).limit(1);
+  }
+  if (!recipient) return;
+  const [template] = await db.select().from(notificationTemplates).where(eq(notificationTemplates.type, "update")).limit(1);
+  await sendMail({
+    to: recipient.email,
+    name: recipient.name,
+    subject: template?.subject ?? mailText("update.subject"),
+    body: template?.body ?? mailText("update.body"),
+    action: { label: mailText("update.action"), url: `${siteUrl()}/app/notifications` },
+  });
+}
+
+export async function notifyAgency(db: Db, agencyId: string, notice: Omit<Notice, "userId">): Promise<number> {
+  const people = await db.select({ userId: agencyRepresentatives.userId }).from(agencyRepresentatives)
+    .innerJoin(users, eq(users.id, agencyRepresentatives.userId))
+    .where(and(eq(agencyRepresentatives.agencyId, agencyId), isNull(agencyRepresentatives.revokedAt)));
+  for (const person of people) await notify(db, { ...notice, userId: person.userId });
+  return people.length;
+}

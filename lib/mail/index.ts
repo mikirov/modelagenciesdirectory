@@ -1,0 +1,65 @@
+import "server-only";
+import { mkdir, writeFile } from "node:fs/promises";
+import nodemailer from "nodemailer";
+import { siteUrl } from "@/lib/env";
+import { mailText as t } from "@/lib/i18n/translate";
+
+export interface Mail {
+  to: string;
+  name?: string;
+  subject: string;
+  body: string;
+  action?: { label: string; url: string };
+}
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
+
+function render(mail: Mail): { text: string; html: string } {
+  const greeting = mail.name ? t("greeting", { name: mail.name }) : "";
+  const text = [greeting, mail.body, mail.action ? `${mail.action.label}:\n${mail.action.url}` : "", t("signature"), t("footer")]
+    .filter(Boolean).join("\n\n");
+  const p = 'style="margin:0 0 18px;font:16px/1.6 Inter,Helvetica,Arial,sans-serif;color:#11100f"';
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#f6f2eb;padding:40px 20px">
+<div style="max-width:520px;margin:0 auto">
+<img src="${siteUrl()}/brand/mark-ink.png" alt="MAD." width="98" height="28" style="display:block;margin:0 0 32px">
+${greeting ? `<p ${p}>${escapeHtml(greeting)}</p>` : ""}<p ${p}>${escapeHtml(mail.body)}</p>
+${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#11100f;color:#f6f2eb;text-decoration:none;padding:13px 22px;font:500 15px Inter,Helvetica,Arial,sans-serif">${escapeHtml(mail.action.label)}</a></p>` : ""}
+<p style="margin:36px 0 0;border-top:1px solid #b49a70;padding-top:18px;font:13px/1.6 Inter,Helvetica,Arial,sans-serif;color:#6b6257">${escapeHtml(t("signature"))}<br>${escapeHtml(t("footer"))}</p>
+</div></body></html>`;
+  return { text, html };
+}
+
+let transport: nodemailer.Transporter | null = null;
+
+/**
+ * Never throws: a mail problem must not undo the action that caused it.
+ * Without SMTP settings, local builds write messages to ./.mail.
+ */
+export async function sendMail(mail: Mail): Promise<boolean> {
+  const { text, html } = render(mail);
+  const host = process.env.SMTP_HOST;
+  if (!host) {
+    if (process.env.VERCEL) {
+      console.error("[mail] SMTP is not configured, so a message was not sent.");
+      return false;
+    }
+    if (process.env.NODE_ENV === "test") return true;
+    await mkdir(".mail", { recursive: true });
+    await writeFile(`.mail/${Date.now()}-${mail.to.replace(/[^\w.@-]/g, "_")}.json`, JSON.stringify({ ...mail, text }, null, 2));
+    return true;
+  }
+  try {
+    const port = Number(process.env.SMTP_PORT ?? 587);
+    transport ??= nodemailer.createTransport({
+      host, port, secure: port === 465, requireTLS: port !== 465,
+      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
+    });
+    await transport.sendMail({ from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to: mail.to, subject: mail.subject, text, html });
+    return true;
+  } catch (error) {
+    // The address and content stay out of the logs.
+    console.error("[mail] Sending failed:", error instanceof Error ? error.name : "unknown error");
+    return false;
+  }
+}

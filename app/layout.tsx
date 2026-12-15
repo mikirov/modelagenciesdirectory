@@ -43,7 +43,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {t("skip")}
         </a>
         {/* Only the text client components use is sent to the browser. */}
-        <NextIntlClientProvider messages={{ ui: messages.ui }}>{children}</NextIntlClientProvider>
+        <NextIntlClientProvider messages={{ ui: messages.ui, auth: messages.auth }}>{children}</NextIntlClientProvider>
       </body>
     </html>
   );

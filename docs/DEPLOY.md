@@ -1,0 +1,73 @@
+# Deploying
+
+One Vercel project with two sets of values: **Production** for the live site and **Preview** for staging. Each set has its own database and bucket on Railway, and its own Stripe keys.
+
+| | Production | Staging (Preview) |
+|---|---|---|
+| Database | MAD Production DB | MAD Staging DB |
+| Bucket | mad-production-files | mad-staging-files |
+| Stripe | live keys | sandbox keys |
+
+Vercel's free plan is for personal, non-commercial use. This site charges money, so it needs the Pro plan.
+
+## 1. Connect the repository
+
+Import `mikirov/modelagenciesdirectory` in Vercel. The settings come from `vercel.json`: Frankfurt region, build command and the daily job.
+
+The site can go live before any value is set. The public pages work, and the rest says that registration opens soon.
+
+## 2. Set the values
+
+In **Settings > Environment Variables**. Give each value to Production or Preview, never both. `.env.example` explains each one.
+
+| Name | Where it comes from |
+|---|---|
+| `DATABASE_URL` | Railway, the database, **Connect > Public Network** |
+| `BETTER_AUTH_SECRET`, `FILE_ENCRYPTION_KEY`, `CRON_SECRET` | `openssl rand -base64 32`, a new one for each |
+| `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Railway, the bucket, **Credentials** |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | See step 4 |
+| `SMTP_*`, `MAIL_FROM` | Your email provider |
+| `SITE_URL` | `https://YOUR-DOMAIN`. Production only, once the domain is connected |
+| `GOOGLE_*`, `APPLE_*` | Optional, see [SIGN-IN.md](SIGN-IN.md) |
+
+**Store `FILE_ENCRYPTION_KEY` in a password manager as well.** If it is lost, no uploaded file can be opened again.
+
+## 3. Deploy
+
+Each deployment first updates the database, then builds. If the update fails, the deployment stops and the old version stays online.
+
+Check `/api/health` afterwards. It should say `ok`.
+
+## 4. Stripe
+
+```sh
+STRIPE_SECRET_KEY=... bun run stripe:setup --webhook https://YOUR-DOMAIN/api/stripe/webhook
+```
+
+It creates the products, prices, billing portal and webhook, and prints the webhook secret once. Running it again changes nothing. For live keys add `--live`. Photographer and brand memberships stay closed until their prices are confirmed in **Admin > Settings**.
+
+To test on your computer: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
+
+## 5. The first administrator
+
+Register on the site and confirm the address. Then, with the production `DATABASE_URL`:
+
+```sh
+bun run admin:grant you@your-domain super_admin
+```
+
+Turn on two-factor sign-in before opening `/admin`.
+
+## 6. The domain
+
+Add it under **Settings > Domains**, then set `SITE_URL` for Production and deploy again. Search engines are kept out until this is done. Afterwards, submit `https://YOUR-DOMAIN/sitemap.xml` in Google Search Console.
+
+## Backups
+
+- Turn on daily backups for the production database: Railway, the database, **Backups**.
+- Railway buckets have no versions or backups. Files deleted there are gone.
+- Once a quarter, restore a backup into a new database and check that `/api/health` says `ok` against it.
+
+## Going back
+
+In Vercel, open the last good deployment and choose **Instant Rollback**. Database updates only add things, so the previous version keeps working.

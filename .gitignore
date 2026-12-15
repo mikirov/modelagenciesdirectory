@@ -1,0 +1,19 @@
+node_modules/
+.next/
+out/
+build/
+coverage/
+playwright-report/
+test-results/
+.DS_Store
+*.pem
+*.tsbuildinfo
+next-env.d.ts
+
+# secrets: never commit
+.env
+.env.*
+!.env.example
+
+.vercel
+.claude/settings.local.json

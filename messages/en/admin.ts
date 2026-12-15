@@ -38,5 +38,23 @@ const admin = {
     cancelTitle: "Cancel at the end of the paid period?", cancelBody: "The member keeps access until then.", refund: "Refund and end", refundTitle: "Refund the latest payment in full?", refundBody: "The money goes back to the original card and access ends now. This cannot be undone.",
     ending: "Cancelled, still running", member: "Member",
   },
+  relationships: {
+    title: "Relationships and campaigns", intro: "Confirm that the work really happened. Ask for more evidence rather than guessing.", from: "Submitted by", as: "Acting as", target: "About", kind: "Kind of work", period: "Period", description: "Description",
+    verify: "Verify", ask: "Ask for evidence", askTitle: "What is missing?", reject: "Reject", rejectTitle: "Reject this relationship?", campaigns: "Campaigns waiting for a check", noCampaigns: "No campaigns are waiting.",
+    brand: "Brand", permission: "The member may name this brand publicly", verifyCampaign: "Confirm campaign", rejectCampaign: "Reject campaign", model: "Model",
+  },
+  moderation: {
+    title: "Review moderation", intro: "Check rules and evidence, not whether you agree. Reviews are never edited by staff.", queue: "Reviews", agency: "About agencies", model: "About models", responses: "Replies waiting for a check", noResponses: "No replies are waiting.",
+    about: "About", by: "Written by", flags: "Automatic signals", noFlags: "None", evidence: "Relationship evidence", relationship: "Relationship", approve: "Approve", approveTitle: "Approve this review?", approveBody: "The reviewed party gets the chance to reply first. If nobody can reply yet, it is published straight away.",
+    reject: "Reject", rejectTitle: "Reject this review?", publish: "Publish now", restrict: "Hide temporarily", restrictTitle: "Hide this review for now?", restrictBody: "Use this only for a serious risk, such as private information. Criticism alone is not a reason.", restore: "Show again", replyUntil: "Reply window open until {date}", replyEnded: "Reply window ended {date}",
+    publishReply: "Publish reply", rejectReply: "Reject reply", rejectReplyTitle: "Reject this reply?", review: "Review", scores: "Scores", history: "History", version: "Version {version}", earlier: "Earlier version",
+    flag: { appearance: "Mentions appearance", personal: "Mentions private life", accusation: "Serious accusation", incentive: "Possible incentive", copied: "Text copied from another review", burst: "Several reviews within 48 hours", new_account: "Account younger than 7 days", possible_retaliation: "The other side reviewed this member recently" },
+  },
+  cases: {
+    title: "Disputes and appeals", intro: "Decide on the rules and evidence. Every decision needs a rationale and a policy basis.", disputes: "Disputes", appeals: "Appeals", openedBy: "Opened by", start: "Start review", startTitle: "Start this case", hide: "Hide the review while the case is open", hideHelp: "Only for a serious risk. Criticism is not hidden just because it is disputed.",
+    decide: "Decide", decideTitle: "Decide this dispute", outcome: "Outcome", rationale: "Rationale", rationaleHelp: "Both sides read this.", basis: "Policy basis", appealDecide: "Decide appeal", appealOutcome: "Appeal outcome", newOutcome: "New outcome for the review", evidence: "Evidence", noEvidence: "No evidence was added.", yours: "You decided the dispute, so someone else has to take the appeal.", statement: "Statement", grounds: "Grounds", review: "The review", none: "No cases are open.",
+  },
+  abuse: { title: "Abuse reports", intro: "Reports from members. The reporter is not shown to the person they reported.", subject: "About", category: "Problem", details: "Details", reporter: "Reported by", close: "Close report", closeTitle: "Close this report", resolution: "What was done", openSubject: "Open",
+    subjects: { agency: "Agency profile", agency_review: "Agency review", model: "Model profile", model_review: "Model review" } },
 };
 export default admin;

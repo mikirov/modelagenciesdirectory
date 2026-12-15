@@ -26,7 +26,7 @@ const STAFF_ACCESS: Record<FilePurpose, StaffArea[]> = {
   professional_proof: ["applications", "verification"],
   guardian: ["verification"],
   claim: ["claims"],
-  relationship: ["relationships", "moderation"],
+  relationship: ["relationships", "moderation", "cases"],
   review: ["moderation"],
   dispute: ["cases"],
   financial: ["reports"],

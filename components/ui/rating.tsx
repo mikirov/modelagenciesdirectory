@@ -10,7 +10,7 @@ export function RatingScale({ value, label, wide = false }: { value: number; lab
       role="img"
       aria-label={label}
       viewBox={`-3 0 ${width + 6} 12`}
-      className={wide ? "h-3 w-full max-w-64" : "h-3 w-28 shrink-0"}
+      className={wide ? "h-3 w-full max-w-64" : "h-3 w-24 shrink-0 sm:w-28"}
       preserveAspectRatio={wide ? "none" : undefined}
     >
       <line x1="0" x2={width} y1="6" y2="6" className="stroke-line" strokeWidth="1.5" />

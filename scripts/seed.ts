@@ -36,6 +36,7 @@ const hash = await hashPassword(password);
 const now = new Date();
 const days = (count: number) => new Date(now.getTime() - count * 86_400_000);
 
+let reviews = 0;
 await db.transaction(async (tx) => {
   async function person(key: string, name: string, options: { role?: MemberRole; staff?: StaffRole } = {}) {
     const id = randomUUID();
@@ -92,6 +93,7 @@ await db.transaction(async (tx) => {
         title: ["Clear statements every month", "Good communication, slow payment", "Well organised stay", "Many castings, crowded flat", "Would go back"][position]!,
         body: "An invented review that shows how a published review looks. The people and the stay described here do not exist. The agency explained its commission before the placement, and the statement listed each deduction.",
       }).returning();
+      reviews += 1;
       await tx.insert(schema.reviewScores).values(AGENCY_DIMENSIONS.map((dimension, at) => ({ agencyReviewId: review!.id, dimension, score: Math.min(5, Math.max(1, base + (at % 3 === 1 ? -1 : at % 4 === 3 ? 1 : 0))) })));
     }
   }
@@ -99,7 +101,7 @@ await db.transaction(async (tx) => {
 await sql.end();
 
 console.log(`
-Done: 12 agencies, 6 models and 28 reviews, all marked as examples.
+Done: 12 agencies, 6 models and ${reviews} reviews, all marked as examples.
 
 Sign in with any of these and the password  ${password}
   model@example.test  freelance@example.test  mother@example.test  local@example.test

@@ -42,32 +42,33 @@ export async function AgencySearch({ query, path }: { query: Query; path: string
   return (
     <>
       <form method="get" action={path} role="search" aria-label={t("title")} className="mb-10">
-        <div className="grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr_auto]">
-          <label className="space-y-1.5 sm:col-span-2 lg:col-span-1">
+        <div className="flex items-end gap-3">
+          <label className="min-w-0 flex-1 space-y-1.5">
             <span className="block text-sm">{t("search")}</span>
             <input type="search" name="q" defaultValue={filter.q} maxLength={100} className="control" />
           </label>
-          {select("country", t("country"), filter.country, countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)))}
-          {select("kind", t("kind"), filter.kind, (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })))}
-          {select("sort", t("sort"), filter.sort, AGENCY_SORTS.map((value) => ({ value, label: t(`sorts.${value}`) })), false)}
           <Button type="submit">{t("apply")}</Button>
         </div>
-        <details className="mt-4" open={advanced}>
-          <summary className="inline-block py-2 underline decoration-gold decoration-1 underline-offset-[0.3em]">{t("moreFilters")}</summary>
-          <div className="mt-3 grid items-end gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Folded on phones, so results start on the first screen. Always open on wide screens. */}
+        <details className="filters mt-3" open={advanced || Boolean(filter.country || filter.kind) || filter.sort !== "name"}>
+          <summary className="inline-flex min-h-11 items-center underline decoration-gold decoration-1 underline-offset-[0.3em]">{t("moreFilters")}</summary>
+          <div className="mt-2 grid grid-cols-2 items-end gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-4">
+            {select("country", t("country"), filter.country, countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)))}
             <label className="space-y-1.5">
               <span className="block text-sm">{t("city")}</span>
               <input name="city" defaultValue={filter.city} maxLength={80} className="control" />
             </label>
+            {select("kind", t("kind"), filter.kind, (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })))}
             {select("market", t("market"), filter.market, MARKETS.map((value) => ({ value, label: labels(`job.${value}`) })))}
             {select("state", t("state"), filter.state, LISTING_STATES.map((value) => ({ value, label: t(`states.${value}`) })))}
             {select("booking", t("booking"), filter.booking, [{ value: "on_stay", label: t("onStay") }, { value: "direct", label: t("direct") }])}
-            <label className="flex items-center gap-3 py-2">
-              <input type="checkbox" name="reviewed" value="1" defaultChecked={filter.reviewed === "1"} className="size-5 accent-ink" />
+            {select("sort", t("sort"), filter.sort, AGENCY_SORTS.map((value) => ({ value, label: t(`sorts.${value}`) })), false)}
+            <label className="flex min-h-11 items-center gap-3">
+              <input type="checkbox" name="reviewed" value="1" defaultChecked={filter.reviewed === "1"} className="size-5 shrink-0 accent-ink" />
               {t("reviewed")}
             </label>
-            <p className="text-sm text-soft sm:col-span-1 lg:col-span-3 lg:text-right">{t("bookingHelp")}</p>
           </div>
+          <p className="mt-3 text-sm text-soft">{t("bookingHelp")}</p>
         </details>
       </form>
 
@@ -94,8 +95,8 @@ export async function AgencyRow({ agency, href, trailing }: { agency: PublicAgen
   const [t, labels] = await Promise.all([getTranslations("directory"), getTranslations("labels")]);
   const { reputation } = agency;
   return (
-    <li className="relative grid gap-x-10 gap-y-3 border-b border-line py-6 hover:bg-surface md:grid-cols-[1fr_13rem_14rem] md:items-center md:px-3">
-      <div>
+    <li className="relative grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 border-b border-line py-5 hover:bg-surface md:grid-cols-[1fr_13rem_14rem] md:gap-x-10 md:py-6 md:px-3">
+      <div className="col-span-2 md:col-span-1">
         <h3 className="heading text-[1.5rem]">
           <Link href={href} className="decoration-gold decoration-1 underline-offset-[0.2em] after:absolute after:inset-0 hover:underline">{agency.name}</Link>
         </h3>
@@ -103,7 +104,7 @@ export async function AgencyRow({ agency, href, trailing }: { agency: PublicAgen
         {agency.synthetic ? <p className="mt-2"><Chip>{t("synthetic")}</Chip></p> : null}
       </div>
       <Badge tone={agency.businessVerified ? "positive" : "neutral"}>{t(`states.${agency.businessVerified ? "verified" : agency.claimed ? "claimed" : "unclaimed"}`)}</Badge>
-      <div className="flex items-center gap-4 md:justify-end">
+      <div className="flex items-center justify-end gap-2 md:gap-4">
         {reputation.average !== null ? (
           <>
             <RatingScale value={reputation.average} label={t("average", { score: reputation.average.toFixed(1), count: reputation.count })} />

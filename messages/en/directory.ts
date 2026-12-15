@@ -18,7 +18,7 @@ const directory = {
   sort: "Sort by",
   sorts: { name: "Name", place: "Place", reputation: "Average review score", updated: "Last updated" },
   any: "Any",
-  moreFilters: "More filters",
+  moreFilters: "Filters and order",
   apply: "Search",
   clear: "Clear filters",
   results: "{count, plural, =0 {No agencies} one {# agency} other {# agencies}}",

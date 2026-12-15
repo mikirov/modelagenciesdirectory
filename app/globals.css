@@ -170,3 +170,11 @@ dialog.drawer[open] { transform: none; }
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }
 @media print { header, footer, nav, .no-print { display: none !important; } }
+
+/* Directory filters: folded on phones, always open on wide screens. */
+@supports selector(::details-content) {
+  @media (width >= 64rem) {
+    .filters > summary { display: none; }
+    .filters::details-content { content-visibility: visible; block-size: auto; }
+  }
+}

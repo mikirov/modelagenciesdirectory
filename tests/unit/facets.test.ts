@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
+import { MODEL_ROLES } from "@/lib/domain/constants";
 import { activeFacets, agencyFacetKeys, facetSpec, facetValue, modelFacetKeys, photographerFacetKeys } from "@/lib/ui/facets";
 import { readFilter } from "@/lib/ui/filter";
 
@@ -15,9 +16,12 @@ describe("facet keys by viewer role", () => {
   test("an agency sees the standard agency list", () => {
     expect(agencyFacetKeys([agency])).toEqual(["search", "country", "city", "kind", "market", "booking", "state", "reviewed", "sort"]);
   });
-  test("model roles get no model or photographer panels", () => {
-    expect(modelFacetKeys([model])).toEqual([]);
-    expect(photographerFacetKeys([model])).toEqual([]);
+  test("model roles get usable model and photographer facets", () => {
+    for (const role of MODEL_ROLES) {
+      expect(modelFacetKeys([role])).toContain("country");
+      expect(photographerFacetKeys([role])).toContain("country");
+    }
+    expect(modelFacetKeys(["photographer"])).toContain("workedWithMe");
   });
   test("only a photographer gets worked with me on the models list", () => {
     expect(modelFacetKeys([photographer])).toEqual(["search", "country", "city", "workedWithMe", "verifiedWork", "reviewed", "sort"]);

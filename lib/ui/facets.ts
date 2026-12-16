@@ -46,13 +46,10 @@ export const agencyFacetKeys = (roles: readonly MemberRole[]): FacetKey[] =>
   roles.some(isModelRole) ? [...AGENCY_FACET_KEYS_FOR_MODEL] : [...AGENCY_FACET_KEYS];
 
 export const modelFacetKeys = (roles: readonly MemberRole[]): FacetKey[] =>
-  unionKeys(roles, (role) => {
-    if (isModelRole(role)) return [];
-    return role === "photographer" ? MODEL_FACET_KEYS_FOR_PHOTOGRAPHER : MODEL_FACET_KEYS;
-  });
+  unionKeys(roles, (role) => (role === "photographer" ? MODEL_FACET_KEYS_FOR_PHOTOGRAPHER : MODEL_FACET_KEYS));
 
 export const photographerFacetKeys = (roles: readonly MemberRole[]): FacetKey[] =>
-  unionKeys(roles, (role) => (isModelRole(role) ? [] : PHOTOGRAPHER_FACET_KEYS));
+  unionKeys(roles, () => PHOTOGRAPHER_FACET_KEYS);
 
 export function facetValue(values: object, key: FacetKey): string | undefined {
   const value = (values as Record<string, unknown>)[key];

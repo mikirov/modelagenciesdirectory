@@ -80,22 +80,30 @@ test("a photographer finds models they have worked with", async ({ browser }) =>
   await expect(link(page, onlyPending.name)).toHaveCount(0);
 });
 
-test("a model cannot open either list", async ({ browser }) => {
+test("a model can open both lists", async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("model");
   await register(page, email, "Synthetic Represented Model");
   await grantRole(email, "represented_model");
 
-  await page.goto("/app/models");
-  await expect(page).toHaveURL((url) => url.pathname === "/app");
-  await page.goto("/app/photographers");
-  await expect(page).toHaveURL((url) => url.pathname === "/app");
+  const listedModel = await sampleModelProfile(await person("listed-model"));
+  const photographerEmail = await person("listed-photographer");
+  const listedPhotographer = await samplePhotographerProfile(photographerEmail);
+  await grantRole(photographerEmail, "photographer");
+
+  await page.goto("/app/models?sort=newest");
+  await expect(page).toHaveURL((url) => url.pathname === "/app/models");
+  await expect(link(page, listedModel.name)).toBeVisible();
+
+  await page.goto("/app/photographers?sort=newest");
+  await expect(page).toHaveURL((url) => url.pathname === "/app/photographers");
+  await expect(page.getByRole("heading", { name: listedPhotographer.name })).toBeVisible();
 
   const menu = page.getByRole("navigation", { name: "Member" });
   await expect(menu).toBeVisible();
-  await expect(menu.getByRole("link", { name: "Models" })).toHaveCount(0);
-  await expect(menu.getByRole("link", { name: "Photographers" })).toHaveCount(0);
+  await expect(menu.getByRole("link", { name: "Models" })).toBeVisible();
+  await expect(menu.getByRole("link", { name: "Photographers" })).toBeVisible();
 });
 
 test("the photographers list respects visibility, role and relationship", async ({ browser }) => {

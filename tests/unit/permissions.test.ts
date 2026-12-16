@@ -16,11 +16,12 @@ const open: Settings = {
 /** Specification 4.8, written out by hand: Y yes, N no, C closed until configured. */
 const EXPECTED: Record<Capability, string> = {
   //                   freelance represented mother local photographer brand
-  browse_directory:    "Y Y Y Y C C",
-  read_agency_reviews: "Y Y Y Y C C",
+  browse_directory:    "Y Y Y Y Y Y",
+  read_agency_reviews: "Y Y Y Y Y Y",
   save_and_compare:    "Y Y Y Y C C",
-  browse_models:       "N N Y Y Y Y",
-  browse_photographers: "N N Y Y Y Y",
+  browse_models:       "Y Y Y Y Y Y",
+  browse_photographers: "Y Y Y Y Y Y",
+  browse_brands:       "Y Y Y Y Y Y",
   review_agency:       "N Y Y N N N",
   review_model:        "N N Y Y Y Y",
   submit_report:       "N Y C C N N",
@@ -52,6 +53,13 @@ describe("permission matrix (4.8)", () => {
   }
   test("photographers are browsable by the same roles as models", () => {
     expect(CAPABILITIES).toContain("browse_photographers");
+  });
+  test("all six roles can browse brands, models and photographers and read agency reviews", () => {
+    for (const role of MEMBER_ROLES) {
+      for (const capability of ["browse_brands", "browse_models", "browse_photographers", "browse_directory", "read_agency_reviews"] as const) {
+        expect(decide(actor({}, role), capability, closed).allowed).toBe(true);
+      }
+    }
   });
 });
 

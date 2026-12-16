@@ -8,7 +8,8 @@ test("every public page has its title, description, address, share picture and s
   test.setTimeout(120_000);
   const agency = await sampleAgency();
   const PAGES = [
-    "/", "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy", "/agencies/in/italy/milan",
+    "/", "/apply", "/apply/freelance_model", "/apply/represented_model", "/apply/mother_agency", "/apply/local_agency", "/apply/photographer", "/apply/brand_client",
+    "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy", "/agencies/in/italy/milan",
     ...POLICY_SLUGS.map((slug) => `/legal/${slug}`),
   ];
   const context = await newVisitor(browser, { javaScriptEnabled: false });
@@ -63,8 +64,8 @@ test("every public page has its title, description, address, share picture and s
 const checked = new Set<string>();
 
 test("share pictures exist only for real pages, and addresses that do not exist say so", async ({ request }) => {
-  for (const path of ["/og/page/nothing", "/og/guide/nothing", "/og/agency/nothing", "/og/place/nowhere", "/og/place/italy/milan/extra", "/og/other/about", "/og/page/constructor"]) expect((await request.get(path)).status(), path).toBe(404);
-  for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/og/page/nothing", "/og/page/apply/nothing", "/og/page/apply/freelance_model/extra", "/og/guide/nothing", "/og/agency/nothing", "/og/place/nowhere", "/og/place/italy/milan/extra", "/og/other/about", "/og/page/constructor"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere", "/apply/nothing"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/manifest.webmanifest", "/llms.txt", "/brand/share.png", "/brand/icon-512.png"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
 });

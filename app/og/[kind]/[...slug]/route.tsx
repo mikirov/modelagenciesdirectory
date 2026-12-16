@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 import { guideBySlug } from "@/content/guides";
 import { getDb } from "@/lib/db";
 import { agencyBySlug } from "@/lib/domain/agencies";
-import { POLICY_SLUGS, type PolicySlug } from "@/lib/domain/constants";
+import { MEMBER_ROLES, POLICY_SLUGS, type MemberRole, type PolicySlug } from "@/lib/domain/constants";
 import { countryName } from "@/lib/domain/countries";
 import { findPlace } from "@/lib/domain/places";
 import { defaultSettings } from "@/lib/domain/settings";
@@ -16,9 +16,17 @@ const SITE = "MAD. Model Agencies Directory";
 /** Title and line for a card, or null when there is no such page. Shows no score: a shared picture is copied, and would go out of date. */
 async function words(kind: ShareCard["kind"], slug: string[]): Promise<[title: string, line: string] | null> {
   const [first, second] = slug;
-  if (!first || slug.length > (kind === "place" ? 2 : 1)) return null;
+  const limit = kind === "place" ? 2 : kind === "page" && first === "apply" ? 2 : 1;
+  if (!first || slug.length > limit) return null;
   switch (kind) {
-    case "page": return Object.hasOwn(PAGES, first) ? [(await getTranslations(PAGES[first as keyof typeof PAGES]))("title"), SITE] : null;
+    case "page": {
+      if (!Object.hasOwn(PAGES, first)) return null;
+      if (first !== "apply") return [(await getTranslations(PAGES[first as keyof typeof PAGES]))("title"), SITE];
+      if (slug.length === 1) return [(await getTranslations("apply"))("title"), SITE];
+      return typeof second === "string" && (MEMBER_ROLES as readonly string[]).includes(second)
+        ? [(await getTranslations("public.apply"))(`roles.${second as MemberRole}.title`), SITE]
+        : null;
+    }
     case "guide": { const guide = guideBySlug(first); return guide ? [guide.title, SITE] : null; }
     case "policy": return POLICY_SLUGS.includes(first as PolicySlug) ? [(await getTranslations("legal.titles"))(first as PolicySlug), SITE] : null;
     case "agency": {

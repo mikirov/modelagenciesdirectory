@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { newVisitor } from "./helpers";
+import { newEmail, newVisitor, register } from "./helpers";
 
 const ROLE_LINKS: Array<[role: string, name: string]> = [
   ["freelance_model", "Apply as a freelance model"],
@@ -21,4 +21,32 @@ test("the public apply page groups account types and links each role", async ({ 
   for (const [role, name] of ROLE_LINKS) {
     await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute("href", `/apply/${role}`);
   }
+});
+
+test("role landing pages explain the role and send signed-out visitors to sign-up with the role", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  await page.goto("/apply/photographer");
+  await expect(page.getByRole("heading", { level: 1, name: "Apply as a photographer", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start application", exact: true })).toHaveAttribute(
+    "href",
+    `/sign-up?next=${encodeURIComponent("/app/apply/photographer")}`,
+  );
+  await expect(page.getByRole("link", { name: "Sign in to continue your application", exact: true })).toHaveAttribute(
+    "href",
+    `/sign-in?next=${encodeURIComponent("/app/apply/photographer")}`,
+  );
+  await page.goto("/apply/freelance_model");
+  await expect(page.getByText(/parent or legal guardian/)).toBeVisible();
+});
+
+test("an unknown role landing page is not found", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  expect((await page.goto("/apply/nothing"))!.status()).toBe(404);
+});
+
+test("a signed-in visitor without an application goes to the role form", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  await register(page, newEmail("signed-in-landing"), "Synthetic Applicant");
+  await page.goto("/apply/freelance_model");
+  await expect(page.getByRole("link", { name: "Start application", exact: true })).toHaveAttribute("href", "/app/apply/freelance_model");
 });

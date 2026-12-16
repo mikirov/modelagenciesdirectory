@@ -62,6 +62,7 @@ const publicPages = {
     allTypes: "See all account types",
     signInPrompt: "Already have an account?",
     signIn: "Sign in to continue your application",
+    viewApplication: "View application",
     guardianNote: "If you are under 18, a parent or legal guardian has to agree first. We check their identity and they become the main contact for your account.",
     roles: {
       freelance_model: {
@@ -73,13 +74,13 @@ const publicPages = {
         who: [
           "You model without a mother agency and want to check how an agency works before you sign or travel.",
           "Your account lets you search and compare agencies, read published reviews and keep a private shortlist.",
-          "You cannot leave reviews on this account. If you are represented by a mother agency, apply as a represented model.",
+          "You cannot leave reviews on this account, so if you are represented by a mother agency, apply as a represented model.",
         ],
         need: [
           "Your professional name, date of birth, country and city.",
           "Your portfolio website, and optionally your Instagram or other professional profile.",
           "A summary of your professional experience and where you have worked.",
-          "If you are under 18, your parent or legal guardian’s name, email address and relationship to you.",
+          "If you are under 18, your parent or guardian’s name, email address and relationship to you.",
           "Proof of identity, if a reviewer asks for it.",
         ],
       },
@@ -99,7 +100,7 @@ const publicPages = {
           "Your mother agency’s name and country, and the date your representation started.",
           "Your portfolio website, and optionally your Instagram or other professional profile.",
           "A summary of your professional experience and where you have worked.",
-          "If you are under 18, your parent or legal guardian’s name, email address and relationship to you.",
+          "If you are under 18, your parent or guardian’s name, email address and relationship to you.",
           "Proof of identity and proof of representation, such as a contract page or a confirmation from your mother agency.",
         ],
       },
@@ -135,7 +136,7 @@ const publicPages = {
           "Payment never changes your listing, your scores or your search order.",
         ],
         need: [
-          "The existing listing you want to claim, or the agency name, registered company name and registration number for a new one.",
+          "Your agency name, registered company name and registration number in all cases, plus the existing listing if you want to claim one.",
           "Your agency’s country, city, markets and a description for its profile.",
           "Your website, business email address and optional business phone number.",
           "Your position at the agency that books models in your market.",

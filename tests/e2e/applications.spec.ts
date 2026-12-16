@@ -38,6 +38,9 @@ test("freelance model: apply, answer a question, get approved", async ({ browser
   await page.getByRole("button", { name: "Submit application" }).click();
   await expect(page).toHaveURL(/\/app\/application/);
   await expect(page.getByText("Application received").first()).toBeVisible();
+  await page.goto("/apply/freelance_model");
+  await expect(page.getByRole("link", { name: "View application", exact: true })).toHaveAttribute("href", "/app/application");
+  await page.goto("/app/application");
 
   const admin = await staffPage(browser);
   await admin.goto(`/admin/applications?q=${encodeURIComponent(name)}`);

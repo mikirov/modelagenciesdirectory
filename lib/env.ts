@@ -1,3 +1,5 @@
+import "server-only";
+
 /** Public address of the site, without a trailing slash. */
 export function siteUrl(): string {
   const explicit = process.env.SITE_URL?.replace(/\/$/, "");

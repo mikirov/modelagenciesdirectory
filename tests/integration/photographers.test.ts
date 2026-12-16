@@ -19,11 +19,11 @@ describe("photographer profile defaults", () => {
 
 let counter = 0;
 
-async function makePhotographer(options: { visibility?: "private" | "members"; suspended?: boolean; revoked?: boolean } = {}) {
+async function makePhotographer(options: { visibility?: "private" | "members"; suspended?: boolean; revoked?: boolean; country?: string } = {}) {
   counter += 1;
   const userId = await makeUser({ roles: ["photographer"] });
   const [profile] = await db.insert(schema.photographerProfiles).values({
-    userId, professionalName: `Photographer ${counter}`, country: "BG", city: "Sofia",
+    userId, professionalName: `Photographer ${counter}`, country: options.country ?? "BG", city: "Sofia",
     portfolioUrl: `https://portfolio-${counter}.example.test`, visibility: options.visibility ?? "members",
   }).returning();
   if (options.suspended) await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, userId));
@@ -89,7 +89,7 @@ describe("staff search", () => {
 describe("country options", () => {
   test("country options come only from listed photographers", async () => {
     await makePhotographer();
-    await makePhotographer({ visibility: "private" });
+    await makePhotographer({ visibility: "private", country: "FR" });
     expect(await listedPhotographerCountries(db)).toEqual(["BG"]);
   });
 });

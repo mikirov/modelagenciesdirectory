@@ -7,7 +7,8 @@ import * as dto from "@/lib/api/dto";
 import { choice, uuid } from "@/lib/api/fields";
 import type { Db } from "@/lib/db";
 import {
-  agencyProfiles, campaignRecords, fileAccessLog, files, financialEvidence, guardianRelationships, modelProfiles, reviewEvidence, users,
+  agencyProfiles, brandClientProfiles, campaignRecords, fileAccessLog, files, financialEvidence, guardianRelationships, modelPrivate, modelProfiles,
+  photographerProfiles, reviewEvidence, userRoles, users,
 } from "@/lib/db/schema";
 import { decryptFile, encryptFile, fileLink } from "@/lib/files/crypto";
 import { cleanUpload, MAX_FILE_BYTES } from "@/lib/files/inspect";
@@ -15,7 +16,8 @@ import { getStorage } from "@/lib/files/storage";
 import { can, canStaff, type Actor, type StaffArea } from "@/lib/permissions/check";
 import { isUnder18 } from "./age";
 import { audit } from "./audit";
-import { FILE_PURPOSES, IMAGE_PURPOSES, type FilePurpose } from "./constants";
+import { ADULT_AGE, FILE_PURPOSES, IMAGE_PURPOSES, type FilePurpose } from "./constants";
+import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
 import type { Settings } from "./settings";
 
@@ -106,7 +108,7 @@ export async function openFile(db: Db, actor: Actor, fileId: string): Promise<{ 
   return { file, data: await readFile(db, file) };
 }
 
-/** Logos on listed agencies are public. Model images need permission to browse models. */
+/** Logos and profile images are public when their profile is visible. Visible minors stay member-only. */
 export async function openImage(db: Db, actor: Actor | null, settings: Settings, fileId: string): Promise<{ file: FileRow; data: Buffer; isPublic: boolean } | null> {
   const [file] = await db.select().from(files).where(and(eq(files.id, fileId), inArray(files.purpose, [...IMAGE_PURPOSES]), isNull(files.deletedAt))).limit(1);
   if (!file) return null;
@@ -114,9 +116,30 @@ export async function openImage(db: Db, actor: Actor | null, settings: Settings,
     const [agency] = await db.select({ id: agencyProfiles.id }).from(agencyProfiles).where(and(eq(agencyProfiles.logoFileId, fileId), eq(agencyProfiles.listed, true))).limit(1);
     if (agency) return { file, data: await readFile(db, file), isPublic: true };
   } else {
-    const [model] = await db.select({ id: modelProfiles.id }).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId))
+    const [model] = await db.select({ id: modelProfiles.id, dateOfBirth: modelPrivate.dateOfBirth }).from(modelProfiles)
+      .innerJoin(users, eq(users.id, modelProfiles.userId))
+      .leftJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id))
       .where(and(eq(modelProfiles.profileImageFileId, fileId), eq(modelProfiles.visibility, "members"), isNull(users.suspendedAt))).limit(1);
-    if (model && can(actor, "browse_models", settings)) return { file, data: await readFile(db, file), isPublic: false };
+    if (model) {
+      const adult = model.dateOfBirth !== null && ageOn(model.dateOfBirth, today()) >= ADULT_AGE;
+      if (adult) return { file, data: await readFile(db, file), isPublic: true };
+      if (can(actor, "browse_models", settings)) return { file, data: await readFile(db, file), isPublic: false };
+    } else {
+      const [photographer] = await db.select({ id: photographerProfiles.userId }).from(photographerProfiles)
+        .innerJoin(users, eq(users.id, photographerProfiles.userId))
+        .where(and(
+          eq(photographerProfiles.profileImageFileId, fileId), eq(photographerProfiles.visibility, "members"), isNull(users.suspendedAt),
+          sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${photographerProfiles.userId} and ur.role = 'photographer' and ur.revoked_at is null)`,
+        )).limit(1);
+      if (photographer) return { file, data: await readFile(db, file), isPublic: true };
+      const [brand] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles)
+        .innerJoin(users, eq(users.id, brandClientProfiles.userId))
+        .where(and(
+          eq(brandClientProfiles.profileImageFileId, fileId), isNull(users.suspendedAt),
+          sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${brandClientProfiles.userId} and ur.role = 'brand_client' and ur.revoked_at is null)`,
+        )).limit(1);
+      if (brand) return { file, data: await readFile(db, file), isPublic: true };
+    }
   }
   if (actor && (await accessBasis(db, actor, file))) return { file, data: await readFile(db, file), isPublic: false };
   return null;

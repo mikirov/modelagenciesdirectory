@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import { buildExport } from "@/lib/domain/data-export";
+import { today } from "@/lib/domain/dates";
 import { openImage } from "@/lib/domain/files";
 import { personDetail, searchPeople } from "@/lib/domain/people";
 import { loadSettings } from "@/lib/domain/settings";
@@ -179,6 +180,154 @@ describe("account photo", () => {
     await db.insert(schema.photographerProfiles).values({ userId: user, professionalName: "P", country: "BG", portfolioUrl: "https://p.example.test" });
     const document = await upload(user, "identity");
     expect(await outcome(call(user, "PATCH", "/account/photo", { image: [document] }))).toBe("invalid:image=bad_file");
+  });
+});
+
+describe("public profile images", () => {
+  const minorBirth = () => `${Number(today().slice(0, 4)) - 10}-01-01`;
+
+  test("visible adult models and visible photographers and brands are public", async () => {
+    const settings = await loadSettings(db);
+
+    const modelUser = await makeUser({ roles: ["represented_model"] });
+    const modelImage = await uploadImage(modelUser, "profile_image");
+    await db.insert(schema.modelProfiles).values({
+      userId: modelUser, slug: "public-picture-model", professionalName: "Public Picture Model", country: "FR", visibility: "members", profileImageFileId: modelImage,
+    });
+    const [modelProfile] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.profileImageFileId, modelImage));
+    await db.insert(schema.modelPrivate).values({ modelProfileId: modelProfile!.id, dateOfBirth: "1990-01-01" });
+    const modelResult = await openImage(db, null, settings, modelImage);
+    expect(modelResult).not.toBeNull();
+    expect(modelResult!.isPublic).toBe(true);
+
+    const photographer = await makeUser({ roles: ["photographer"] });
+    const photographerImage = await uploadImage(photographer, "profile_image");
+    await db.insert(schema.photographerProfiles).values({
+      userId: photographer, professionalName: "Public Photographer", country: "BG", portfolioUrl: "https://portfolio.example.test", profileImageFileId: photographerImage,
+    });
+    const photographerResult = await openImage(db, null, settings, photographerImage);
+    expect(photographerResult).not.toBeNull();
+    expect(photographerResult!.isPublic).toBe(true);
+
+    const brand = await makeUser({ roles: ["brand_client"] });
+    const brandImage = await uploadImage(brand, "profile_image");
+    await db.insert(schema.brandClientProfiles).values({
+      userId: brand, companyName: "Public Brand", country: "DE", representativeName: "Representative", position: "Director", profileImageFileId: brandImage,
+    });
+    const brandResult = await openImage(db, null, settings, brandImage);
+    expect(brandResult).not.toBeNull();
+    expect(brandResult!.isPublic).toBe(true);
+  });
+
+  test("listed agency logos are public and unlisted logos are hidden", async () => {
+    const settings = await loadSettings(db);
+    const owner = await makeUser();
+    const listed = await makeAgency("local");
+    const listedLogo = await uploadImage(owner, "agency_logo");
+    await db.update(schema.agencyProfiles).set({ logoFileId: listedLogo }).where(eq(schema.agencyProfiles.id, listed.id));
+    expect((await openImage(db, null, settings, listedLogo))?.isPublic).toBe(true);
+
+    const unlisted = await makeAgency("local");
+    await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, unlisted.id));
+    const hiddenLogo = await uploadImage(owner, "agency_logo");
+    await db.update(schema.agencyProfiles).set({ logoFileId: hiddenLogo }).where(eq(schema.agencyProfiles.id, unlisted.id));
+    expect(await openImage(db, null, settings, hiddenLogo)).toBeNull();
+  });
+
+  test("private and suspended model pictures are hidden, and visible minors are member-only", async () => {
+    const settings = await loadSettings(db);
+    const member = await actorFor(await makeUser({ roles: ["local_agency"] }));
+
+    const privateOwner = await makeUser({ roles: ["represented_model"] });
+    const privateImage = await uploadImage(privateOwner, "profile_image");
+    const [privateProfile] = await db.insert(schema.modelProfiles).values({
+      userId: privateOwner, slug: "private-picture-model", professionalName: "Private Picture Model", country: "FR", visibility: "private", profileImageFileId: privateImage,
+    }).returning();
+    await db.insert(schema.modelPrivate).values({ modelProfileId: privateProfile!.id, dateOfBirth: "1990-01-01" });
+    expect(await openImage(db, null, settings, privateImage)).toBeNull();
+    expect(await openImage(db, member, settings, privateImage)).toBeNull();
+
+    const suspendedOwner = await makeUser({ roles: ["represented_model"] });
+    const suspendedImage = await uploadImage(suspendedOwner, "profile_image");
+    const [suspendedProfile] = await db.insert(schema.modelProfiles).values({
+      userId: suspendedOwner, slug: "suspended-picture-model", professionalName: "Suspended Picture Model", country: "FR", visibility: "members", profileImageFileId: suspendedImage,
+    }).returning();
+    await db.insert(schema.modelPrivate).values({ modelProfileId: suspendedProfile!.id, dateOfBirth: "1990-01-01" });
+    await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, suspendedOwner));
+    expect(await openImage(db, null, settings, suspendedImage)).toBeNull();
+    expect(await openImage(db, member, settings, suspendedImage)).toBeNull();
+
+    const minorOwner = await makeUser({ roles: ["freelance_model"] });
+    const minorImage = await uploadImage(minorOwner, "profile_image");
+    const [minorProfile] = await db.insert(schema.modelProfiles).values({
+      userId: minorOwner, slug: "minor-picture-model", professionalName: "Minor Picture Model", country: "FR", visibility: "members", profileImageFileId: minorImage,
+    }).returning();
+    await db.insert(schema.modelPrivate).values({ modelProfileId: minorProfile!.id, dateOfBirth: minorBirth() });
+    expect(await openImage(db, null, settings, minorImage)).toBeNull();
+    const minorResult = await openImage(db, member, settings, minorImage);
+    expect(minorResult).not.toBeNull();
+    expect(minorResult!.isPublic).toBe(false);
+    expect(await openImage(db, await actorFor(minorOwner), settings, minorImage)).not.toBeNull();
+  });
+
+  test("private, suspended, revoked and roleless photographer and brand pictures are hidden", async () => {
+    const settings = await loadSettings(db);
+    const member = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const expectHidden = async (image: string) => {
+      expect(await openImage(db, null, settings, image)).toBeNull();
+      expect(await openImage(db, member, settings, image)).toBeNull();
+    };
+
+    const privatePhotographer = await makeUser({ roles: ["photographer"] });
+    const privatePhotographerImage = await uploadImage(privatePhotographer, "profile_image");
+    await db.insert(schema.photographerProfiles).values({
+      userId: privatePhotographer, professionalName: "Private Photographer", country: "BG", portfolioUrl: "https://portfolio.example.test",
+      visibility: "private", profileImageFileId: privatePhotographerImage,
+    });
+    await expectHidden(privatePhotographerImage);
+
+    const suspendedPhotographer = await makeUser({ roles: ["photographer"] });
+    const suspendedPhotographerImage = await uploadImage(suspendedPhotographer, "profile_image");
+    await db.insert(schema.photographerProfiles).values({
+      userId: suspendedPhotographer, professionalName: "Suspended Photographer", country: "BG", portfolioUrl: "https://portfolio.example.test",
+      profileImageFileId: suspendedPhotographerImage,
+    });
+    await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, suspendedPhotographer));
+    await expectHidden(suspendedPhotographerImage);
+
+    const revokedPhotographer = await makeUser({ roles: ["photographer"] });
+    const revokedPhotographerImage = await uploadImage(revokedPhotographer, "profile_image");
+    await db.insert(schema.photographerProfiles).values({
+      userId: revokedPhotographer, professionalName: "Revoked Photographer", country: "BG", portfolioUrl: "https://portfolio.example.test",
+      profileImageFileId: revokedPhotographerImage,
+    });
+    await db.update(schema.userRoles).set({ revokedAt: new Date() })
+      .where(and(eq(schema.userRoles.userId, revokedPhotographer), eq(schema.userRoles.role, "photographer")));
+    await expectHidden(revokedPhotographerImage);
+
+    const rolelessBrand = await makeUser();
+    const rolelessBrandImage = await uploadImage(rolelessBrand, "profile_image");
+    await db.insert(schema.brandClientProfiles).values({
+      userId: rolelessBrand, companyName: "Roleless Brand", country: "DE", representativeName: "Representative", position: "Director", profileImageFileId: rolelessBrandImage,
+    });
+    await expectHidden(rolelessBrandImage);
+
+    const suspendedBrand = await makeUser({ roles: ["brand_client"] });
+    const suspendedBrandImage = await uploadImage(suspendedBrand, "profile_image");
+    await db.insert(schema.brandClientProfiles).values({
+      userId: suspendedBrand, companyName: "Suspended Brand", country: "DE", representativeName: "Representative", position: "Director", profileImageFileId: suspendedBrandImage,
+    });
+    await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, suspendedBrand));
+    await expectHidden(suspendedBrandImage);
+
+    const revokedBrand = await makeUser({ roles: ["brand_client"] });
+    const revokedBrandImage = await uploadImage(revokedBrand, "profile_image");
+    await db.insert(schema.brandClientProfiles).values({
+      userId: revokedBrand, companyName: "Revoked Brand", country: "DE", representativeName: "Representative", position: "Director", profileImageFileId: revokedBrandImage,
+    });
+    await db.update(schema.userRoles).set({ revokedAt: new Date() })
+      .where(and(eq(schema.userRoles.userId, revokedBrand), eq(schema.userRoles.role, "brand_client")));
+    await expectHidden(revokedBrandImage);
   });
 });
 

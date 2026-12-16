@@ -39,7 +39,7 @@ export async function sampleAgency(kind: "local" | "mother" = "local", name = `$
 
 export async function sampleModelProfile(
   ownerEmail: string,
-  options: { city?: string; showCity?: boolean; visibility?: "private" | "members" } = {},
+  options: { city?: string; showCity?: boolean; visibility?: "private" | "members"; dateOfBirth?: string } = {},
 ) {
   const name = `Synthetic Model ${randomUUID().slice(0, 6)}`;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -47,7 +47,7 @@ export async function sampleModelProfile(
     select id, ${slug}, ${name}, 'FR', ${options.city ?? "Paris"}, ${options.showCity ?? false}, ${options.visibility ?? "members"}, true
     from users where email = ${ownerEmail} returning id, slug, professional_name as name`;
   const model = row as { id: string; slug: string; name: string };
-  await sql`insert into model_private (model_profile_id, date_of_birth) values (${model.id}, '1990-01-01')`;
+  await sql`insert into model_private (model_profile_id, date_of_birth) values (${model.id}, ${options.dateOfBirth ?? "1990-01-01"})`;
   return model;
 }
 
@@ -56,6 +56,17 @@ export async function samplePhotographerProfile(ownerEmail: string, options: { v
   const [row] = await sql`insert into photographer_profiles (user_id, professional_name, country, city, portfolio_url, visibility)
     select id, ${name}, 'FR', 'Paris', 'https://portfolio.example.test', ${options.visibility ?? "members"}
     from users where email = ${ownerEmail} returning user_id as "userId", professional_name as name`;
+  return row as { userId: string; name: string };
+}
+
+export async function sampleBrandProfile(
+  ownerEmail: string,
+  options: { companyName?: string; country?: string; website?: string; representativeName?: string; position?: string } = {},
+) {
+  const companyName = options.companyName ?? `Synthetic Brand ${randomUUID().slice(0, 6)}`;
+  const [row] = await sql`insert into brand_client_profiles (user_id, company_name, country, website, representative_name, position)
+    select id, ${companyName}, ${options.country ?? "FR"}, ${options.website ?? "https://brand.example.test"}, ${options.representativeName ?? "Synthetic Representative"}, ${options.position ?? "Director"}
+    from users where email = ${ownerEmail} returning user_id as "userId", company_name as name`;
   return row as { userId: string; name: string };
 }
 

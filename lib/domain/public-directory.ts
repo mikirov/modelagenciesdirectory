@@ -1,0 +1,250 @@
+import "server-only";
+import { and, asc, count, eq, ilike, isNull, lte, sql, type SQLWrapper } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "@/lib/db";
+import {
+  agencyProfiles, brandClientProfiles, modelPrivate, modelProfiles, photographerProfiles, userRoles, users,
+} from "@/lib/db/schema";
+import type { Actor } from "@/lib/permissions/check";
+import type { Capability } from "@/lib/permissions/matrix";
+import { today } from "./dates";
+
+export const PUBLIC_MEMBER_TYPES = ["agency", "model", "photographer", "brand"] as const;
+export type PublicMemberType = (typeof PUBLIC_MEMBER_TYPES)[number];
+export const PUBLIC_DIRECTORY_PAGE_SIZE = 24;
+
+export interface PublicSummary {
+  type: PublicMemberType;
+  id: string;
+  slug: string | null;
+  key: string;
+  name: string;
+  country: string;
+  imageFileId: string | null;
+}
+
+export const publicSummaryFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  country: z.string().length(2).optional(),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type PublicSummaryFilter = z.input<typeof publicSummaryFilterSchema>;
+
+const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+const pageOf = (filter: PublicSummaryFilter) => (typeof filter.page === "number" ? filter.page : 1);
+const offsetOf = (filter: PublicSummaryFilter) => (pageOf(filter) - 1) * PUBLIC_DIRECTORY_PAGE_SIZE;
+
+const adultCutoff = () => {
+  const day = today();
+  return `${Number(day.slice(0, 4)) - 18}${day.slice(4)}`;
+};
+
+const activeRole = (userId: SQLWrapper, role: "photographer" | "brand_client") =>
+  sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${userId} and ur.role = ${role} and ur.revoked_at is null)`;
+
+const agencyColumns = {
+  id: agencyProfiles.id, slug: agencyProfiles.slug, name: agencyProfiles.name,
+  country: agencyProfiles.country, imageFileId: agencyProfiles.logoFileId,
+};
+type AgencySummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null };
+const agencySummary = (row: AgencySummaryRow): PublicSummary => ({ type: "agency", ...row, key: row.slug });
+
+const modelColumns = {
+  id: modelProfiles.id, slug: modelProfiles.slug, name: modelProfiles.professionalName,
+  country: modelProfiles.country, imageFileId: modelProfiles.profileImageFileId,
+};
+type ModelSummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null };
+const modelSummary = (row: ModelSummaryRow): PublicSummary => ({ type: "model", ...row, key: row.slug });
+
+const modelVisible = () => and(
+  eq(modelProfiles.visibility, "members"),
+  isNull(users.suspendedAt),
+  lte(modelPrivate.dateOfBirth, adultCutoff()),
+);
+
+const photographerColumns = {
+  id: photographerProfiles.userId, name: photographerProfiles.professionalName,
+  country: photographerProfiles.country, imageFileId: photographerProfiles.profileImageFileId,
+};
+type UserSummaryRow = { id: string; name: string; country: string; imageFileId: string | null };
+const photographerSummary = (row: UserSummaryRow): PublicSummary => ({ type: "photographer", ...row, slug: null, key: row.id });
+
+const photographerVisible = () => and(
+  eq(photographerProfiles.visibility, "members"),
+  isNull(users.suspendedAt),
+  activeRole(photographerProfiles.userId, "photographer"),
+);
+
+const brandColumns = {
+  id: brandClientProfiles.userId, name: brandClientProfiles.companyName,
+  country: brandClientProfiles.country, imageFileId: brandClientProfiles.profileImageFileId,
+};
+const brandSummary = (row: UserSummaryRow): PublicSummary => ({ type: "brand", ...row, slug: null, key: row.id });
+
+const brandVisible = () => and(
+  isNull(users.suspendedAt),
+  activeRole(brandClientProfiles.userId, "brand_client"),
+);
+
+async function searchAgencySummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
+  const where = and(
+    eq(agencyProfiles.listed, true),
+    filter.q ? ilike(agencyProfiles.name, like(filter.q)) : undefined,
+    filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
+  );
+  const [rows, [total]] = await Promise.all([
+    db.select(agencyColumns).from(agencyProfiles).where(where)
+      .orderBy(asc(agencyProfiles.name), asc(agencyProfiles.id))
+      .limit(PUBLIC_DIRECTORY_PAGE_SIZE).offset(offsetOf(filter)),
+    db.select({ n: count() }).from(agencyProfiles).where(where),
+  ]);
+  return { rows: rows.map(agencySummary), total: total?.n ?? 0 };
+}
+
+async function searchModelSummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
+  const where = and(
+    modelVisible(),
+    filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
+    filter.country ? eq(modelProfiles.country, filter.country) : undefined,
+  );
+  const [rows, [total]] = await Promise.all([
+    db.select(modelColumns).from(modelProfiles)
+      .innerJoin(users, eq(users.id, modelProfiles.userId))
+      .innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id))
+      .where(where).orderBy(asc(modelProfiles.professionalName), asc(modelProfiles.id))
+      .limit(PUBLIC_DIRECTORY_PAGE_SIZE).offset(offsetOf(filter)),
+    db.select({ n: count() }).from(modelProfiles)
+      .innerJoin(users, eq(users.id, modelProfiles.userId))
+      .innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id))
+      .where(where),
+  ]);
+  return { rows: rows.map(modelSummary), total: total?.n ?? 0 };
+}
+
+async function searchPhotographerSummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
+  const where = and(
+    photographerVisible(),
+    filter.q ? ilike(photographerProfiles.professionalName, like(filter.q)) : undefined,
+    filter.country ? eq(photographerProfiles.country, filter.country) : undefined,
+  );
+  const [rows, [total]] = await Promise.all([
+    db.select(photographerColumns).from(photographerProfiles)
+      .innerJoin(users, eq(users.id, photographerProfiles.userId))
+      .where(where).orderBy(asc(photographerProfiles.professionalName), asc(photographerProfiles.userId))
+      .limit(PUBLIC_DIRECTORY_PAGE_SIZE).offset(offsetOf(filter)),
+    db.select({ n: count() }).from(photographerProfiles)
+      .innerJoin(users, eq(users.id, photographerProfiles.userId))
+      .where(where),
+  ]);
+  return { rows: rows.map(photographerSummary), total: total?.n ?? 0 };
+}
+
+async function searchBrandSummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
+  const where = and(
+    brandVisible(),
+    filter.q ? ilike(brandClientProfiles.companyName, like(filter.q)) : undefined,
+    filter.country ? eq(brandClientProfiles.country, filter.country) : undefined,
+  );
+  const [rows, [total]] = await Promise.all([
+    db.select(brandColumns).from(brandClientProfiles)
+      .innerJoin(users, eq(users.id, brandClientProfiles.userId))
+      .where(where).orderBy(asc(brandClientProfiles.companyName), asc(brandClientProfiles.userId))
+      .limit(PUBLIC_DIRECTORY_PAGE_SIZE).offset(offsetOf(filter)),
+    db.select({ n: count() }).from(brandClientProfiles)
+      .innerJoin(users, eq(users.id, brandClientProfiles.userId))
+      .where(where),
+  ]);
+  return { rows: rows.map(brandSummary), total: total?.n ?? 0 };
+}
+
+export async function searchPublicDirectory(db: Db, type: PublicMemberType, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
+  switch (type) {
+    case "agency": return searchAgencySummaries(db, filter);
+    case "model": return searchModelSummaries(db, filter);
+    case "photographer": return searchPhotographerSummaries(db, filter);
+    case "brand": return searchBrandSummaries(db, filter);
+  }
+}
+
+export async function publicSummary(db: Db, type: PublicMemberType, key: string): Promise<PublicSummary | null> {
+  switch (type) {
+    case "agency": {
+      const [row] = await db.select(agencyColumns).from(agencyProfiles)
+        .where(and(eq(agencyProfiles.slug, key), eq(agencyProfiles.listed, true))).limit(1);
+      return row ? agencySummary(row) : null;
+    }
+    case "model": {
+      const [row] = await db.select(modelColumns).from(modelProfiles)
+        .innerJoin(users, eq(users.id, modelProfiles.userId))
+        .innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id))
+        .where(and(eq(modelProfiles.slug, key), modelVisible())).limit(1);
+      return row ? modelSummary(row) : null;
+    }
+    case "photographer": {
+      const [row] = await db.select(photographerColumns).from(photographerProfiles)
+        .innerJoin(users, eq(users.id, photographerProfiles.userId))
+        .where(and(eq(photographerProfiles.userId, key), photographerVisible())).limit(1);
+      return row ? photographerSummary(row) : null;
+    }
+    case "brand": {
+      const [row] = await db.select(brandColumns).from(brandClientProfiles)
+        .innerJoin(users, eq(users.id, brandClientProfiles.userId))
+        .where(and(eq(brandClientProfiles.userId, key), brandVisible())).limit(1);
+      return row ? brandSummary(row) : null;
+    }
+  }
+}
+
+export async function publicDirectoryCountries(db: Db, type: PublicMemberType): Promise<string[]> {
+  const countries = (rows: Array<{ country: string }>) => rows.map((row) => row.country).sort();
+  switch (type) {
+    case "agency":
+      return countries(await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(eq(agencyProfiles.listed, true)));
+    case "model":
+      return countries(await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles)
+        .innerJoin(users, eq(users.id, modelProfiles.userId))
+        .innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(modelVisible()));
+    case "photographer":
+      return countries(await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles)
+        .innerJoin(users, eq(users.id, photographerProfiles.userId)).where(photographerVisible()));
+    case "brand":
+      return countries(await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles)
+        .innerJoin(users, eq(users.id, brandClientProfiles.userId)).where(brandVisible()));
+  }
+}
+
+export function publicDirectoryPath(type: PublicMemberType): string {
+  switch (type) {
+    case "agency": return "/agencies";
+    case "model": return "/models";
+    case "photographer": return "/photographers";
+    case "brand": return "/brands";
+  }
+}
+
+export function publicSummaryPath(summary: Pick<PublicSummary, "type" | "key">): string {
+  return `${publicDirectoryPath(summary.type)}/${summary.key}`;
+}
+
+export function memberProfilePath(type: PublicMemberType, key: string): string {
+  return `/app${publicDirectoryPath(type)}/${key}`;
+}
+
+export function summaryCapability(type: PublicMemberType): Capability {
+  switch (type) {
+    case "agency": return "browse_directory";
+    case "model": return "browse_models";
+    case "photographer": return "browse_photographers";
+    case "brand": return "browse_brands";
+  }
+}
+
+export type PaywallTarget = { href: string; kind: "auth" | "membership" | "application" | "apply" };
+
+export function paywallTarget(actor: Actor | null, hasApplications: boolean, path: string): PaywallTarget {
+  if (!actor) return { href: `/auth?next=${encodeURIComponent(path)}`, kind: "auth" };
+  if (actor.roles.length > 0 && actor.activeRoles.length === 0) return { href: "/app/membership", kind: "membership" };
+  if (actor.roles.length === 0 && hasApplications) return { href: "/app/application", kind: "application" };
+  return { href: "/app/apply", kind: "apply" };
+}

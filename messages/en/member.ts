@@ -163,6 +163,12 @@ const member = {
   },
 
   settings: {
+    photoTitle: "Your photo",
+    photoBody: "This picture appears with your profile. You can change it whenever you like.",
+    photoSave: "Save photo",
+    photoSaved: "Your photo is saved",
+    photoLabel: "Photo",
+    photoHelp: "A clear portrait or your logo. JPG, PNG or WebP. Location data is removed automatically.",
     accountTitle: "Your details",
     name: "Full name",
     nameHelp: "Your own name, not a stage name. Other members never see it.",

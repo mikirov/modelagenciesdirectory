@@ -7,7 +7,8 @@ import { ThemeSwitch, type Theme } from "@/components/site/theme-switch";
 import { ButtonLink } from "@/components/ui/button";
 import { PageHeader, Panel } from "@/components/ui/primitives";
 import { requireActor } from "@/lib/auth/session";
-import { timeZones } from "@/lib/domain/account";
+import { getDb } from "@/lib/db";
+import { myPhoto, timeZones } from "@/lib/domain/account";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("app.settings"))("title") };
@@ -16,12 +17,22 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SettingsPage() {
   const actor = await requireActor();
   const [s, t, site, jar] = await Promise.all([getTranslations("app.settings"), getTranslations("member.settings"), getTranslations("site.footer"), cookies()]);
+  const photo = await myPhoto(getDb(), actor.userId);
   const theme = jar.get("mad-theme")?.value;
   return (
     <>
       <PageHeader title={s("title")} />
       <SettingsTabs current="profile" />
       <div className="max-w-4xl space-y-6">
+        {photo ? (
+          <Panel title={t("photoTitle")} intro={t("photoBody")}>
+            {photo.fileId ? <img src={`/api/media/${photo.fileId}`} alt={t("photoLabel")} width={96} height={120} className="mb-5 aspect-[4/5] w-24 bg-sunken object-cover ring-1 ring-line" /> : null}
+            <OpForm
+              action="/api/v1/account/photo" method="PATCH" submitLabel={t("photoSave")} success={t("photoSaved")}
+              fields={[{ name: "image", label: t("photoLabel"), help: t("photoHelp"), type: "files", purpose: "profile_image", maxFiles: 1, accept: ".jpg,.jpeg,.png,.webp", defaultValue: photo.fileId ? [{ id: photo.fileId, name: t("photoLabel"), size: 0 }] : [] }]}
+            />
+          </Panel>
+        ) : null}
         <Panel title={t("accountTitle")}>
           <OpForm
             action="/api/v1/account" method="PATCH" submitLabel={t("save")} success={t("saved")}

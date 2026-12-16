@@ -5,10 +5,11 @@ import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Db } from "@/lib/db";
-import { notifications, users } from "@/lib/db/schema";
+import { brandClientProfiles, notifications, photographerProfiles, users } from "@/lib/db/schema";
 import messages from "@/messages/en/notifications";
 import { audit } from "./audit";
 import { DomainError } from "./errors";
+import { ownFiles } from "./files";
 import type { NotificationType } from "./notify";
 
 export function isTimeZone(value: string): boolean {
@@ -42,7 +43,30 @@ export async function notificationsOf(db: Db, userId: string, page = 1, size = N
   return { rows, total: total?.n ?? 0, unread: unread?.n ?? 0 };
 }
 
+export async function myPhoto(db: Db, userId: string): Promise<{ fileId: string | null } | null> {
+  const [photographer] = await db.select({ fileId: photographerProfiles.profileImageFileId }).from(photographerProfiles).where(eq(photographerProfiles.userId, userId)).limit(1);
+  const [brand] = await db.select({ fileId: brandClientProfiles.profileImageFileId }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, userId)).limit(1);
+  if (!photographer && !brand) return null;
+  return { fileId: photographer?.fileId ?? brand?.fileId ?? null };
+}
+
 export const accountOperations = [
+  op({
+    method: "PATCH", path: "/account/photo", tag: "Account", summary: "Change your profile picture", auth: "user", output: dto.emptyDto,
+    input: z.object({ image: f.singleFile }),
+    handler: async ({ db, actor, input }) => {
+      const image = input.image[0] ?? null;
+      if (image) await ownFiles(db, actor.userId, [image], "profile_image", "image");
+      const [photographer] = await db.select({ id: photographerProfiles.userId }).from(photographerProfiles).where(eq(photographerProfiles.userId, actor.userId)).limit(1);
+      const [brand] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, actor.userId)).limit(1);
+      if (!photographer && !brand) throw new DomainError("not_found");
+      await db.transaction(async (tx) => {
+        if (photographer) await tx.update(photographerProfiles).set({ profileImageFileId: image }).where(eq(photographerProfiles.userId, actor.userId));
+        if (brand) await tx.update(brandClientProfiles).set({ profileImageFileId: image }).where(eq(brandClientProfiles.userId, actor.userId));
+        await audit(tx, { actorId: actor.userId, action: "profile.photo", entityType: "user", entityId: actor.userId, details: { cleared: image === null } });
+      });
+    },
+  }),
   op({
     method: "PATCH", path: "/account", tag: "Account", summary: "Change your name or time zone", auth: "user", output: dto.emptyDto,
     input: z.object({ name: f.text(120, 2), timeZone: z.string({ error: f.code("bad_choice") }).max(64, f.code("bad_choice")).refine(isTimeZone, f.code("bad_choice")) }),

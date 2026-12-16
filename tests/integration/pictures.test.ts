@@ -150,3 +150,33 @@ describe("staff access to pictures", () => {
     expect((await personDetail(db, user))!.photoFileId).toBe(image);
   });
 });
+
+describe("account photo", () => {
+  test("a person with both profiles updates both, and an empty list clears them", async () => {
+    const user = await makeUser();
+    await db.insert(schema.photographerProfiles).values({ userId: user, professionalName: "P", country: "BG", portfolioUrl: "https://p.example.test" });
+    await db.insert(schema.brandClientProfiles).values({ userId: user, companyName: "B", country: "BG", representativeName: "R", position: "Director" });
+    const image = await uploadImage(user, "profile_image");
+    await call(user, "PATCH", "/account/photo", { image: [image] });
+    const [photographer] = await db.select().from(schema.photographerProfiles).where(eq(schema.photographerProfiles.userId, user));
+    const [brand] = await db.select().from(schema.brandClientProfiles).where(eq(schema.brandClientProfiles.userId, user));
+    expect(photographer!.profileImageFileId).toBe(image);
+    expect(brand!.profileImageFileId).toBe(image);
+    await call(user, "PATCH", "/account/photo", { image: [] });
+    const [cleared] = await db.select().from(schema.photographerProfiles).where(eq(schema.photographerProfiles.userId, user));
+    expect(cleared!.profileImageFileId).toBeNull();
+  });
+
+  test("a model with no photographer or brand profile is refused", async () => {
+    const user = await makeUser();
+    await db.insert(schema.modelProfiles).values({ userId: user, slug: "model-photo", professionalName: "M", country: "BG" });
+    expect(await outcome(call(user, "PATCH", "/account/photo", { image: [] }))).toBe("not_found");
+  });
+
+  test("a file uploaded for another purpose is refused", async () => {
+    const user = await makeUser();
+    await db.insert(schema.photographerProfiles).values({ userId: user, professionalName: "P", country: "BG", portfolioUrl: "https://p.example.test" });
+    const document = await upload(user, "identity");
+    expect(await outcome(call(user, "PATCH", "/account/photo", { image: [document] }))).toBe("invalid:image=bad_file");
+  });
+});

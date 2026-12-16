@@ -132,7 +132,7 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
   await dialog.getByRole("button", { name: "Delete account" }).click();
   await expect(dialog).toBeHidden();
   await page.goto("/app");
-  await expect(page).toHaveURL(/\/sign-in/);
+  await expect(page).toHaveURL(/\/auth\?mode=sign-in/);
 });
 
 test("a freelance model sees the shortlist, and no review or report controls", async ({ browser }) => {

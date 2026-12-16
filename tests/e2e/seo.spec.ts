@@ -69,9 +69,9 @@ test("every public page has its title, description, address, share picture and s
     expect.soft([picture.status(), picture.headers()["content-type"]], label("picture")).toEqual([200, "image/png"]);
     const bytes = await picture.body();
     expect.soft([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], label("picture size")).toEqual([1200, 630]);
-    // No link on a public page may lead nowhere. Summary profiles already point at the combined /auth page.
+    // No link on a public page may lead nowhere.
     for (const href of new Set(facts.links)) {
-      if (checked.has(href) || href.split("?")[0] === "/auth") continue;
+      if (checked.has(href)) continue;
       checked.add(href);
       const { status } = await page.request.get(href, { maxRedirects: 0 }).then((response) => ({ status: response.status() }));
       expect.soft(status, `${path} links to ${href}`).toBeLessThan(400);
@@ -90,7 +90,7 @@ test("share pictures exist only for real pages, and addresses that do not exist 
   expect(llms).toContain("/apply/freelance_model");
   expect(llms).toContain("/apply/brand_client");
   for (const path of ["/agencies", "/models", "/photographers", "/brands"]) expect(llms, path).toContain(`${path})`);
-  for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
+  for (const path of ["/auth", "/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
 });
 
 test("page two of a place is its own address", async ({ request, baseURL }) => {

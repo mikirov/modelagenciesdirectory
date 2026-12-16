@@ -43,8 +43,11 @@ export const isUndeliverable = (address: string): boolean => RESERVED.test(addre
 export async function sendMail(mail: Mail): Promise<boolean> {
   const { text, html } = render(mail);
   const host = process.env.SMTP_HOST;
-  // A server without a password is a half-finished setup, so it counts as none.
-  if (!host || !process.env.SMTP_PASSWORD) {
+  if (host && (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD)) {
+    console.error("[mail] SMTP_HOST is set but SMTP_USER or SMTP_PASSWORD is missing, so no message was sent.");
+    return false;
+  }
+  if (!host) {
     if (process.env.VERCEL) {
       console.error("[mail] SMTP is not configured, so a message was not sent.");
       return false;

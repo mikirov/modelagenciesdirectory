@@ -1,0 +1,101 @@
+import { getTranslations } from "next-intl/server";
+import { QueueFilters, QueuePages } from "@/components/admin/filters";
+import { ConflictNotice, EvidenceList, RelationshipDetails } from "@/components/admin/relationship-details";
+import { OpButton } from "@/components/form/op-button";
+import type { FieldSpec } from "@/components/form/types";
+import { Badge, Details, EmptyState, Notice, PageHeader, Panel, Tabs } from "@/components/ui/primitives";
+import { requireStaff } from "@/lib/auth/staff";
+import { getDb } from "@/lib/db";
+import { campaignQueue, isInvolvedInCampaign } from "@/lib/domain/models";
+import { isInvolvedInRelationship, RELATIONSHIP_QUEUE, relationshipQueue, RELATIONSHIPS_PER_PAGE } from "@/lib/domain/relationships";
+import { dateFormat } from "@/lib/i18n/format";
+import type { Actor } from "@/lib/permissions/check";
+import { one, oneOf, pageOf, type Query } from "@/lib/ui/query";
+import { toneOf } from "@/lib/ui/tones";
+
+export default async function AdminRelationshipsPage({ searchParams }: { searchParams: Promise<Query> }) {
+  const actor = await requireStaff("relationships");
+  const query = await searchParams;
+  const view = one(query, "view") === "campaigns" ? "campaigns" : "relationships";
+  const [t, p] = await Promise.all([getTranslations("admin.relationships"), getTranslations("platform.relationships")]);
+  return (
+    <>
+      <PageHeader title={t("title")} intro={`${t("intro")} ${p("evidenceLogged")}`} />
+      <Tabs label={p("tabs")} current={view} items={[{ key: "relationships", href: "/admin/relationships", label: p("relationships") }, { key: "campaigns", href: "/admin/relationships?view=campaigns", label: p("campaigns") }]} />
+      {view === "campaigns" ? <Campaigns actor={actor} /> : <Relationships actor={actor} query={query} />}
+    </>
+  );
+}
+
+async function Relationships({ actor, query }: { actor: Actor; query: Query }) {
+  const db = getDb();
+  const page = pageOf(query);
+  const status = one(query, "status") === "all" ? undefined : (oneOf(query, "status", RELATIONSHIP_QUEUE) ?? "pending");
+  const [t, p, common, labels, { rows, total, evidence }] = await Promise.all([
+    getTranslations("admin.relationships"), getTranslations("platform.relationships"), getTranslations("admin.common"), getTranslations("labels.decision"), relationshipQueue(db, status, page),
+  ]);
+  const involved = await Promise.all(rows.map((row) => isInvolvedInRelationship(db, actor, row.relationship)));
+  const reason: FieldSpec = { name: "reason", label: common("message"), help: common("messageHelp"), type: "textarea", required: true, maxLength: 2000 };
+  return (
+    <>
+      <QueueFilters query={query} search={false} selects={[{ name: "status", label: common("status"), fallback: "pending", options: RELATIONSHIP_QUEUE.map((value) => ({ value, label: labels(value) })) }]} />
+      {rows.length === 0 ? <EmptyState title={common("none")}>{common("noneBody")}</EmptyState> : (
+        <div className="space-y-6">
+          {rows.map(({ relationship, agencyName, modelName, submitter }, index) => {
+            const target = agencyName ?? modelName ?? "";
+            const path = `/api/v1/admin/relationships/${relationship.id}/decide`;
+            if (involved[index]) return <Panel key={relationship.id} title={p("aboutOnly", { target })} actions={<Badge tone={toneOf(relationship.status)}>{labels(relationship.status)}</Badge>}><ConflictNotice /></Panel>;
+            return (
+              <Panel key={relationship.id} title={p("about", { submitter, target })} actions={<Badge tone={toneOf(relationship.status)}>{labels(relationship.status)}</Badge>}>
+                <div className="space-y-6">
+                  <RelationshipDetails actor={actor} relationship={relationship} submitter={submitter} target={target} evidence={evidence.filter((file) => file.relationshipId === relationship.id)} />
+                  {relationship.reason ? <Notice title={p("decision")}>{relationship.reason}</Notice> : null}
+                  {relationship.status !== "pending" ? null : (
+                    <div className="flex flex-wrap gap-3">
+                      <OpButton action={path} body={{ status: "verified" }} label={t("verify")} variant="primary" />
+                      <OpButton action={path} body={{ status: "info_requested" }} label={t("ask")} confirm={{ title: t("askTitle"), confirmLabel: t("ask"), fields: [reason] }} />
+                      <OpButton action={path} body={{ status: "rejected" }} label={t("reject")} variant="destructive" confirm={{ title: t("rejectTitle"), confirmLabel: t("reject"), fields: [reason] }} />
+                    </div>
+                  )}
+                </div>
+              </Panel>
+            );
+          })}
+        </div>
+      )}
+      <QueuePages path="/admin/relationships" query={query} page={page} total={total} size={RELATIONSHIPS_PER_PAGE} />
+    </>
+  );
+}
+
+async function Campaigns({ actor }: { actor: Actor }) {
+  const db = getDb();
+  const [t, p, common, labels, format, rows] = await Promise.all([
+    getTranslations("admin.relationships"), getTranslations("platform.relationships"), getTranslations("admin.common"), getTranslations("labels.job"), dateFormat(actor), campaignQueue(db),
+  ]);
+  const involved = await Promise.all(rows.map((row) => isInvolvedInCampaign(db, actor, row.modelUserId)));
+  if (rows.length === 0) return <EmptyState title={t("noCampaigns")} />;
+  return (
+    <div className="space-y-6">
+      {rows.map(({ campaign, brand, model, fileName, claimsPermission }, index) => {
+        const path = `/api/v1/admin/campaigns/${campaign.id}/decide`;
+        if (involved[index]) return <Panel key={campaign.id} title={campaign.title}><ConflictNotice /></Panel>;
+        return (
+          <Panel key={campaign.id} title={campaign.title}>
+            <div className="space-y-6">
+              <Details columns={2} items={[
+                { label: t("model"), value: model }, { label: t("brand"), value: brand }, { label: p("category"), value: labels(campaign.category) }, { label: p("year"), value: String(campaign.year) },
+                { label: p("says"), value: claimsPermission ? p("saysYes") : p("saysNo") }, { label: common("submitted"), value: format.dateTime(campaign.createdAt) },
+                { label: p("evidence"), value: <EvidenceList files={campaign.evidenceFileId && fileName ? [{ id: campaign.evidenceFileId, name: fileName }] : []} empty={p("noEvidence")} /> },
+              ]} />
+              <div className="flex flex-wrap gap-3">
+                  <OpButton action={path} body={{ approve: true }} label={t("verifyCampaign")} variant="primary" confirm={{ title: p("verifyTitle"), confirmLabel: t("verifyCampaign"), fields: [{ name: "permissionConfirmed", label: t("permission"), help: p("permissionHelp"), type: "checkbox", required: true }] }} />
+                  <OpButton action={path} body={{ approve: false }} label={t("rejectCampaign")} variant="destructive" confirm={{ title: p("rejectTitle"), confirmLabel: t("rejectCampaign"), fields: [{ name: "reason", label: common("message"), help: common("messageHelp"), type: "textarea", required: true, maxLength: 2000 }] }} />
+              </div>
+            </div>
+          </Panel>
+        );
+      })}
+    </div>
+  );
+}

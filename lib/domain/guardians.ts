@@ -157,6 +157,13 @@ async function decideApproval(db: Database, actor: Actor, approvalId: string, ap
   await notify(db, { userId: relationship.minorUserId, type: "guardian_approval_decided", href });
 }
 
+/** Guardians are part of everything that concerns the young member they speak for. */
+export async function isGuardianOf(db: Db, guardianUserId: string, minorUserId: string): Promise<boolean> {
+  const [row] = await db.select({ id: guardianRelationships.id }).from(guardianRelationships)
+    .where(and(eq(guardianRelationships.guardianUserId, guardianUserId), eq(guardianRelationships.minorUserId, minorUserId), inArray(guardianRelationships.status, ["consented", "verified"]))).limit(1);
+  return Boolean(row);
+}
+
 export const guardianOperations = [
   op({
     method: "POST", path: "/guardian/invitations/:token/consent", tag: "Guardians", summary: "Give consent as parent or legal guardian", auth: "user",

@@ -1,16 +1,18 @@
 import "server-only";
-import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import type { PgSelect } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
-import { abuseReports, files, guardianRelationships, reviewAppeals, reviewDisputes, reviewEvidence, users } from "@/lib/db/schema";
+import { abuseReports, agencyProfiles, agencyReviews, files, guardianRelationships, modelProfiles, modelReviews, reviewAppeals, reviewDisputes, reviewEvidence, users } from "@/lib/db/schema";
 import type { Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { notify } from "./notify";
-import { getReview, moveReview, notifyTarget, refuseIfInvolved, requireTargetVoice, REVIEW_TYPES, reviewLink, speaksForTarget, type ReviewRow, type ReviewType } from "./reviews";
+import { isGuardianOf } from "./guardians";
+import { getReview, isInvolvedInReview, moveReview, notifyTarget, refuseIfInvolved, requireTargetVoice, REVIEW_TYPES, reviewLink, speaksForTarget, targetName, type ReviewRow, type ReviewType } from "./reviews";
 
 export const DISPUTE_REASONS = ["no_relationship", "factually_wrong", "personal_information", "discrimination", "conflict_of_interest", "other"] as const;
 export const POLICY_BASES = ["relationship", "accuracy", "conduct_only", "privacy", "harassment", "conflict", "no_breach"] as const;
@@ -151,16 +153,97 @@ export async function caseDetail(db: Db, id: string) {
   return { dispute, review, appeals, evidence };
 }
 
+/** The review behind a case, whichever of the two tables it is in. */
+const reviewTitle = {
+  title: sql<string>`coalesce(${agencyReviews.title}, ${modelReviews.title})`, target: sql<string>`coalesce(${agencyProfiles.name}, ${modelProfiles.professionalName})`,
+};
+const withReview = <T extends PgSelect>(query: T) =>
+  query.leftJoin(agencyReviews, eq(agencyReviews.id, reviewDisputes.agencyReviewId)).leftJoin(agencyProfiles, eq(agencyProfiles.id, agencyReviews.agencyId))
+    .leftJoin(modelReviews, eq(modelReviews.id, reviewDisputes.modelReviewId)).leftJoin(modelProfiles, eq(modelProfiles.id, modelReviews.modelId));
+
 export async function caseQueue(db: Db) {
   const [disputes, appeals] = await Promise.all([
-    db.select({ dispute: reviewDisputes, name: users.name }).from(reviewDisputes).innerJoin(users, eq(users.id, reviewDisputes.openedBy)).where(ne(reviewDisputes.status, "decided")).orderBy(asc(reviewDisputes.createdAt)).limit(100),
-    db.select({ appeal: reviewAppeals, name: users.name, decidedBy: reviewDisputes.decidedBy }).from(reviewAppeals).innerJoin(users, eq(users.id, reviewAppeals.openedBy)).innerJoin(reviewDisputes, eq(reviewDisputes.id, reviewAppeals.disputeId)).where(ne(reviewAppeals.status, "decided")).orderBy(asc(reviewAppeals.createdAt)).limit(100),
+    withReview(db.select({ dispute: reviewDisputes, name: users.name, ...reviewTitle }).from(reviewDisputes).innerJoin(users, eq(users.id, reviewDisputes.openedBy)).$dynamic())
+      .where(ne(reviewDisputes.status, "decided")).orderBy(asc(reviewDisputes.createdAt)).limit(100),
+    withReview(db.select({ appeal: reviewAppeals, name: users.name, decidedBy: reviewDisputes.decidedBy, ...reviewTitle }).from(reviewAppeals).innerJoin(users, eq(users.id, reviewAppeals.openedBy)).innerJoin(reviewDisputes, eq(reviewDisputes.id, reviewAppeals.disputeId)).$dynamic())
+      .where(ne(reviewAppeals.status, "decided")).orderBy(asc(reviewAppeals.createdAt)).limit(100),
   ]);
   return { disputes, appeals };
 }
 
-const ABUSE_SUBJECTS = ["agency", "agency_review", "model", "model_review"] as const;
-const ABUSE_CATEGORIES = ["inaccurate", "personal_information", "harassment", "discrimination", "fake", "impersonation", "minor_safety", "other"] as const;
+export const CASES_PER_PAGE = 20;
+export async function decidedCases(db: Db, page: number) {
+  const where = eq(reviewDisputes.status, "decided");
+  const [rows, [total]] = await Promise.all([
+    withReview(db.select({ dispute: reviewDisputes, name: users.name, ...reviewTitle }).from(reviewDisputes).innerJoin(users, eq(users.id, reviewDisputes.openedBy)).$dynamic())
+      .where(where).orderBy(desc(reviewDisputes.decidedAt)).limit(CASES_PER_PAGE).offset((page - 1) * CASES_PER_PAGE),
+    db.select({ n: count() }).from(reviewDisputes).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
+}
+
+/** Accounts that speak for the reviewer: the member, and the guardian of a young member. */
+export async function reviewerSide(db: Db, review: Pick<ReviewRow, "reviewerId">): Promise<string[]> {
+  const guardians = await db.select({ id: guardianRelationships.guardianUserId }).from(guardianRelationships).where(eq(guardianRelationships.minorUserId, review.reviewerId));
+  return [review.reviewerId, ...guardians.flatMap((row) => (row.id ? [row.id] : []))];
+}
+
+// --- Abuse reports ----------------------------------------------------------
+
+type AbuseReport = typeof abuseReports.$inferSelect;
+export interface AbuseSubject {
+  name: string;
+  title: string | null;
+  text: string;
+  /** Only for agencies with a public page. */
+  slug: string | null;
+  link: string | null;
+  imageId: string | null;
+}
+
+/** What the report is about, as members see it. Null when it no longer exists. */
+export async function abuseSubject(db: Db, report: Pick<AbuseReport, "subjectType" | "subjectId">): Promise<AbuseSubject | null> {
+  const id = report.subjectId;
+  if (report.subjectType === "agency") {
+    const [row] = await db.select().from(agencyProfiles).where(eq(agencyProfiles.id, id)).limit(1);
+    return row ? { name: row.name, title: null, text: row.description, slug: row.listed ? row.slug : null, link: row.website, imageId: null } : null;
+  }
+  if (report.subjectType === "model") {
+    const [row] = await db.select().from(modelProfiles).where(eq(modelProfiles.id, id)).limit(1);
+    return row ? { name: row.professionalName, title: null, text: [row.bio, row.experience].filter(Boolean).join("\n\n"), slug: null, link: row.portfolioUrl, imageId: row.profileImageFileId } : null;
+  }
+  const review = await getReview(db, report.subjectType === "agency_review" ? "agency" : "model", id);
+  return review ? { name: await targetName(db, review), title: review.title, text: review.body, slug: null, link: null, imageId: null } : null;
+}
+
+/** Nobody closes a report they sent, or one about themselves, their agency or their ward. */
+export async function isInvolvedInReport(db: Db, actor: Actor, report: Pick<AbuseReport, "reporterId" | "subjectType" | "subjectId">): Promise<boolean> {
+  if (report.reporterId === actor.userId) return true;
+  if (report.subjectType === "agency") return actor.agencyIds.includes(report.subjectId);
+  if (report.subjectType === "model") {
+    const [row] = await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, report.subjectId)).limit(1);
+    return row !== undefined && (row.userId === actor.userId || (await isGuardianOf(db, actor.userId, row.userId)));
+  }
+  const review = await getReview(db, report.subjectType === "agency_review" ? "agency" : "model", report.subjectId);
+  return review !== null && isInvolvedInReview(db, actor, review);
+}
+
+export const ABUSE_PER_PAGE = 20;
+export async function abuseQueue(db: Db, filter: { status?: "open" | "closed"; category?: string; page: number }) {
+  const where = and(
+    filter.status === "open" ? ne(abuseReports.status, "closed") : filter.status === "closed" ? eq(abuseReports.status, "closed") : undefined,
+    filter.category ? eq(abuseReports.category, filter.category) : undefined,
+  );
+  const [rows, [total]] = await Promise.all([
+    db.select({ report: abuseReports, reporter: users.name }).from(abuseReports).innerJoin(users, eq(users.id, abuseReports.reporterId)).where(where)
+      .orderBy(filter.status === "closed" ? desc(abuseReports.closedAt) : asc(abuseReports.createdAt)).limit(ABUSE_PER_PAGE).offset((filter.page - 1) * ABUSE_PER_PAGE),
+    db.select({ n: count() }).from(abuseReports).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
+}
+
+export const ABUSE_SUBJECTS = ["agency", "agency_review", "model", "model_review"] as const;
+export const ABUSE_CATEGORIES = ["inaccurate", "personal_information", "harassment", "discrimination", "fake", "impersonation", "minor_safety", "other"] as const;
 
 export const caseOperations = [
   op({
@@ -236,9 +319,13 @@ export const caseOperations = [
   op({
     method: "POST", path: "/admin/abuse-reports/:id/close", tag: "Administration", summary: "Close an abuse report with the outcome", auth: { staff: "abuse" }, input: z.object({ resolution: f.reason }),
     handler: async ({ db, actor, params, input }) => {
-      const [row] = await db.update(abuseReports).set({ status: "closed", resolution: input.resolution, handledBy: actor.userId, closedAt: new Date() }).where(and(eq(abuseReports.id, params.id!), ne(abuseReports.status, "closed"))).returning();
-      if (!row) throw new DomainError("wrong_state");
-      await audit(db, { actorId: actor.userId, asStaff: true, action: "abuse.close", entityType: "abuse_report", entityId: row.id, reason: input.resolution });
+      const row = await db.transaction(async (tx) => {
+        const [closed] = await tx.update(abuseReports).set({ status: "closed", resolution: input.resolution, handledBy: actor.userId, closedAt: new Date() }).where(and(eq(abuseReports.id, params.id!), ne(abuseReports.status, "closed"))).returning();
+        if (!closed) throw new DomainError("wrong_state");
+        if (await isInvolvedInReport(tx, actor, closed)) throw new DomainError("conflict_of_interest");
+        await audit(tx, { actorId: actor.userId, asStaff: true, action: "abuse.close", entityType: "abuse_report", entityId: closed.id, reason: input.resolution });
+        return closed;
+      });
       await notify(db, { userId: row.reporterId, type: "abuse_report_closed", href: "/app/notifications" });
     },
   }),

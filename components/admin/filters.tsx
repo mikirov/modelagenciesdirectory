@@ -7,18 +7,27 @@ import { one, withQuery, type Query } from "@/lib/ui/query";
 export async function QueueFilters({
   query,
   search = true,
+  searchLabel,
+  inputs = [],
+  keep = [],
   selects,
 }: {
   query: Query;
   search?: boolean;
+  searchLabel?: string;
+  /** Extra fields, for example dates. */
+  inputs?: Array<{ name: string; label: string; type?: "text" | "date" }>;
+  /** Parts of the address that are not fields but have to survive, for example the open tab. */
+  keep?: string[];
   selects: Array<{ name: string; label: string; options: Array<{ value: string; label: string }>; fallback?: string }>;
 }) {
   const t = await getTranslations("admin.common");
   return (
     <form method="get" className="mb-7 flex flex-wrap items-end gap-4">
+      {keep.map((name) => (one(query, name) ? <input key={name} type="hidden" name={name} value={one(query, name)} /> : null))}
       {search ? (
         <label className="w-full space-y-1.5 sm:w-64">
-          <span className="block text-sm">{t("search")}</span>
+          <span className="block text-sm">{searchLabel ?? t("search")}</span>
           <input name="q" type="search" defaultValue={one(query, "q")} placeholder={t("searchHelp")} className="control" />
         </label>
       ) : null}
@@ -29,6 +38,12 @@ export async function QueueFilters({
             <option value={select.fallback ? "all" : ""}>{t("all")}</option>
             {select.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </select>
+        </label>
+      ))}
+      {inputs.map((input) => (
+        <label key={input.name} className="space-y-1.5">
+          <span className="block text-sm">{input.label}</span>
+          <input name={input.name} type={input.type ?? "text"} defaultValue={one(query, input.name)} className="control" />
         </label>
       ))}
       <Button type="submit" variant="secondary">{t("filter")}</Button>

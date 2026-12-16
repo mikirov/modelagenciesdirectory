@@ -11,7 +11,7 @@ import { RELATIONSHIP_KINDS } from "./constants";
 import { today } from "./dates";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
-import { askGuardian, needsGuardian } from "./guardians";
+import { askGuardian, isGuardianOf, needsGuardian } from "./guardians";
 import { notify } from "./notify";
 import type { Settings } from "./settings";
 
@@ -83,8 +83,10 @@ export async function relationshipEvidence(db: Db, relationshipIds: string[]) {
 }
 
 export const RELATIONSHIPS_PER_PAGE = 20;
-export async function relationshipQueue(db: Db, status: "pending" | "info_requested" | "verified" | "rejected", page: number) {
-  const where = eq(professionalRelationships.status, status);
+/** Relationships that still wait for a guardian are not shown to staff. */
+export const RELATIONSHIP_QUEUE = ["pending", "info_requested", "verified", "rejected"] as const;
+export async function relationshipQueue(db: Db, status: (typeof RELATIONSHIP_QUEUE)[number] | undefined, page: number) {
+  const where = status ? eq(professionalRelationships.status, status) : inArray(professionalRelationships.status, [...RELATIONSHIP_QUEUE]);
   const [rows, [total]] = await Promise.all([
     db.select({ ...columns, submitter: users.name }).from(professionalRelationships).innerJoin(users, eq(users.id, professionalRelationships.userId))
       .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
@@ -94,10 +96,22 @@ export async function relationshipQueue(db: Db, status: "pending" | "info_reques
   return { rows, total: total?.n ?? 0, evidence: await relationshipEvidence(db, rows.map((row) => row.relationship.id)) };
 }
 
+/** One relationship with its evidence, for staff who decide on the review it supports. */
+export async function relationshipForStaff(db: Db, id: string) {
+  const [row] = await db.select({ ...columns, submitter: users.name }).from(professionalRelationships).innerJoin(users, eq(users.id, professionalRelationships.userId))
+    .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
+    .where(eq(professionalRelationships.id, id)).limit(1);
+  return row ? { ...row, evidence: await relationshipEvidence(db, [id]) } : null;
+}
+
 /** Staff who are part of the relationship cannot decide on it. */
-async function isInvolved(db: Db, actor: Actor, row: typeof professionalRelationships.$inferSelect): Promise<boolean> {
+export async function isInvolvedInRelationship(db: Db, actor: Actor, row: typeof professionalRelationships.$inferSelect): Promise<boolean> {
   if (row.userId === actor.userId || (row.agencyId && actor.agencyIds.includes(row.agencyId)) || (row.targetAgencyId && actor.agencyIds.includes(row.targetAgencyId))) return true;
-  return row.targetModelId !== null && row.targetModelId === actor.modelProfileId;
+  if (row.targetModelId !== null && row.targetModelId === actor.modelProfileId) return true;
+  if (await isGuardianOf(db, actor.userId, row.userId)) return true;
+  if (!row.targetModelId) return false;
+  const [model] = await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, row.targetModelId)).limit(1);
+  return model !== undefined && isGuardianOf(db, actor.userId, model.userId);
 }
 
 export const relationshipOperations = [
@@ -127,7 +141,7 @@ export const relationshipOperations = [
       const row = await db.transaction(async (tx) => {
         const [current] = await tx.select().from(professionalRelationships).where(eq(professionalRelationships.id, params.id!)).for("update").limit(1);
         if (!current) throw new DomainError("not_found");
-        if (await isInvolved(tx, actor, current)) throw new DomainError("conflict_of_interest");
+        if (await isInvolvedInRelationship(tx, actor, current)) throw new DomainError("conflict_of_interest");
         if (current.status !== "pending") throw new DomainError("wrong_state");
         await tx.update(professionalRelationships).set({ status: values.status, reason: values.reason, decidedBy: actor.userId, decidedAt: new Date() }).where(eq(professionalRelationships.id, current.id));
         await audit(tx, { actorId: actor.userId, asStaff: true, action: `relationship.${values.status}`, entityType: "relationship", entityId: current.id, reason: values.reason });

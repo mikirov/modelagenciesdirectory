@@ -42,6 +42,9 @@ const errors = {
   scores_incomplete: "Give every category a score from 1 to 5.",
   country_closed: "Applications from this country are not open yet.",
 
+  bad_number: "Enter a whole number within the range shown.",
+  subject_not_neutral: "This subject would show on a lock screen what the message is about. Keep it general, without words such as review, payment or guardian.",
+
   // State
   conflict: "This was changed by someone else. Reload the page and try again.",
   already_exists: "This has already been submitted.",
@@ -70,6 +73,15 @@ const errors = {
   not_reviewed_party: "Only the reviewed person or organisation can do this.",
   same_reviewer: "An appeal has to be decided by someone other than the person who decided the dispute.",
   conflict_of_interest: "You are connected to this case, so another reviewer has to handle it.",
+
+  // People, policies and settings
+  own_account: "You cannot change your own access. Another administrator has to do it.",
+  staff_account: "This person has a staff role, so only a super administrator can do this.",
+  last_super_admin: "This is the last super administrator who can sign in. Give someone else the role first, and wait until they have turned on two-factor sign-in.",
+  person_not_ready: "A staff role needs a confirmed email address and an account that is not suspended.",
+  has_staff_role: "This person already has that staff role.",
+  draft_exists: "There is already a draft of this policy. Edit or publish that one first.",
+  policy_published: "Published versions cannot be changed. Create a new version instead.",
 
   // Finance
   outstanding_mismatch: "Outstanding has to equal the invoiced amount minus the received amount.",

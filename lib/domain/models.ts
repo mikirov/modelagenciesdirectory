@@ -116,7 +116,6 @@ const staffColumns = {
   reviewCount: sql<number>`${reviewCount}`,
 };
 
-/** Admin records: private profiles and suspended owners stay visible, and reviews are never hidden. */
 export async function searchModelsForStaff(db: Db, settings: Settings, filter: z.input<typeof staffModelFilterSchema>): Promise<{ rows: StaffModel[]; total: number }> {
   const where = and(
     filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,

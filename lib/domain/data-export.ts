@@ -28,7 +28,7 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
   const [profile] = await db.select({
     id: modelProfiles.id, professionalName: modelProfiles.professionalName, dateOfBirth: modelPrivate.dateOfBirth, legalName: modelPrivate.legalName, country: modelProfiles.country, city: modelProfiles.city,
     showCity: modelProfiles.showCity, bio: modelProfiles.bio, experience: modelProfiles.experience, portfolioUrl: modelProfiles.portfolioUrl, instagramUrl: modelProfiles.instagramUrl,
-    visibility: modelProfiles.visibility, createdAt: modelProfiles.createdAt, updatedAt: modelProfiles.updatedAt,
+    visibility: modelProfiles.visibility, profileImageFileId: modelProfiles.profileImageFileId, createdAt: modelProfiles.createdAt, updatedAt: modelProfiles.updatedAt,
   }).from(modelProfiles).leftJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(eq(modelProfiles.userId, userId)).limit(1);
 
   const [roles, paid, forms, photographer, brand, agencies, claims, relationships, saved, viewed, policies, guardianship, notices, cases, requests, abuse, uploads, devices] = await Promise.all([

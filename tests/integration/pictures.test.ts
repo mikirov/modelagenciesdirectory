@@ -187,11 +187,13 @@ describe("the export of picture data", () => {
     const user = await makeUser();
     const image = await uploadImage(user, "profile_image");
     await call(user, "POST", "/applications", { ...model(), profileImage: [image] });
+    await db.insert(schema.modelProfiles).values({ userId: user, slug: "synthetic-picture-model", professionalName: "Synthetic Model Profile", country: "BG", profileImageFileId: image });
     await db.insert(schema.photographerProfiles).values({ userId: user, profileImageFileId: image, professionalName: "Synthetic Photographer", country: "BG", portfolioUrl: "https://photo.example.test" });
     await db.insert(schema.brandClientProfiles).values({ userId: user, profileImageFileId: image, companyName: "Synthetic Brand", country: "BG", representativeName: "Synthetic Representative", position: "Director" });
     const data = await buildExport(db, user, { forGuardian: false });
     const application = data.applications.find((row) => row.role === "freelance_model")!;
     expect(application).toMatchObject({ profileImageFileId: image });
+    expect(data.profile.model).toMatchObject({ profileImageFileId: image });
     expect(data.profile.photographer).toMatchObject({ profileImageFileId: image });
     expect(data.profile.brandOrClient).toMatchObject({ profileImageFileId: image });
   });

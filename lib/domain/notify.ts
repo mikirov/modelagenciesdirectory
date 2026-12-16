@@ -5,6 +5,7 @@ import { agencyRepresentatives, guardianRelationships, notifications, notificati
 import { siteUrl } from "@/lib/env";
 import { mailText } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
+import { isUnder18 } from "./age";
 import { isErased } from "./constants";
 import type notificationMessages from "@/messages/en/notifications";
 
@@ -35,9 +36,11 @@ export async function notify(db: Db, notice: Notice): Promise<void> {
     .innerJoin(users, eq(users.id, guardianRelationships.guardianUserId))
     .where(and(eq(guardianRelationships.minorUserId, notice.userId), inArray(guardianRelationships.status, ["consented", "verified"])))
     .limit(1);
-  const recipient = guardian ?? person;
-  if (guardian) {
-    await db.insert(notifications).values({ userId: guardian.id, type: notice.type, href: notice.guardianHref ?? "/app/guardian", params: notice.params ?? {} });
+  // From 18 on, messages go to the member, and the former guardian learns nothing new.
+  const contact = guardian && (await isUnder18(db, notice.userId)) ? guardian : null;
+  const recipient = contact ?? person;
+  if (contact) {
+    await db.insert(notifications).values({ userId: contact.id, type: notice.type, href: notice.guardianHref ?? "/app/guardian", params: notice.params ?? {} });
   }
   const [template] = await db.select().from(notificationTemplates).where(eq(notificationTemplates.type, "update")).limit(1);
   await sendMail({

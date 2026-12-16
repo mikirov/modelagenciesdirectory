@@ -11,7 +11,7 @@ import { breadcrumbs, faqPage, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.how");
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/how-it-works" });
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/how-it-works", share: { kind: "page", slug: "how-it-works", title: t("title") } });
 }
 
 const ROWS: Array<{ key: "browse" | "models" | "reviewAgency" | "reviewModel" | "reports"; capability: Capability }> = [

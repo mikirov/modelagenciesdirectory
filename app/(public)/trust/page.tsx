@@ -7,7 +7,7 @@ import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.trust");
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/trust" });
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/trust", share: { kind: "page", slug: "trust", title: t("title") } });
 }
 
 export default async function TrustPage() {

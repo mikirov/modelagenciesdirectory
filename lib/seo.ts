@@ -3,13 +3,33 @@ import { siteUrl } from "./env";
 
 export const absolute = (path: string) => `${siteUrl()}${path}`;
 
+/** For descriptions taken from longer text: ends at a whole word, within what search results show. */
+export function shorten(text: string, max = 155): string {
+  const line = text.replace(/\s+/g, " ").trim();
+  return line.length <= max ? line : `${line.slice(0, max - 1).replace(/[\s,.;:]*\S*$/, "")}…`;
+}
+
+/** Which share picture a page uses. Its words are looked up on the server, so nobody can put their own into it. */
+export interface ShareCard { kind: "page" | "guide" | "policy" | "agency" | "place"; slug: string; title: string }
+
+const CARD = { width: 1200, height: 630 };
+const card = (share?: ShareCard) => share
+  ? { url: absolute(`/og/${share.kind}/${share.slug}`), type: "image/png", ...CARD, alt: `“${share.title}” in black serif letters on ivory, under the MAD. logo` }
+  : { url: absolute("/brand/share.png"), type: "image/png", ...CARD, alt: "The MAD. logo: Model Agencies Directory by VÈLISHE Model Management, in black on ivory" };
+
 /** Title, description, canonical address and sharing details from one place, so they never disagree. */
-export function pageMetadata({ title, description, path, type = "website", index = true }: { title: string; description: string; path: string; type?: "website" | "article"; index?: boolean }): Metadata {
+export function pageMetadata({ title, description, path, type = "website", index = true, share, updated }: {
+  title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string;
+}): Metadata {
+  const image = card(share);
   return {
     title, description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: path, type, siteName: "MAD. Model Agencies Directory", locale: "en" },
-    twitter: { card: "summary_large_image", title, description },
+    openGraph: {
+      title, description, url: path, siteName: "MAD. Model Agencies Directory", locale: "en", images: [image],
+      ...(type === "article" ? { type, ...(updated ? { publishedTime: updated, modifiedTime: updated } : {}) } : { type }),
+    },
+    twitter: { card: "summary_large_image", title, description, images: [{ url: image.url, alt: image.alt }] },
     ...(index ? {} : { robots: { index: false, follow: true } }),
   };
 }

@@ -1,6 +1,7 @@
 const profile = {
   models: {
     title: "Models",
+    photoAlt: "Portrait of {name}",
     intro: "Professional profiles that members have chosen to show. Reviews cover conduct at work only.",
     search: "Professional name",
     apply: "Search",

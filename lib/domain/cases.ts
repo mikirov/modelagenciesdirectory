@@ -8,6 +8,7 @@ import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { abuseReports, agencyProfiles, agencyReviews, files, guardianRelationships, modelProfiles, modelReviews, reviewAppeals, reviewDisputes, reviewEvidence, users } from "@/lib/db/schema";
 import type { Actor } from "@/lib/permissions/check";
+import { isUnder18 } from "./age";
 import { audit } from "./audit";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
@@ -32,7 +33,7 @@ export async function partyOf(db: Db, actor: Actor, review: ReviewRow): Promise<
   if (review.reviewerId === actor.userId) return { side: "reviewer", mayAct: !actor.isMinor };
   const [guardian] = await db.select({ id: guardianRelationships.id }).from(guardianRelationships)
     .where(and(eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.minorUserId, review.reviewerId), eq(guardianRelationships.status, "verified"))).limit(1);
-  if (guardian) return { side: "reviewer", mayAct: true };
+  if (guardian && (await isUnder18(db, review.reviewerId))) return { side: "reviewer", mayAct: true };
   const voice = await speaksForTarget(db, actor, review);
   return voice === "no" ? null : { side: "reviewed", mayAct: voice === "yes" };
 }
@@ -236,6 +237,7 @@ export async function isInvolvedInReport(db: Db, actor: Actor, report: Pick<Abus
 }
 
 export const ABUSE_PER_PAGE = 20;
+/** The safety of someone under 18 always comes first, then the oldest report. */
 export async function abuseQueue(db: Db, filter: { status?: "open" | "closed"; category?: string; page: number }) {
   const where = and(
     filter.status === "open" ? ne(abuseReports.status, "closed") : filter.status === "closed" ? eq(abuseReports.status, "closed") : undefined,
@@ -243,7 +245,7 @@ export async function abuseQueue(db: Db, filter: { status?: "open" | "closed"; c
   );
   const [rows, [total]] = await Promise.all([
     db.select({ report: abuseReports, reporter: users.name }).from(abuseReports).innerJoin(users, eq(users.id, abuseReports.reporterId)).where(where)
-      .orderBy(filter.status === "closed" ? desc(abuseReports.closedAt) : asc(abuseReports.createdAt)).limit(ABUSE_PER_PAGE).offset((filter.page - 1) * ABUSE_PER_PAGE),
+      .orderBy(...(filter.status === "closed" ? [desc(abuseReports.closedAt)] : [desc(sql`${abuseReports.category} = 'minor_safety'`), asc(abuseReports.createdAt)])).limit(ABUSE_PER_PAGE).offset((filter.page - 1) * ABUSE_PER_PAGE),
     db.select({ n: count() }).from(abuseReports).where(where),
   ]);
   return { rows, total: total?.n ?? 0 };

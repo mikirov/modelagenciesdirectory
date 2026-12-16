@@ -26,6 +26,7 @@ const site = {
     founder: "by VÈLISHE MODEL MANAGEMENT",
     independence: "MAD. applies the same rules to VÈLISHE and its partners as to everyone else.",
     theme: "Appearance",
+    themeNote: "Saved in a cookie",
     light: "Light",
     dark: "Dark",
     system: "Match device",

@@ -105,7 +105,7 @@ export async function SiteFooter() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-5">
           <ThemeSwitch
             initial={theme}
-            labels={{ legend: t("footer.theme"), light: t("footer.light"), dark: t("footer.dark"), system: t("footer.system") }}
+            labels={{ note: t("footer.themeNote"), legend: t("footer.theme"), light: t("footer.light"), dark: t("footer.dark"), system: t("footer.system") }}
           />
         </div>
       </div>

@@ -397,7 +397,7 @@ describe("the daily job", () => {
     await db.insert(schema.guardianRelationships).values([past, later].map((inviteExpiresAt, index) => ({ minorUserId: minor, guardianName: "Synthetic", guardianEmail: "g@example.test", relationship: "Mother", inviteTokenHash: `hash-${index}`, inviteExpiresAt })));
     const response = await request("Bearer synthetic-cron-secret");
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ reviewsPublished: 0, membershipsChecked: 0, rateLimitsDeleted: 1, signInLimitsDeleted: 1, verificationsDeleted: 1, invitationsExpired: 1, erasedFilesDeleted: 0, failed: 0 });
+    expect(await response.json()).toEqual({ reviewsPublished: 0, membershipsChecked: 0, rateLimitsDeleted: 1, signInLimitsDeleted: 1, verificationsDeleted: 1, invitationsExpired: 1, guardiansEnded: 0, erasedFilesDeleted: 0, failed: 0 });
     expect((await db.select().from(schema.guardianRelationships)).map((row) => row.inviteTokenHash).sort()).toEqual(["hash-1", null]);
   });
 

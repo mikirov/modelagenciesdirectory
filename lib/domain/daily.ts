@@ -4,6 +4,7 @@ import type { Database } from "@/lib/db";
 import { authRateLimits, guardianRelationships, rateLimits, verifications } from "@/lib/db/schema";
 import { reconcileOverdue } from "./billing";
 import { cleanErasedFiles } from "./erasure";
+import { releaseAdults } from "./guardians";
 import { publishDue } from "./reviews";
 
 const DAY = 86_400_000;
@@ -19,6 +20,7 @@ const STEPS: Record<string, (db: Database) => Promise<number>> = {
   invitationsExpired: async (db) =>
     (await db.update(guardianRelationships).set({ inviteTokenHash: null })
       .where(and(eq(guardianRelationships.status, "invited"), isNotNull(guardianRelationships.inviteTokenHash), lt(guardianRelationships.inviteExpiresAt, new Date()))).returning({ id: guardianRelationships.id })).length,
+  guardiansEnded: releaseAdults,
   erasedFilesDeleted: cleanErasedFiles,
 };
 

@@ -6,7 +6,7 @@ import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
-  agencyReviews, applications, financialReports, guardianApprovals, guardianConsents, guardianRelationships, memberships, modelPrivate, modelProfiles,
+  agencyReviews, applications, financialReports, guardianApprovals, guardianConsents, guardianRelationships, memberships, modelProfiles,
   professionalRelationships, userRoles, users, verificationDocuments, verificationRecords,
 } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/env";
@@ -15,9 +15,9 @@ import { mailText } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
 import { moveApplication } from "./application-state";
+import { isUnder18 } from "./age";
 import { audit } from "./audit";
-import { ADULT_AGE, CONSENT_TYPES, REQUIRED_CONSENTS, type ConsentType } from "./constants";
-import { ageOn, today } from "./dates";
+import { CONSENT_TYPES, REQUIRED_CONSENTS, type ConsentType } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { notify } from "./notify";
@@ -106,10 +106,13 @@ export async function askGuardian(tx: Transaction, actor: Actor, subject: "relat
   await tx.insert(guardianApprovals).values({ guardianRelationshipId: actor.guardianRelationshipId!, subject, subjectId });
 }
 
+/** The young members this person is responsible for. Someone who has turned 18 is no longer among them. */
 export async function wardsOf(db: Db, guardianUserId: string) {
-  const rows = await db.select({ relationship: guardianRelationships, name: users.name, profile: modelProfiles }).from(guardianRelationships)
+  const all = await db.select({ relationship: guardianRelationships, name: users.name, profile: modelProfiles }).from(guardianRelationships)
     .innerJoin(users, eq(users.id, guardianRelationships.minorUserId)).leftJoin(modelProfiles, eq(modelProfiles.userId, guardianRelationships.minorUserId))
     .where(and(eq(guardianRelationships.guardianUserId, guardianUserId))).orderBy(desc(guardianRelationships.createdAt));
+  const young = await Promise.all(all.map((row) => isUnder18(db, row.relationship.minorUserId)));
+  const rows = all.filter((_, index) => young[index]);
   return Promise.all(rows.map(async (row) => ({
     ...row,
     consents: await currentConsents(db, row.relationship.id),
@@ -128,16 +131,11 @@ async function ownRelationship(db: Db, actor: Actor, id: string, statuses: Relat
   return row;
 }
 
-/** True once the young member has turned 18: control passes to them. */
-async function isAdultNow(db: Db, minorUserId: string): Promise<boolean> {
-  const [row] = await db.select({ dateOfBirth: modelPrivate.dateOfBirth }).from(modelProfiles).innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(eq(modelProfiles.userId, minorUserId)).limit(1);
-  return row ? ageOn(row.dateOfBirth, today()) >= ADULT_AGE : false;
-}
-
 async function decideApproval(db: Database, actor: Actor, approvalId: string, approved: boolean, note: string | null) {
   const [approval] = await db.select().from(guardianApprovals).where(eq(guardianApprovals.id, approvalId)).limit(1);
   if (!approval) throw new DomainError("not_found");
   const relationship = await ownRelationship(db, actor, approval.guardianRelationshipId, ["verified"]);
+  if (!(await isUnder18(db, relationship.minorUserId))) throw new DomainError("wrong_state");
   await db.transaction(async (tx) => {
     const [done] = await tx.update(guardianApprovals).set({ status: approved ? "approved" : "declined", note, decidedAt: new Date() })
       .where(and(eq(guardianApprovals.id, approvalId), eq(guardianApprovals.status, "pending"))).returning();
@@ -156,6 +154,30 @@ async function decideApproval(db: Database, actor: Actor, approvalId: string, ap
   });
   const href = { relationship: "/app/relationships", agency_review: "/app/reviews", financial_report: "/app/reports" }[approval.subject];
   await notify(db, { userId: relationship.minorUserId, type: "guardian_approval_decided", href });
+}
+
+/**
+ * Run daily. What still waited for a guardian when the member turned 18 goes on
+ * to our reviewers, because the member sent it and now decides alone.
+ */
+export async function releaseAdults(db: Database): Promise<number> {
+  const waiting = await db.select({ approval: guardianApprovals, userId: guardianRelationships.minorUserId }).from(guardianApprovals)
+    .innerJoin(guardianRelationships, eq(guardianRelationships.id, guardianApprovals.guardianRelationshipId)).where(eq(guardianApprovals.status, "pending"));
+  let released = 0;
+  for (const { approval, userId } of waiting) {
+    if (await isUnder18(db, userId)) continue;
+    await db.transaction(async (tx) => {
+      const [gone] = await tx.delete(guardianApprovals).where(and(eq(guardianApprovals.id, approval.id), eq(guardianApprovals.status, "pending"))).returning();
+      if (!gone) return;
+      const id = approval.subjectId;
+      if (approval.subject === "relationship") await tx.update(professionalRelationships).set({ status: "pending" }).where(and(eq(professionalRelationships.id, id), eq(professionalRelationships.status, "awaiting_guardian")));
+      else if (approval.subject === "agency_review") await tx.update(agencyReviews).set({ status: "submitted", submittedAt: new Date() }).where(and(eq(agencyReviews.id, id), eq(agencyReviews.status, "awaiting_guardian")));
+      else await tx.update(financialReports).set({ status: "submitted", submittedAt: new Date() }).where(and(eq(financialReports.id, id), eq(financialReports.status, "awaiting_guardian")));
+      await audit(tx, { actorId: null, action: "guardian.ended", entityType: approval.subject, entityId: id });
+      released += 1;
+    });
+  }
+  return released;
 }
 
 /** Guardians are part of everything that concerns the young member they speak for. */
@@ -204,7 +226,7 @@ export const guardianOperations = [
       const relationship = await ownRelationship(db, actor, params.id!, ["consented", "verified"]);
       // Withdrawing a required consent means withdrawing from MAD. altogether, which has its own step.
       if (REQUIRED_CONSENTS.includes(input.type)) throw new DomainError("wrong_state");
-      if (await isAdultNow(db, relationship.minorUserId)) throw new DomainError("wrong_state");
+      if (!(await isUnder18(db, relationship.minorUserId))) throw new DomainError("wrong_state");
       await db.transaction(async (tx) => {
         await tx.insert(guardianConsents).values({ guardianRelationshipId: relationship.id, type: input.type, granted: input.granted, recordedBy: actor.userId });
         if (input.type === "profile_visibility" && !input.granted) await tx.update(modelProfiles).set({ visibility: "private" }).where(eq(modelProfiles.userId, relationship.minorUserId));
@@ -217,7 +239,7 @@ export const guardianOperations = [
     input: z.object({ visibility: z.enum(["private", "members"]) }),
     handler: async ({ db, actor, params, input }) => {
       const relationship = await ownRelationship(db, actor, params.id!, ["verified"]);
-      if (await isAdultNow(db, relationship.minorUserId)) throw new DomainError("wrong_state");
+      if (!(await isUnder18(db, relationship.minorUserId))) throw new DomainError("wrong_state");
       if (input.visibility === "members" && !(await currentConsents(db, relationship.id)).profile_visibility) throw new DomainError("consent_required");
       await db.transaction(async (tx) => {
         await tx.update(modelProfiles).set({ visibility: input.visibility, updatedAt: new Date() }).where(eq(modelProfiles.userId, relationship.minorUserId));

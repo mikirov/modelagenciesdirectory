@@ -11,21 +11,14 @@ import { Pagination } from "@/components/ui/primitives";
 import { getSettings } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { AGENCIES_PER_PAGE, agencyFilterSchema, searchAgencies } from "@/lib/domain/agencies";
-import { listedPlaces, PLACE_MINIMUM, placePath } from "@/lib/domain/places";
+import { findPlace, PLACE_MINIMUM, placePath } from "@/lib/domain/places";
 import { isConfigured } from "@/lib/env";
 import { absolute, breadcrumbs, pageMetadata } from "@/lib/seo";
 import { withQuery, type Query } from "@/lib/ui/query";
 
 type Props = { params: Promise<{ place: string[] }>; searchParams: Promise<Query> };
 
-const find = cache(async (countrySlug: string | undefined, citySlug: string | undefined, depth: number) => {
-  if (!isConfigured() || depth > 2) return null;
-  const country = (await listedPlaces(getDb())).find((item) => item.slug === countrySlug);
-  if (!country) return null;
-  if (!citySlug) return { country, city: null, place: country, name: country.name, path: placePath(country) };
-  const city = country.cities.find((item) => item.slug === citySlug);
-  return city ? { country, city, place: city, name: `${city.name}, ${country.name}`, path: placePath(country, city) } : null;
-});
+const find = cache(async (countrySlug: string | undefined, citySlug: string | undefined, depth: number) => (isConfigured() && depth <= 2 ? findPlace(getDb(), countrySlug, citySlug) : null));
 
 const pageNumber = (query: Query) => agencyFilterSchema.shape.page.catch(1).parse(query.page);
 
@@ -35,7 +28,9 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (!found) return { robots: { index: false } };
   return pageMetadata({
     title: t("title", { place: found.name }), description: t("metaDescription", { count: found.place.count, place: found.name }),
-    path: found.path, index: found.place.indexed >= PLACE_MINIMUM && pageNumber(query) === 1,
+    // Later pages show other agencies, so each is its own address, not a copy of the first.
+    path: withQuery(found.path, {}, pageNumber(query) > 1 ? { page: pageNumber(query) } : {}), index: found.place.indexed >= PLACE_MINIMUM,
+    share: { kind: "place", slug: found.path.replace("/agencies/in/", ""), title: t("title", { place: found.name }) },
   });
 }
 

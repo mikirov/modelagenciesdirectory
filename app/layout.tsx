@@ -4,18 +4,23 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { isIndexable, siteUrl } from "@/lib/env";
+import { pageMetadata } from "@/lib/seo";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("site");
+  const home = pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/" });
   return {
     metadataBase: new URL(siteUrl()),
     title: { default: t("metaTitle"), template: "%s | MAD." },
     description: t("metaDescription"),
     applicationName: "MAD. Model Agencies Directory",
-    openGraph: { siteName: t("metaTitle"), type: "website", locale: "en" },
-    twitter: { card: "summary_large_image" },
+    // Pages inherit this only when they do not call pageMetadata, such as sign-in.
+    openGraph: home.openGraph,
+    twitter: home.twitter,
+    // Proves to Google and Bing who owns the site. The codes are public, not secret.
+    verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined, other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined },
     formatDetection: { telephone: false, address: false, email: false },
     // Applies to every page: nothing is indexed until the real domain is connected.
     ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),

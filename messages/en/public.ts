@@ -187,6 +187,8 @@ const publicPages = {
     draft: "Draft. This text has not been reviewed by a lawyer yet and is not binding.",
     updated: "Version {version}, {date}",
     draftVersion: "Working draft",
+    contents: "On this page",
+    others: "Other policies",
   },
 };
 export default publicPages;

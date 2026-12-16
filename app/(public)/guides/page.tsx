@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { JsonLd } from "@/components/site/json-ld";
 import { PublicTitle, WRAP } from "@/components/site/public-page";
 import { guides } from "@/content/guides";
-import { pageMetadata } from "@/lib/seo";
+import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.guides");
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/guides" });
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/guides", share: { kind: "page", slug: "guides", title: t("title") } });
 }
 
 export default async function GuidesPage() {
-  const t = await getTranslations("public.guides");
+  const [t, site] = await Promise.all([getTranslations("public.guides"), getTranslations("site.nav")]);
   return (
     <div className={`${WRAP} pb-20`}>
+      <JsonLd data={breadcrumbs([{ name: site("home"), path: "/" }, { name: t("title"), path: "/guides" }])} />
       <PublicTitle title={t("title")} intro={t("intro")} />
       <ul className="border-t border-ink">
         {guides.map((guide) => (

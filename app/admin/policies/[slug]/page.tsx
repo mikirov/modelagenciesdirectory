@@ -3,21 +3,14 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { OpForm } from "@/components/form/op-form";
 import { Badge, Notice, PageHeader, Panel } from "@/components/ui/primitives";
-import { legalDrafts } from "@/content/legal";
+import { PolicyText } from "@/components/site/policy-text";
+import { legalDraft } from "@/content/legal";
+import { getSettings } from "@/lib/auth/session";
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb } from "@/lib/db";
 import { POLICY_SLUGS, type PolicySlug } from "@/lib/domain/constants";
-import { openPoints, policyBlocks, policyHistory } from "@/lib/domain/policies";
+import { openPoints, policyHistory } from "@/lib/domain/policies";
 import { dateFormat } from "@/lib/i18n/format";
-
-/** The same rules as the public page, one heading level lower. */
-function PolicyText({ text }: { text: string }) {
-  return (
-    <div className="prose-mad mt-3">
-      {policyBlocks(text).map((block, index) => (block.startsWith("## ") ? <h3 key={index} className="heading text-[1.25rem]">{block.slice(3)}</h3> : <p key={index} className="whitespace-pre-line break-words">{block}</p>))}
-    </div>
-  );
-}
 
 export default async function PolicyPage({ params }: { params: Promise<{ slug: string }> }) {
   const actor = await requireStaff("policies");
@@ -38,7 +31,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
               <OpForm key={draft.id} action={`/api/v1/admin/policies/${draft.id}`} method="PATCH" submitLabel={t("save")} success={t("saved")} fields={[{ ...bodyField, defaultValue: draft.body }]} />
               <details className="mt-6">
                 <summary className="link inline-flex min-h-11 items-center">{t("preview")}</summary>
-                <PolicyText text={draft.body} />
+                <PolicyText text={draft.body} level={3} className="mt-3" />
               </details>
             </Panel>
             <Panel title={t("publishTitle", { version: draft.version })} intro={`${t("publishIntro")} ${t("unsaved")}`}>
@@ -51,7 +44,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
           </>
         ) : (
           <Panel title={t("createTitle")} intro={published.length > 0 ? t("createFromPublished") : t("createFromWorking")}>
-            <OpForm key={rows.length} action="/api/v1/admin/policies" extra={{ slug }} submitLabel={t("create")} fields={[{ ...bodyField, defaultValue: published[0]?.policy.body ?? legalDrafts[slug].join("\n\n") }]} />
+            <OpForm key={rows.length} action="/api/v1/admin/policies" extra={{ slug }} submitLabel={t("create")} fields={[{ ...bodyField, defaultValue: published[0]?.policy.body ?? legalDraft(slug, await getSettings()) }]} />
           </Panel>
         )}
         <Panel title={t("versions")}>
@@ -63,7 +56,7 @@ export default async function PolicyPage({ params }: { params: Promise<{ slug: s
                   <p className="text-sm text-soft">{policy.publishedAt ? `${t("publishedAt", { date: format.dateTime(policy.publishedAt) })}. ` : ""}{t("created", { date: format.date(policy.createdAt), name: author ?? common("system") })}.</p>
                   <details>
                     <summary className="link inline-flex min-h-11 items-center">{t("read")}<span className="sr-only">: {policy.version}</span></summary>
-                    <PolicyText text={policy.body} />
+                    <PolicyText text={policy.body} level={3} className="mt-3" />
                   </details>
                 </li>
               ))}

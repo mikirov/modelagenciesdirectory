@@ -12,7 +12,7 @@ import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.membership");
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/membership" });
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/membership", share: { kind: "page", slug: "membership", title: t("title") } });
 }
 
 export default async function PublicMembershipPage() {

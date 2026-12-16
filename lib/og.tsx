@@ -3,7 +3,7 @@ import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
-export const ogSize = { width: 1200, height: 630 };
+const ogSize = { width: 1200, height: 630 };
 
 const asset = {
   mark: () => readFile(join(process.cwd(), "public/brand/mark-ink.png")),
@@ -12,7 +12,7 @@ const asset = {
 };
 
 /** The picture shown when a page is shared: our mark, the page's name and one line about it. */
-export async function shareImage(title: string, line: string) {
+export async function shareImage(title: string, line: string, headers: Record<string, string> = {}) {
   const [mark, latin, extended] = await Promise.all([asset.mark(), asset.latin(), asset.extended()]);
   const size = title.length > 60 ? 60 : title.length > 34 ? 74 : 96;
   return new ImageResponse(
@@ -25,6 +25,6 @@ export async function shareImage(title: string, line: string) {
         <div style={{ fontSize: 34, color: "#6b6257" }}>{line}</div>
       </div>
     </div>,
-    { ...ogSize, fonts: [{ name: "Bodoni", data: latin, weight: 500 }, { name: "Bodoni", data: extended, weight: 500 }] },
+    { ...ogSize, headers, fonts: [{ name: "Bodoni", data: latin, weight: 500 }, { name: "Bodoni", data: extended, weight: 500 }] },
   );
 }

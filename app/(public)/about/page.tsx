@@ -6,7 +6,7 @@ import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.about");
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/about" });
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/about", share: { kind: "page", slug: "about", title: t("title") } });
 }
 
 export default async function AboutPage() {

@@ -32,7 +32,9 @@ const directory = {
   synthetic: "Synthetic data",
   profile: {
     metaTitle: "{name}, {city}: model agency reviews and details",
+    metaFallback: "Listing status, markets and evidence-checked reviews by models on MAD., the independent Model Agencies Directory.",
     back: "Back to the directory",
+    logoAlt: "Logo of {name}",
     about: "About",
     noDescription: "The agency has not added a description.",
     details: "Details",

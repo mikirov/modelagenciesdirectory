@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
@@ -5,7 +6,8 @@ import { Lockup, Mark } from "@/components/site/logo";
 import { NotOpen } from "@/components/site/not-open";
 import { isConfigured } from "@/lib/env";
 
-export const metadata = { robots: { index: false } };
+/** Sign-in pages have nothing for a searcher, and their addresses can carry where someone was going. */
+export const metadata: Metadata = { robots: { index: false, follow: true } };
 
 export default async function AuthLayout({ children }: { children: ReactNode }) {
   const t = await getTranslations("site");

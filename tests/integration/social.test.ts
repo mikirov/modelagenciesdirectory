@@ -40,7 +40,7 @@ async function post(path: string, body: unknown, cookie = "") {
   const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth${path}`, {
     method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:3000", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
   }));
-  return { status: response.status, data: (await response.json().catch(() => null)) as Record<string, string> | null, cookie: response.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ") };
+  return { rawCookies: response.headers.getSetCookie(), status: response.status, data: (await response.json().catch(() => null)) as Record<string, string> | null, cookie: response.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ") };
 }
 const withGoogle = (email: string, extra: object = {}, options?: Parameters<typeof token>[1]) => post("/sign-in/social", { provider: "google", idToken: { token: token(email, options) }, ...extra });
 const join = { requestSignUp: true, acceptTerms: true };
@@ -65,7 +65,9 @@ describe("signing in with Google or Apple", () => {
 
   test("redirects to each provider with our return address", async () => {
     for (const [provider, host] of [["google", "accounts.google.com"], ["apple", "appleid.apple.com"]]) {
-      const { data } = await post("/sign-in/social", { provider, callbackURL: "/app", disableRedirect: true });
+      const { data, rawCookies } = await post("/sign-in/social", { provider, callbackURL: "/app", disableRedirect: true });
+      // As promised in the cookie policy.
+      expect(rawCookies.map((cookie) => [cookie.split("=")[0], /Max-Age=(\d+)/i.exec(cookie)?.[1]])).toEqual([["mad.state", "300"]]);
       const url = new URL(data!.url!);
       expect(url.hostname).toBe(host!);
       expect(url.searchParams.get("redirect_uri")).toBe(`http://localhost:3000/api/auth/callback/${provider}`);

@@ -12,7 +12,7 @@ import { placePath } from "@/lib/domain/places";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { slugify } from "@/lib/domain/slug";
 import { isConfigured } from "@/lib/env";
-import { absolute, breadcrumbs, pageMetadata } from "@/lib/seo";
+import { absolute, breadcrumbs, pageMetadata, shorten } from "@/lib/seo";
 import { can } from "@/lib/permissions/check";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -22,9 +22,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const agency = await load((await params).slug);
   if (!agency) return { robots: { index: false } };
   const [labels, t] = await Promise.all([getTranslations("labels.agencyKind"), getTranslations("directory.profile")]);
-  return {
-    ...pageMetadata({ title: t("metaTitle", { name: agency.name, city: agency.city }), path: `/agencies/${agency.slug}`, index: !agency.synthetic, description: `${labels(agency.kind)}, ${agency.city}, ${countryName(agency.country)}. ${agency.description}`.slice(0, 155) }),
-  };
+  return pageMetadata({
+    title: t("metaTitle", { name: agency.name, city: agency.city }), path: `/agencies/${agency.slug}`, index: !agency.synthetic, share: { kind: "agency", slug: agency.slug, title: agency.name },
+    description: shorten(`${labels(agency.kind)}, ${agency.city}, ${countryName(agency.country)}. ${agency.description} ${t("metaFallback")}`),
+  });
 }
 
 export default async function AgencyPage({ params }: Props) {

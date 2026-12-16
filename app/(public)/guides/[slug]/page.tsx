@@ -13,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const guide = guideBySlug((await params).slug);
-  return guide ? pageMetadata({ title: guide.title, description: guide.description, path: `/guides/${guide.slug}`, type: "article" }) : {};
+  return guide ? pageMetadata({ title: guide.title, description: guide.description, path: `/guides/${guide.slug}`, type: "article", updated: guide.updated, share: { kind: "guide", slug: guide.slug, title: guide.title } }) : {};
 }
 
 export default async function GuidePage({ params }: Props) {
@@ -23,7 +23,7 @@ export default async function GuidePage({ params }: Props) {
   const path = `/guides/${guide.slug}`;
   return (
     <div className={`${WRAP} pb-20 pt-8 md:pt-14`}>
-      <JsonLd data={{ "@context": "https://schema.org", "@type": "Article", headline: guide.title, description: guide.description, dateModified: guide.updated, datePublished: guide.updated, inLanguage: "en", mainEntityOfPage: absolute(path), image: absolute("/opengraph-image.png"), author: { "@id": organizationId(), "@type": "Organization", name: "MAD. Model Agencies Directory" }, publisher: { "@id": organizationId(), "@type": "Organization", name: "MAD. Model Agencies Directory" } }} />
+      <JsonLd data={{ "@context": "https://schema.org", "@type": "Article", headline: guide.title, description: guide.description, dateModified: guide.updated, datePublished: guide.updated, inLanguage: "en", mainEntityOfPage: absolute(path), image: { "@type": "ImageObject", url: absolute(`/og/guide/${guide.slug}`), width: 1200, height: 630 }, author: { "@id": organizationId(), "@type": "Organization", name: "MAD. Model Agencies Directory" }, publisher: { "@id": organizationId(), "@type": "Organization", name: "MAD. Model Agencies Directory" } }} />
       <JsonLd data={breadcrumbs([{ name: site("home"), path: "/" }, { name: t("title"), path: "/guides" }, { name: guide.title, path }])} />
       <p><Link className="link inline-flex min-h-11 items-center" href="/guides">{t("back")}</Link></p>
       <article className="mt-4 grid gap-x-16 lg:grid-cols-[1fr_17rem]">

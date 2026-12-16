@@ -37,7 +37,7 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
       />
       <div className="space-y-6">
         <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr]">
-          {model.profileImageFileId ? <img src={`/api/media/${model.profileImageFileId}`} alt={model.professionalName} width={272} height={340} className="aspect-[4/5] w-full bg-sunken object-cover" /> : <div className="grid aspect-[4/5] place-items-center bg-sunken text-sm text-soft">{t("noImage")}</div>}
+          {model.profileImageFileId ? <img src={`/api/media/${model.profileImageFileId}`} alt={t("photoAlt", { name: model.professionalName })} width={272} height={340} className="aspect-[4/5] w-full bg-sunken object-cover" /> : <div className="grid aspect-[4/5] place-items-center bg-sunken text-sm text-soft">{t("noImage")}</div>}
           <Panel>
             <Details items={[
               model.bio ? { label: t("about"), value: <span className="whitespace-pre-line">{model.bio}</span> } : null,

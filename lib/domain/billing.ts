@@ -10,6 +10,7 @@ import { guardianRelationships, memberships, stripeCustomers, stripeEvents, subs
 import { requireEnv, siteUrl } from "@/lib/env";
 import type { Actor } from "@/lib/permissions/check";
 import { checkedPrice, getStripe, isProduct } from "@/lib/stripe";
+import { isUnder18 } from "./age";
 import { audit } from "./audit";
 import { PRODUCTS, ROLE_PRODUCT, type MembershipStatus, type Product } from "./constants";
 import { DomainError } from "./errors";
@@ -23,7 +24,7 @@ async function holderFor(db: Db, actor: Actor, forUserId: string | null): Promis
   if (!forUserId || forUserId === actor.userId) return actor.userId;
   const [ward] = await db.select({ id: guardianRelationships.minorUserId }).from(guardianRelationships)
     .where(and(eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.minorUserId, forUserId), eq(guardianRelationships.status, "verified"))).limit(1);
-  if (!ward) throw new DomainError("not_found");
+  if (!ward || !(await isUnder18(db, ward.id))) throw new DomainError("not_found");
   return ward.id;
 }
 

@@ -13,6 +13,7 @@ import { decryptFile, encryptFile, fileLink } from "@/lib/files/crypto";
 import { cleanUpload, MAX_FILE_BYTES } from "@/lib/files/inspect";
 import { getStorage } from "@/lib/files/storage";
 import { can, canStaff, type Actor, type StaffArea } from "@/lib/permissions/check";
+import { isUnder18 } from "./age";
 import { audit } from "./audit";
 import { FILE_PURPOSES, IMAGE_PURPOSES, type FilePurpose } from "./constants";
 import { DomainError, invalidField } from "./errors";
@@ -65,7 +66,7 @@ async function accessBasis(db: Db, actor: Actor, file: FileRow): Promise<string 
     eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.minorUserId, file.ownerId),
     inArray(guardianRelationships.status, ["consented", "verified"]),
   )).limit(1);
-  if (guardian) return "guardian";
+  if (guardian && (await isUnder18(db, file.ownerId))) return "guardian";
   const area = STAFF_ACCESS[file.purpose].find((name) => canStaff(actor, name));
   return area && !(await isStaffConflict(db, actor, file.id)) ? `staff:${area}` : null;
 }

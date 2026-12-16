@@ -36,6 +36,15 @@ export async function listedPlaces(db: Db): Promise<CountryPlace[]> {
 
 export const placePath = (country: { slug: string }, city?: { slug: string }) => `/agencies/in/${country.slug}${city ? `/${city.slug}` : ""}`;
 
+/** A listed country or city by its address, or null. */
+export async function findPlace(db: Db, countrySlug: string | undefined, citySlug: string | undefined) {
+  const country = (await listedPlaces(db)).find((item) => item.slug === countrySlug);
+  if (!country) return null;
+  if (!citySlug) return { country, city: null, place: country, name: country.name, path: placePath(country) };
+  const city = country.cities.find((item) => item.slug === citySlug);
+  return city ? { country, city, place: city, name: `${city.name}, ${country.name}`, path: placePath(country, city) } : null;
+}
+
 /** Agencies that search engines may list. */
 export const indexedAgencies = (db: Db) =>
   db.select({ slug: agencyProfiles.slug, updatedAt: agencyProfiles.updatedAt }).from(agencyProfiles)

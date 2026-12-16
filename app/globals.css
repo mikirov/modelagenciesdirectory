@@ -122,6 +122,23 @@
   .prose-mad h3 { font-weight: 600; margin-top: 1.6em; }
   .prose-mad ul { list-style: disc; padding-left: 1.2em; }
   .prose-mad li + li { margin-top: 0.4em; }
+  .policy-table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.5; }
+  .policy-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .policy-table tr { display: block; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+  .policy-table tbody tr:first-child { border-top: 1px solid var(--ink); }
+  .policy-table th, .policy-table td { display: block; text-align: left; vertical-align: top; }
+  .policy-table th { font-weight: 600; overflow-wrap: anywhere; }
+  .policy-table td { margin-top: 0.35rem; }
+  .policy-label { display: block; font-size: 0.8125rem; color: var(--ink-soft); }
+  @media (width >= 48rem) {
+    .policy-table thead { position: static; width: auto; height: auto; overflow: visible; clip-path: none; display: table-header-group; }
+    .policy-table tr { display: table-row; }
+    .policy-table th, .policy-table td { display: table-cell; margin: 0; padding: 0.75rem 1.25rem 0.75rem 0; border-bottom: 1px solid var(--line); }
+    .policy-table thead th { border-bottom-color: var(--ink); color: var(--ink-soft); font-weight: 400; }
+    .policy-table tbody tr:first-child { border-top: 0; }
+    .policy-table tbody th { width: 28%; }
+    .policy-label { display: none; }
+  }
   .prose-mad a, .link { text-decoration: underline; text-decoration-color: var(--gold); text-underline-offset: 0.22em; text-decoration-thickness: 1px; }
   .prose-mad a:hover, .link:hover { text-decoration-color: currentColor; }
 

@@ -1,6 +1,6 @@
 import "server-only";
 import { mkdir, writeFile } from "node:fs/promises";
-import nodemailer from "nodemailer";
+import { createTransport, type Transporter } from "nodemailer";
 import { siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 
@@ -30,7 +30,7 @@ ${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)
   return { text, html };
 }
 
-let transport: nodemailer.Transporter | null = null;
+let transport: Transporter | null = null;
 
 /**
  * Never throws: a mail problem must not undo the action that caused it.
@@ -39,7 +39,8 @@ let transport: nodemailer.Transporter | null = null;
 export async function sendMail(mail: Mail): Promise<boolean> {
   const { text, html } = render(mail);
   const host = process.env.SMTP_HOST;
-  if (!host) {
+  // A server without a password is a half-finished setup, so it counts as none.
+  if (!host || !process.env.SMTP_PASSWORD) {
     if (process.env.VERCEL) {
       console.error("[mail] SMTP is not configured, so a message was not sent.");
       return false;
@@ -51,7 +52,7 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   }
   try {
     const port = Number(process.env.SMTP_PORT ?? 587);
-    transport ??= nodemailer.createTransport({
+    transport ??= createTransport({
       host, port, secure: port === 465, requireTLS: port !== 465,
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
     });

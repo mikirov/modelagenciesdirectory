@@ -21,7 +21,7 @@ test("register, confirm email, turn on two-factor, sign in with it", async ({ br
   await expect(other.getByRole("alert").filter({ hasText: "That code is not right" })).toBeVisible();
   await other.getByLabel("6-digit code").fill(totp(secret));
   await other.getByRole("button", { name: "Continue" }).click();
-  await expect(other).toHaveURL(/\/app$/);
+  await expect(other).toHaveURL(/\/app\/apply$/);
 });
 
 test("an unconfirmed address cannot sign in, and a wrong password says so", async ({ browser }) => {
@@ -67,7 +67,7 @@ test("sign-in never sends people to another site", async ({ browser }) => {
   const email = newEmail("redirect");
   await register(page, email);
   await page.goto("/sign-in?next=https://evil.example");
-  await expect(page).toHaveURL((url) => url.pathname === "/app" && !url.hostname.includes("evil"));
+  await expect(page).toHaveURL((url) => url.pathname === "/app/apply" && !url.hostname.includes("evil"));
   await page.goto("/sign-in?next=//evil.example");
-  await expect(page).toHaveURL((url) => url.pathname === "/app" && !url.hostname.includes("evil"));
+  await expect(page).toHaveURL((url) => url.pathname === "/app/apply" && !url.hostname.includes("evil"));
 });

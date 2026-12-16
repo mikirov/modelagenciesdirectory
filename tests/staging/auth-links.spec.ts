@@ -97,7 +97,7 @@ test("forgot password, then two-factor with app codes and single-use backup code
   await expect(phone.getByRole("alert").filter({ hasText: "That code is not right" })).toBeVisible();
   await phone.getByLabel("6-digit code").fill(await freshCode(phone, secret));
   await phone.getByRole("button", { name: "Continue" }).click();
-  await expect(phone).toHaveURL(/\/app$/);
+  await expect(phone).toHaveURL(/\/app\/apply$/);
 
   const lostPhone = async () => {
     const other = await (await newVisitor(browser)).newPage();
@@ -109,7 +109,7 @@ test("forgot password, then two-factor with app codes and single-use backup code
     return other;
   };
   const withBackup = await lostPhone();
-  await expect(withBackup).toHaveURL(/\/app$/);
+  await expect(withBackup).toHaveURL(/\/app\/apply$/);
   const reused = await lostPhone();
   await expect(reused.getByText("That backup code is not right or has been used.")).toBeVisible();
   await reused.screenshot({ path: "test-results/staging/auth-5-backup-code-reused.png", fullPage: true });

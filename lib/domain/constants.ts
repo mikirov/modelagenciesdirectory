@@ -8,6 +8,15 @@ export type MemberRole = (typeof MEMBER_ROLES)[number];
 export const MODEL_ROLES: readonly MemberRole[] = ["freelance_model", "represented_model"];
 export const AGENCY_ROLES: readonly MemberRole[] = ["mother_agency", "local_agency"];
 
+export const APPLICATION_TYPES = [
+  { key: "model", roles: ["freelance_model", "represented_model"] },
+  { key: "agency", roles: ["mother_agency", "local_agency"] },
+  { key: "photographer", roles: ["photographer"] },
+  { key: "brand", roles: ["brand_client"] },
+] as const;
+export type ApplicationType = (typeof APPLICATION_TYPES)[number]["key"];
+export const APPLICATION_PATHS: readonly string[] = ["/apply", ...MEMBER_ROLES.map((role) => `/apply/${role}`)];
+
 export const STAFF_ROLES = [
   "super_admin", "membership_reviewer", "verification_reviewer", "content_moderator", "case_reviewer", "billing_admin",
 ] as const;

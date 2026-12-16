@@ -21,7 +21,7 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
     ? [{ href: "/app", label: t("nav.member") }]
     : [
         { href: "/sign-in", label: t("nav.signIn") },
-        { href: "/sign-up", label: t("nav.apply") },
+        { href: "/apply", label: t("nav.apply") },
       ];
 
   return (
@@ -46,12 +46,12 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
           ) : (
             <>
               <Link href="/sign-in" className="flex items-center gap-2 py-2 decoration-gold underline-offset-8 hover:underline"><UserIcon />{t("nav.signIn")}</Link>
-              <ButtonLink href="/sign-up">{t("nav.apply")}</ButtonLink>
+              <ButtonLink href="/apply">{t("nav.apply")}</ButtonLink>
             </>
           )}
         </div>
         <div className="flex items-center gap-5 lg:hidden">
-          <Link href={signedIn ? "/app" : "/sign-up"} className="flex min-h-11 items-center font-medium underline decoration-gold underline-offset-8">{signedIn ? t("nav.member") : t("nav.apply")}</Link>
+          <Link href={signedIn ? "/app" : "/apply"} className="flex min-h-11 items-center font-medium underline decoration-gold underline-offset-8">{signedIn ? t("nav.member") : t("nav.apply")}</Link>
           <NavDrawer
             groups={[{ items: [{ href: "/", label: t("nav.home") }, ...links, { href: "/guides", label: t("nav.guides") }] }, { items: account }]}
             labels={{ open: t("nav.menu"), close: t("nav.close"), nav: t("nav.label") }}

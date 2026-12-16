@@ -38,7 +38,7 @@ export default async function PublicMembershipPage() {
                 <ul className="mt-4 space-y-1.5">{(member.raw(`features.${role}`) as string[]).map((item) => <li key={item} className="border-l-2 border-gold pl-3">{item}</li>)}</ul>
                 {price === null ? <p className="mt-4 text-sm text-soft">{t("unconfirmedBody")}</p> : null}
               </div>
-              <div className="lg:text-right"><ButtonLink variant="secondary" className="w-full sm:w-auto" href={`/sign-up?next=${encodeURIComponent(`/app/apply/${role}`)}`} aria-label={t("apply", { role: labels(role).toLowerCase() })}>{site("apply")}</ButtonLink></div>
+              <div className="lg:text-right"><ButtonLink variant="secondary" className="w-full sm:w-auto" href={`/apply/${role}`} aria-label={t("apply", { role: labels(role).toLowerCase() })}>{site("apply")}</ButtonLink></div>
             </li>
           );
         })}

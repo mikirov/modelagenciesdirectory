@@ -3,6 +3,7 @@ import type { MetadataRoute } from "next";
 import { guides } from "@/content/guides";
 import { getDb, schema } from "@/lib/db";
 import { listedAgencyCount } from "@/lib/domain/agencies";
+import { APPLICATION_PATHS } from "@/lib/domain/constants";
 import { countryIndexable, cityIndexable, indexedAgencies, listedPlaces, placePath } from "@/lib/domain/places";
 import { isConfigured, isIndexable } from "@/lib/env";
 import { absolute } from "@/lib/seo";
@@ -17,7 +18,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const articles = guides.map((guide) => ({ url: absolute(`/guides/${guide.slug}`), lastModified: guide.updated }));
   if (!isConfigured()) {
     const pages = ["/", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw"].map((path) => ({ url: absolute(path), ...(path === "/guides" && latestGuideDate ? { lastModified: latestGuideDate } : {}) }));
-    return [...pages, ...articles];
+    return [...pages, ...APPLICATION_PATHS.map((path) => ({ url: absolute(path) })), ...articles];
   }
   const db = getDb();
   const [agencies, countries, listings, policies] = await Promise.all([
@@ -36,7 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const seen = new Set<string>();
   const reviewed = policies.filter((policy) => (seen.has(policy.slug) ? false : (seen.add(policy.slug), true)));
   return [
-    { url: absolute("/") }, ...pages, ...articles,
+    { url: absolute("/") }, ...pages, ...APPLICATION_PATHS.map((path) => ({ url: absolute(path) })), ...articles,
     ...reviewed.map((policy) => ({ url: absolute(`/legal/${policy.slug}`), ...(policy.publishedAt ? { lastModified: policy.publishedAt } : {}) })),
     ...places.map((path) => ({ url: absolute(path) })),
     ...agencies.map((agency) => ({ url: absolute(`/agencies/${agency.slug}`), lastModified: agency.updatedAt })),

@@ -18,7 +18,7 @@ export function SocialButtons({ providers, next, signUp = false, terms }: { prov
     setBusy(provider);
     setError(null);
     const result = await call<{ url?: string }>("/sign-in/social", {
-      provider, callbackURL: next, newUserCallbackURL: next, errorCallbackURL: "/sign-in", disableRedirect: true,
+      provider, callbackURL: next, newUserCallbackURL: next, errorCallbackURL: `/sign-in?next=${encodeURIComponent(next)}`, disableRedirect: true,
       ...(signUp ? { requestSignUp: true, acceptTerms: true } : {}),
     });
     if (result.ok && result.data.url) return window.location.assign(result.data.url);

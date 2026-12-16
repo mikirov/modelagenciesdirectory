@@ -36,7 +36,6 @@ export async function AgencySearch({ query, path, roles = [] }: { query: Query; 
   const minimum = settings["reputation.minimum_reviews"];
   const keys = agencyFacetKeys(roles);
   const open = activeFacets(filter, keys, "name");
-  const filtered = Boolean(filter.q) || open;
 
   const facetOptions: Partial<Record<ListedFacetKey, FacetOption[]>> = {
     country: countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)),
@@ -47,6 +46,7 @@ export async function AgencySearch({ query, path, roles = [] }: { query: Query; 
     sort: AGENCY_SORTS.map((value) => ({ value, label: t(`sorts.${value}`) })),
   };
   const facets = keys.filter(isListedFacet).map((key) => facetSpec(key, t(facetLabels[key]), facetOptions[key], facetValue(filter, key)));
+  const filtered = Boolean(filter.q) || facets.some((facet) => facet.key !== "sort" && Boolean(facet.value));
 
   return (
     <>

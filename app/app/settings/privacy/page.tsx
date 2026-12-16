@@ -54,7 +54,7 @@ export default async function PrivacyPage({ searchParams }: { searchParams: Prom
             key={subject.userId} action="/api/v1/data-requests" submitLabel={t("send")} success={t("sent")} resetOnSuccess extra={forUserId ? { forUserId } : undefined} note={ownLimits ? undefined : t("before")}
             fields={[
               { name: "kind", label: t("kind"), type: "radio", required: true, options: kinds.map((kind) => ({ value: kind, label: t(kind), help: t(`${kind}Help`) })), defaultValue: kinds.length === 1 ? kinds[0] : undefined },
-              { name: "details", label: t("details"), help: t("detailsHelp"), type: "textarea", rows: 4, maxLength: 2000 },
+              { name: "details", label: t("details"), help: t("detailsHelp"), type: "textarea", rows: 4, maxLength: 2000, required: kinds.length === 1 },
             ]}
           />
         </Panel>

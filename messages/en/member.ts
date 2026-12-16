@@ -66,8 +66,6 @@ const member = {
       repliesBody: "You can reply until {date}, before it is published. Replying is free.",
       payment: "Your last payment did not go through",
       paymentBody: "Update your payment details to keep access.",
-      applicationInfo: "We need more information for your application",
-      applicationInfoBody: "The reviewer’s question is with your application.",
       amend: "Correct your review of {name}",
       amendBody: "The dispute was decided, and the review stays hidden until you change it.",
       evidence: "Add evidence for your work with {name}",

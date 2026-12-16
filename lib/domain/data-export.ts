@@ -2,7 +2,7 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  abuseReports, agencyClaims, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandAssociations, brandClientProfiles,
+  abuseReports, accounts, agencyClaims, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandAssociations, brandClientProfiles,
   campaignRecords, consentRecords, dataRequests, files, financialReportItems, financialReports, financialTransactions, guardianConsents, guardianRelationships, memberships, modelPrivate,
   modelProfiles, modelReviews, moderationEvents, notifications, photographerProfiles, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, reviewScores, savedAgencies,
   sessions, supportCases, supportMessages, userRoles, users,
@@ -68,7 +68,8 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
   return {
     about: memberText("export.about"),
     createdAt: new Date(),
-    account: { ...person, roles },
+    // Only the kind of sign-in, such as "credential" or "google". Never tokens or the password hash.
+    account: { ...person, signInWith: (await db.select({ provider: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId))).map((row) => row.provider), roles },
     memberships: paid,
     applications: forms.map(({ id, answers, ...row }) => ({ ...row, answers: withoutGuardian(answers), history: events.filter((event) => event.applicationId === id).map(({ applicationId: _, ...event }) => event) })),
     profile: {

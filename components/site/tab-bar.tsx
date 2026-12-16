@@ -27,7 +27,7 @@ const PATHS: Record<TabIcon, ReactNode> = {
   menu: <path d="M4 8h16M4 16h16" />,
 };
 
-const ITEM = "relative flex min-h-14 w-full flex-col items-center justify-center gap-1 px-0.5 pb-1 pt-1.5 text-soft aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-x-4 aria-[current=page]:before:-top-px aria-[current=page]:before:h-0.5 aria-[current=page]:before:bg-gold focus-visible:-outline-offset-4";
+const ITEM = "relative flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 pb-1 pt-1.5 text-soft aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-x-4 aria-[current=page]:before:-top-px aria-[current=page]:before:h-0.5 aria-[current=page]:before:bg-gold focus-visible:-outline-offset-4";
 
 function Face({ icon, label, badge }: Omit<TabItem, "href">) {
   return (
@@ -36,8 +36,7 @@ function Face({ icon, label, badge }: Omit<TabItem, "href">) {
         <svg aria-hidden viewBox="0 0 24 24" className="size-6 fill-none stroke-current stroke-[1.5]" strokeLinejoin="round" strokeLinecap="round">{PATHS[icon]}</svg>
         {badge ? <span aria-hidden className="figures absolute -top-1.5 left-3.5 min-w-[1.125rem] rounded-full bg-ink px-1 text-center text-[0.6875rem] font-semibold leading-[1.125rem] text-on-ink">{badge.count > 99 ? "99+" : badge.count}</span> : null}
       </span>
-      <span className="max-w-full truncate text-[0.6875rem] leading-tight tracking-[-0.01em]">{label}</span>
-      {badge ? <span className="sr-only">, {badge.label}</span> : null}
+      <span className="whitespace-nowrap text-[0.6875rem] leading-tight tracking-[-0.01em]">{label}</span>
     </>
   );
 }
@@ -51,11 +50,11 @@ export function TabBar({ items, label, menu }: { items: TabItem[]; label: string
     <nav aria-label={label} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto flex max-w-xl">
         {items.map(({ href, ...item }) => (
-          <li key={href} className="min-w-0 flex-1">
-            <Link href={href} aria-current={isCurrent(href) ? "page" : undefined} className={ITEM}><Face {...item} /></Link>
+          <li key={href} className="min-w-11 flex-auto">
+            <Link href={href} aria-label={item.badge ? `${item.label}, ${item.badge.label}` : undefined} aria-current={isCurrent(href) ? "page" : undefined} className={ITEM}><Face {...item} /></Link>
           </li>
         ))}
-        <li className="min-w-0 flex-1">
+        <li className="min-w-11 flex-auto">
           <button type="button" aria-haspopup="dialog" className={ITEM} onClick={() => (document.getElementById(menu.dialogId) as HTMLDialogElement | null)?.showModal()}>
             <Face icon="menu" label={menu.label} />
           </button>

@@ -1,7 +1,7 @@
 import "server-only";
 import { and, count, eq, inArray, notInArray, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { agencyProfiles, applications, financialReports, guardianApprovals, guardianRelationships, memberships, modelProfiles } from "@/lib/db/schema";
+import { agencyProfiles, financialReports, guardianApprovals, guardianRelationships, memberships, modelProfiles } from "@/lib/db/schema";
 import { can, type Actor } from "@/lib/permissions/check";
 import { savedAgencyIds } from "./agencies";
 import { myRelationships } from "./relationships";
@@ -43,7 +43,7 @@ export async function pendingApprovals(db: Db, guardianUserId: string): Promise<
 export type Step =
   | { key: "approvals"; href: string; count: number }
   | { key: "replies"; href: string; count: number; until: Date }
-  | { key: "payment" | "applicationInfo" | "claim" | "agencyLogo" | "profileText" | "profileHidden" | "search" | "findModels" | "relationship" | "report"; href: string }
+  | { key: "payment" | "claim" | "agencyLogo" | "profileText" | "profileHidden" | "search" | "findModels" | "relationship" | "report"; href: string }
   | { key: "amend" | "evidence" | "review"; href: string; name: string };
 
 const MOST_STEPS = 5;
@@ -52,13 +52,13 @@ const MOST_STEPS = 5;
  * What to do next, most urgent first: what others wait for, then what has a
  * consequence, then first steps. Every step is limited to what the role may do,
  * so a freelance model is never pointed to writing reviews or reports.
+ * Applications have their own panel on the page, with their next step.
  */
 export async function nextSteps(db: Db, actor: Actor, settings: Settings, wardModelIds: string[] = []): Promise<Step[]> {
   const steps: Step[] = [];
   const writes = can(actor, "review_agency", settings) || can(actor, "review_model", settings);
-  const [approvals, replies, forms, paid, relationships, reviews, saved, agencies, profile] = await Promise.all([
+  const [approvals, replies, paid, relationships, reviews, saved, agencies, profile] = await Promise.all([
     pendingApprovals(db, actor.userId), repliesWaiting(db, actor, wardModelIds),
-    db.select({ role: applications.role }).from(applications).where(and(eq(applications.userId, actor.userId), eq(applications.status, "info_requested"))),
     db.select({ id: memberships.id }).from(memberships).where(and(eq(memberships.userId, actor.userId), eq(memberships.status, "past_due"))).limit(1),
     writes ? myRelationships(db, actor.userId) : [],
     writes ? myReviews(db, actor.userId) : [],
@@ -70,7 +70,6 @@ export async function nextSteps(db: Db, actor: Actor, settings: Settings, wardMo
   if (approvals) steps.push({ key: "approvals", href: "/app/guardian", count: approvals });
   if (replies.length) steps.push({ key: "replies", href: "/app/reviews?view=about", count: replies.length, until: replies[0]!.replyDeadline! });
   if (paid.length) steps.push({ key: "payment", href: "/app/membership" });
-  for (const form of forms) steps.push({ key: "applicationInfo", href: `/app/apply/${form.role}` });
   for (const review of reviews.filter((row) => row.status === "restricted")) {
     if (await amendmentRequired(db, review)) steps.push({ key: "amend", href: `/app/reviews/${review.type}/${review.id}/amend`, name: await targetName(db, review) });
   }

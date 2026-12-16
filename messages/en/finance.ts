@@ -76,7 +76,6 @@ const finance = {
     figures: "Current figures",
     versions: "Versions",
     versionsIntro: "Every version you sent is kept exactly as it was.",
-    noVersions: "Nothing has been sent yet.",
     sent: "Version {version}, sent {date}",
     earlierDecision: "Decision on the version before",
     earlierStatement: "Your statement on the version before",
@@ -144,6 +143,7 @@ const finance = {
     removed: "Deduction {number} removed",
     added: "Deduction {number} added",
     evidence: "Evidence",
+    files: "Files",
     evidenceHelp: "An invoice, statement or payment confirmation speeds up the check. Cover bank details and other people’s names.",
     alreadySent: "Already with this report",
     alreadySentHelp: "Files from a checked version stay with the report.",
@@ -198,7 +198,6 @@ const finance = {
   admin: {
     title: "Financial reports",
     intro: "Compare the figures with the evidence. Staff never change a report: the member sends a new version.",
-    searchHelp: "Name, email or reference",
     waiting: "Waiting for a check",
     member: "Member",
     reference: "Job reference",

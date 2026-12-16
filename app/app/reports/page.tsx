@@ -45,7 +45,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
                   return (
                     <section key={sum.currency} className="rounded-[3px] bg-surface p-5 ring-1 ring-line md:p-7">
                       <h3 className="mb-5 flex flex-wrap items-baseline justify-between gap-3 font-semibold">{t("totalsIn", { currency: sum.currency })}<span className="figures text-sm font-normal text-soft">{t("reports", { count: sum.reports })}</span></h3>
-                      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-5">
+                      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
                         <Metric label={amounts("gross")} value={money(sum.grossAmount)} note={amounts("grossNote")} />
                         <Metric label={amounts("invoiced")} value={money(sum.invoicedAmount)} note={amounts("invoicedNote")} />
                         <Metric label={amounts("received")} value={money(sum.receivedAmount)} note={amounts("receivedNote")} />
@@ -63,7 +63,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             <DataTable
               caption={t("reportsTitle")} rows={rows} rowKey={(row) => row.id}
               columns={[
-                { key: "job", header: t("job"), cell: (row) => <><Link className="link break-words font-medium" href={`/app/reports/${row.id}`}>{row.reference}</Link><span className="block text-sm text-soft">{[labels(`job.${row.category}`), row.agencyName, `${row.city}, ${countryName(row.country, locale)}`].filter(Boolean).join(", ")}</span></> },
+                { key: "job", header: t("job"), cell: (row) => <span className="block md:text-left"><Link className="link break-words font-medium" href={`/app/reports/${row.id}`}>{row.reference}</Link><span className="block text-sm text-soft">{[labels(`job.${row.category}`), row.agencyName, `${row.city}, ${countryName(row.country, locale)}`].filter(Boolean).join(", ")}</span></span> },
                 { key: "period", header: t("period"), cell: (row) => format.day(row.startsOn) },
                 { key: "status", header: t("status"), cell: (row) => <Badge tone={toneOf(row.status)}>{labels(`report.${row.status}`)}</Badge> },
                 { key: "gross", header: amounts("gross"), align: "right", cell: (row) => <span className="whitespace-nowrap">{formatMoney(row.grossAmount, row.currency, locale)}</span> },

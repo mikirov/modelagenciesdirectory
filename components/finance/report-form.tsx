@@ -138,7 +138,7 @@ export function ReportForm({
 
   const names: Record<string, string> = {
     reference: t("reference"), category: t("category"), country: t("country"), city: t("city"), startsOn: t("startsOn"), endsOn: t("endsOn"), currency: t("currency"), agencyId: t("agency"), grossAmount: t("gross"), invoiceStatus: t("invoiceStatus"),
-    invoicedAmount: t("invoicedAmount"), invoicedOn: t("invoicedOn"), dueOn: t("dueOn"), receivedAmount: t("receivedAmount"), receivedOn: t("receivedOn"), deductions: t("deductions"), outstandingAmount: t("outstandingSum"), netAmount: t("netSum"), files: t("evidence"), reason: t("reason"),
+    invoicedAmount: t("invoicedAmount"), invoicedOn: t("invoicedOn"), dueOn: t("dueOn"), receivedAmount: t("receivedAmount"), receivedOn: t("receivedOn"), deductions: t("deductions"), outstandingAmount: t("outstandingSum"), netAmount: t("netSum"), files: t("files"), reason: t("reason"),
   };
   const part: Record<string, string> = { category: t("deductionCategory"), amount: t("deductionAmount"), responsibleParty: t("deductionParty"), note: t("deductionNote") };
   const nameOf = (key: string) => {
@@ -164,7 +164,7 @@ export function ReportForm({
         <Section title={t("job")} intro={mode === "edit" ? t("jobIntro") : undefined}>
           {field("reference", { label: t("reference"), help: t("referenceHelp"), required: true, maxLength: 80 }, true)}
           {field("category", { label: t("category"), type: "select", options: options.categories, required: true })}
-          {field("currency", { label: t("currency"), type: "select", options: options.currencies, required: true })}
+          {field("currency", { label: t("currency"), help: t("currencyHelp"), type: "select", options: options.currencies, required: true })}
           {field("country", { label: t("country"), type: "select", options: options.countries, required: true })}
           {field("city", { label: t("city"), required: true, maxLength: 80 })}
           {field("startsOn", { label: t("startsOn"), type: "date", required: true })}
@@ -231,7 +231,7 @@ export function ReportForm({
               <ul className="mt-2 divide-y divide-line border-y border-line">{alreadySent.map((file) => <li key={file.id} className="truncate py-2">{file.name}</li>)}</ul>
             </div>
           ) : null}
-          <Field spec={{ name: "files", label: t("evidence"), help: t("evidenceHelp"), type: "files", purpose: "financial", maxFiles: 10 }} value={values.files} error={error?.fields?.files} onChange={(value) => set("files", value)} />
+          <Field spec={{ name: "files", label: t("files"), help: t("evidenceHelp"), type: "files", purpose: "financial", maxFiles: 10 }} value={values.files} error={error?.fields?.files} onChange={(value) => set("files", value)} />
         </section>
       </div>
 

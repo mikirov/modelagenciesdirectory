@@ -70,13 +70,15 @@ export default async function PhotographersPage({ searchParams }: { searchParams
       {rows.length === 0 ? <EmptyState title={t("empty")}>{t("emptyBody")}</EmptyState> : (
         <ul className="border-t border-ink">
           {rows.map((photographer) => (
-            <li key={photographer.userId} className="grid items-center gap-x-10 gap-y-2 border-b border-line py-5 md:grid-cols-[1fr_auto] md:px-3">
+            <li key={photographer.userId} className="relative grid items-center gap-x-10 gap-y-2 border-b border-line py-5 hover:bg-surface md:grid-cols-[1fr_auto] md:px-3">
               <div>
-                <h2 className="heading text-[1.375rem]">{photographer.professionalName}</h2>
+                <h2 className="heading text-[1.375rem]">
+                  <Link className="decoration-gold underline-offset-4 after:absolute after:inset-0 hover:underline" href={`/app/photographers/${photographer.userId}`}>{photographer.professionalName}</Link>
+                </h2>
                 <p className="mt-1 text-soft">{[photographer.city, countryName(photographer.country)].filter(Boolean).join(", ")}</p>
                 {photographer.hasVerifiedRelationship ? <p className="mt-2"><Chip>{t("verifiedRelationship")}</Chip></p> : null}
               </div>
-              <p className="text-sm">
+              <p className="relative z-10 text-sm">
                 <span className="text-soft">{t("portfolio")}</span>{" "}
                 <a className="link" href={photographer.portfolioUrl} target="_blank" rel="noopener noreferrer nofollow">{new URL(photographer.portfolioUrl).hostname.replace(/^www\./, "")}</a>
               </p>

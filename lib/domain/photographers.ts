@@ -79,6 +79,12 @@ export async function searchPhotographers(db: Db, actor: Actor, settings: Settin
   return page(db, and(memberVisible, ...filterConditions(filter)), filter);
 }
 
+export async function photographerByUserId(db: Db, actor: Actor, settings: Settings, userId: string): Promise<PublicPhotographer | null> {
+  authorize(actor, "browse_photographers", settings);
+  const [row] = await db.select(columns).from(photographerProfiles).where(and(eq(photographerProfiles.userId, userId), memberVisible)).limit(1);
+  return row ?? null;
+}
+
 export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: StaffPhotographer[]; total: number }> {
   const current = typeof filter.page === "number" ? filter.page : 1;
   const conditions = [...filterConditions(filter, true), filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined];

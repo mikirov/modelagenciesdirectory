@@ -45,7 +45,7 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
   await sql`insert into notifications (user_id, type, href) select id, 'support_reply', '/app/support' from users where email = ${email}`;
   await sql`insert into notifications (user_id, type, href) select id, 'membership_active', '/app/membership' from users where email = ${email}`;
   await page.goto("/app");
-  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Reviews/, /Notifications/, /Menu/]);
+  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Models/, /Notifications/, /Menu/]);
   for (const item of await tabs(page).getByRole("listitem").all()) {
     const box = (await item.locator("a, button").boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
@@ -141,7 +141,7 @@ test("a freelance model sees the shortlist, and no review or report controls", a
   await register(page, email, "Synthetic Freelance Member");
   await activate(email, "freelance_model");
   await page.goto("/app");
-  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Saved/, /Notifications/, /Menu/]);
+  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Models/, /Notifications/, /Menu/]);
   await expect(page.getByRole("heading", { name: "Saved agencies" })).toBeVisible();
   const links = await page.locator("a").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
   expect(links.filter((href) => /\/app\/(reviews|reports|relationships)/.test(href ?? ""))).toEqual([]);

@@ -166,7 +166,8 @@ describe("model profiles", () => {
     expect(JSON.stringify(result)).not.toMatch(/1999-09-09|user_/);
     expect(await modelBySlug(db, agency, settings, hidden.slug)).toBeNull();
     const freelance = await actorFor(await makeUser({ roles: ["freelance_model"] }));
-    expect(await outcome(searchModels(db, freelance, settings, { page: 1 }))).toBe("role_not_allowed");
+    expect((await searchModels(db, freelance, settings, { page: 1 })).rows.map((row) => row.id)).toEqual([visible.id]);
+    expect(await modelBySlug(db, freelance, settings, visible.slug)).not.toBeNull();
   });
 
   test("the city filter never matches a model who hides their city", async () => {

@@ -11,6 +11,14 @@ import type notificationMessages from "@/messages/en/notifications";
 
 export type NotificationType = keyof typeof notificationMessages;
 
+/**
+ * Notices with an email of their own. Everything else gets the neutral
+ * "update" email, which the team can reword in the admin settings.
+ */
+const OWN_MAIL: Partial<Record<NotificationType, "applicationReceived">> = {
+  application_received: "applicationReceived",
+};
+
 export interface Notice {
   userId: string;
   type: NotificationType;
@@ -41,6 +49,18 @@ export async function notify(db: Db, notice: Notice): Promise<void> {
   const recipient = contact ?? person;
   if (contact) {
     await db.insert(notifications).values({ userId: contact.id, type: notice.type, href: notice.guardianHref ?? "/app/guardian", params: notice.params ?? {} });
+  }
+  // A guardian gets the neutral email: the specific ones speak to the member.
+  const own = contact ? undefined : OWN_MAIL[notice.type];
+  if (own) {
+    await sendMail({
+      to: recipient.email,
+      name: recipient.name,
+      subject: mailText(`${own}.subject`),
+      body: mailText(`${own}.body`),
+      action: { label: mailText(`${own}.action`), url: `${siteUrl()}${notice.href}` },
+    });
+    return;
   }
   const [template] = await db.select().from(notificationTemplates).where(eq(notificationTemplates.type, "update")).limit(1);
   await sendMail({

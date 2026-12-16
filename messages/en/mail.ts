@@ -38,6 +38,17 @@ const mail = {
     anyMembership: "MAD. membership",
     notGiven: "not given",
   },
+  applicationReceived: {
+    subject: "We received your application",
+    body: "Thank you for applying to MAD. Your membership application has reached our reviewers. We will email you when there is news, and you can follow its progress in your account at any time.",
+    action: "View your application",
+  },
+  newApplication: {
+    subject: "New application to review",
+    body: "A {role} application was just submitted on MAD. Open it in the admin area to review it.",
+    updatedBody: "A {role} application was updated and is ready for review again. Open it in the admin area.",
+    action: "Review the application",
+  },
   update: {
     subject: "There is an update on your MAD. account",
     body: "Sign in to see the details. For your privacy they are not included in this message.",

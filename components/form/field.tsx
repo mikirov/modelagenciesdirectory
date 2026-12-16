@@ -71,7 +71,7 @@ export function Field({
   if (type === "radio" || type === "multiselect") {
     const selected = type === "multiselect" ? ((value as string[]) ?? []) : [];
     return (
-      <fieldset aria-describedby={describedBy} aria-invalid={error ? true : undefined} className="space-y-2">
+      <fieldset aria-describedby={describedBy} aria-invalid={error ? true : undefined} className="min-w-0 space-y-2">
         <legend className="mb-1">{label}</legend>
         {help}
         <div className={type === "multiselect" ? "flex flex-wrap gap-x-6 gap-y-2" : "space-y-2"}>
@@ -108,7 +108,7 @@ export function Field({
   if (type === "scores") {
     const scores = (value as Record<string, number>) ?? {};
     return (
-      <fieldset aria-describedby={describedBy} className="space-y-1">
+      <fieldset aria-describedby={describedBy} className="min-w-0 space-y-1">
         <legend className="mb-1">{label}</legend>
         {help}
         <div className="divide-y divide-line border-y border-line">

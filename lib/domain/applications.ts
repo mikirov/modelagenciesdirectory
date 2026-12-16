@@ -10,7 +10,9 @@ import {
   agencyPrivate, agencyProfiles, agencyRepresentatives, applicationEvents, applications, brandClientProfiles, files,
   guardianRelationships, modelPrivate, modelProfiles, photographerProfiles, userRoles, users, verificationDocuments, verificationRecords,
 } from "@/lib/db/schema";
-import { adminText } from "@/lib/i18n/translate";
+import { siteUrl } from "@/lib/env";
+import { adminText, labelText, mailText } from "@/lib/i18n/translate";
+import { isUndeliverable, sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
@@ -150,7 +152,24 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
 
   await result.invitation?.send();
   await notify(db, { userId: actor.userId, type: "application_received", href: "/app/application" });
+  await alertTeam(result.row.id, role, Boolean(existing?.submittedAt), actor.email);
   return { id: result.row.id, status: result.row.status };
+}
+
+/**
+ * Tells the team's inbox (TEAM_EMAIL) that an application waits. Only the role
+ * and a link to the admin area: the answers stay in MAD. Test accounts don't alert.
+ */
+async function alertTeam(id: string, role: MemberRole, updated: boolean, applicant: string): Promise<void> {
+  const to = process.env.TEAM_EMAIL;
+  if (!to || isUndeliverable(applicant)) return;
+  const label = labelText(`role.${role}`);
+  await sendMail({
+    to,
+    subject: mailText("newApplication.subject"),
+    body: mailText(updated ? "newApplication.updatedBody" : "newApplication.body", { role: label }),
+    action: { label: mailText("newApplication.action"), url: `${siteUrl()}/admin/applications/${id}` },
+  });
 }
 
 // --- Decisions --------------------------------------------------------------

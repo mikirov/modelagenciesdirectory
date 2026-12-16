@@ -155,7 +155,10 @@
   .prose-mad a:hover, .link:hover { text-decoration-color: currentColor; }
 
   .control {
+    display: block;
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     min-height: 2.75rem;
     padding: 0.55rem 0.8rem;
     background: var(--surface);
@@ -165,6 +168,9 @@
     font-size: 1rem;
     line-height: 1.4;
   }
+  /* Safari sizes date and time fields by their content unless their own look is turned off, which pushes them past narrow forms. */
+  .control:is([type="date"], [type="datetime-local"], [type="month"], [type="time"]) { -webkit-appearance: none; appearance: none; }
+  .control::-webkit-date-and-time-value { text-align: left; }
   .control::placeholder { color: var(--ink-soft); opacity: 1; }
   .control:focus-visible { outline-offset: 1px; }
   .control[aria-invalid="true"] { border-color: var(--negative); box-shadow: inset 0 0 0 1px var(--negative); }

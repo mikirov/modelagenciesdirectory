@@ -67,7 +67,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
         summary={d("moreFilters")}
         applyLabel={t("apply")}
         anyLabel={d("any")}
-        open={activeFacets(filter, keys)}
+        open={activeFacets(filter, shownKeys, "name")}
       />
 
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-4">

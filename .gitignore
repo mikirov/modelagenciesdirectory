@@ -21,3 +21,5 @@ next-env.d.ts
 # local development data
 .storage/
 .mail/
+
+.env

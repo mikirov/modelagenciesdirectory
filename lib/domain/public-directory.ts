@@ -7,7 +7,7 @@ import {
 } from "@/lib/db/schema";
 import type { Actor } from "@/lib/permissions/check";
 import type { Capability } from "@/lib/permissions/matrix";
-import { today } from "./dates";
+import { adultCutoff, today } from "./dates";
 
 export const PUBLIC_MEMBER_TYPES = ["agency", "model", "photographer", "brand"] as const;
 export type PublicMemberType = (typeof PUBLIC_MEMBER_TYPES)[number];
@@ -35,11 +35,6 @@ const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 const pageOf = (filter: PublicSummaryFilter) => (typeof filter.page === "number" ? filter.page : 1);
 const offsetOf = (filter: PublicSummaryFilter) => (pageOf(filter) - 1) * PUBLIC_DIRECTORY_PAGE_SIZE;
 
-const adultCutoff = () => {
-  const day = today();
-  return `${Number(day.slice(0, 4)) - 18}${day.slice(4)}`;
-};
-
 const activeRole = (userId: SQLWrapper, role: "photographer" | "brand_client") =>
   sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${userId} and ur.role = ${role} and ur.revoked_at is null)`;
 
@@ -60,7 +55,7 @@ const modelSummary = (row: ModelSummaryRow): PublicSummary => ({ type: "model", 
 const modelVisible = () => and(
   eq(modelProfiles.visibility, "members"),
   isNull(users.suspendedAt),
-  lte(modelPrivate.dateOfBirth, adultCutoff()),
+  lte(modelPrivate.dateOfBirth, adultCutoff(today())),
 );
 
 const photographerColumns = {

@@ -113,7 +113,7 @@ const finance = {
     currency: "Currency",
     currencyHelp: "The currency on the booking or invoice. Amounts are never converted.",
     agency: "Agency",
-    agencyHelp: "Search the directory by name or city.",
+    agencyHelp: "Search the directory by agency name.",
     agencyResults: "{count, plural, =0 {No agency found. You can leave this empty.} one {# agency found} other {# agencies found}}",
     agencyRemove: "Remove agency",
     booking: "Booking value",

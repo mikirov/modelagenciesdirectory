@@ -81,6 +81,19 @@ test("the public directory searches by name and country", async ({ browser }) =>
   await expect(page.getByLabel("Name")).toHaveValue(agency.name);
 });
 
+test("the home search asks for an agency name and matches names only", async ({ browser }) => {
+  const agency = await sampleAgency();
+  const page = await (await newVisitor(browser)).newPage();
+  await page.goto("/");
+  const form = page.getByRole("search");
+  const input = form.getByRole("searchbox", { name: "Find an agency by name" });
+  await expect(input).toHaveAttribute("placeholder", "Agency name");
+  await input.fill(agency.name);
+  await form.getByRole("button", { name: "Search" }).click();
+  await expect(page).toHaveURL((url) => url.pathname === "/agencies" && url.searchParams.get("q") === agency.name);
+  await expect(page.locator(`a[href="/agencies/${agency.slug}"]`)).toBeVisible();
+});
+
 test("a local address stays out of search engines, and private areas send their own refusal", async ({ request }) => {
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
   const agency = await sampleAgency();
@@ -91,6 +104,12 @@ test("a local address stays out of search engines, and private areas send their 
   expect(country.status()).toBe(200);
   const countryHtml = await country.text();
   expect(countryHtml).toContain(agency.name);
+  const description = /name="description" content="([^"]*)"/.exec(countryHtml)?.[1] ?? "";
+  expect(description, "country meta description").toContain("Browse agency names and countries.");
+  expect(description.length, "country meta description length").toBeGreaterThanOrEqual(71);
+  expect(description.length, "country meta description length").toBeLessThanOrEqual(170);
+  expect(countryHtml, "country page and JSON-LD do not advertise removed details").not.toMatch(/type, markets|listing status|review scores/);
+  expect(countryHtml.match(/Browse agency names and countries\./g)?.length ?? 0, "country meta and JSON-LD descriptions").toBeGreaterThanOrEqual(2);
   expect(countryHtml).not.toContain("Synthetic listing used by automated tests.");
   expect((await request.get("/agencies/in/italy/milan")).status(), "city place page").toBe(404);
   const page = await (await request.get(`/agencies/${agency.slug}`)).text();

@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { OpButton } from "@/components/form/op-button";
 import { OpForm } from "@/components/form/op-form";
 import { PublicShell } from "@/components/site/chrome";
-import { Lockup } from "@/components/site/logo";
-import { Button } from "@/components/ui/button";
+import { Lockup, Mark, WideMark } from "@/components/site/logo";
+import { Button, ButtonLink } from "@/components/ui/button";
+import { ArrowIcon, BellIcon, BookmarkIcon, SearchIcon, UserIcon, VerifiedIcon } from "@/components/ui/icons";
 import { Accordion, Badge, Chip, DataTable, Details, EmptyState, Metric, Notice, PageHeader, Pagination, Panel, Skeleton, Tabs, Timeline } from "@/components/ui/primitives";
 import { RatingBreakdown, RatingScale } from "@/components/ui/rating";
 
@@ -14,19 +15,20 @@ export const metadata: Metadata = { title: "Design system", robots: { index: fal
 export default function DesignPage() {
   if (process.env.VERCEL_ENV === "production") notFound();
   const swatches = [
-    ["Obsidian Black", "bg-[#11100f]"], ["Warm Ivory", "bg-[#f6f2eb]"], ["Champagne Gold", "bg-[#b49a70]"],
-    ["Muted Grey", "bg-[#8c8174]"], ["Stone", "bg-[#d9d5ce]"], ["White", "bg-[#fffefc]"],
-    ["Deep Grey (added)", "bg-[#6b6257]"], ["Deep Gold (added)", "bg-[#7d6740]"],
+    ["Obsidian", "bg-[#0b0b0b]"], ["Ivory", "bg-[#f6f3ed]"], ["Champagne", "bg-[#b69a6a]"], ["Stone", "bg-[#d9d3c9]"],
+    ["Taupe", "bg-[#8d8276]"], ["White", "bg-[#fffefc]"], ["Deep Grey (added)", "bg-[#6b6257]"], ["Deep Gold (added)", "bg-[#7d6740]"],
   ];
   return (
     <PublicShell>
       <div className="mx-auto max-w-[72rem] space-y-10 px-5 py-14 md:px-10">
         <PageHeader title="Design system" intro="Every component used across the site, in whichever theme is selected at the foot of the page. All data on this page is synthetic." />
-        <Panel title="Logo"><Lockup className="w-72" alt="MAD. Model Agencies Directory by VÈLISHE Model Management" /></Panel>
+        <Panel title="Logo">
+          <div className="flex flex-wrap items-center gap-14"><Lockup className="w-72" alt="MAD. Model Agencies Directory by VÈLISHE Model Management" /><WideMark className="h-auto w-80" alt="MAD." /><Mark className="h-8" /></div>
+        </Panel>
         <Panel title="Colour">
           <ul className="grid grid-cols-2 gap-5 sm:grid-cols-4">
             {swatches.map(([name, className]) => (
-              <li key={name}><span className={`block h-16 rounded-[2px] ring-1 ring-line ${className}`} /><span className="mt-2 block text-sm">{name}</span></li>
+              <li key={name}><span className={`block h-16 rounded-control ring-1 ring-line ${className}`} /><span className="mt-2 block text-sm">{name}</span></li>
             ))}
           </ul>
         </Panel>
@@ -37,13 +39,14 @@ export default function DesignPage() {
         </Panel>
         <Panel title="Buttons">
           <div className="flex flex-wrap items-center gap-4">
-            <Button>Save changes</Button><Button variant="secondary">Compare</Button><Button variant="tertiary">View policy</Button>
+            <ButtonLink href="#content">Search the directory</ButtonLink><Button>Save changes</Button><Button variant="secondary">Compare</Button><Button variant="tertiary">View policy</Button>
             <Button variant="destructive">Withdraw</Button><Button disabled>Unavailable</Button><Button loading loadingLabel="Saving">Save</Button>
             <OpButton action="/api/v1/none" label="Open dialog" confirm={{ title: "Withdraw this review?", body: "It will no longer count towards the agency’s reputation.", confirmLabel: "Withdraw review", fields: [{ name: "reason", label: "Reason", type: "textarea", required: true }] }} />
           </div>
         </Panel>
+        <Panel title="Icons"><div className="flex flex-wrap items-center gap-8"><SearchIcon className="size-7" /><BellIcon className="size-7" /><BellIcon dot className="size-7" /><UserIcon className="size-7" /><VerifiedIcon className="size-7" /><BookmarkIcon className="size-7" /><BookmarkIcon filled className="size-7" /><ArrowIcon className="size-7" /></div></Panel>
         <Panel title="Status and labels">
-          <div className="flex flex-wrap gap-6"><Badge>Application received</Badge><Badge tone="positive">Verified business</Badge><Badge tone="caution">More information required</Badge><Badge tone="negative">Subscription past due</Badge><Chip>Editorial</Chip><Chip>Runway</Chip></div>
+          <div className="flex flex-wrap gap-6"><Badge>Application received</Badge><Badge verified>Verified business</Badge><Badge tone="caution">More information required</Badge><Badge tone="negative">Subscription past due</Badge><Chip>Editorial</Chip><Chip>Runway</Chip></div>
         </Panel>
         <Panel title="Ratings">
           <div className="grid gap-10 md:grid-cols-2">

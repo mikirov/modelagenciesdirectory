@@ -16,12 +16,12 @@ export async function shareImage(title: string, line: string, headers: Record<st
   const [mark, latin, extended] = await Promise.all([asset.mark(), asset.latin(), asset.extended()]);
   const size = title.length > 60 ? 60 : title.length > 34 ? 74 : 96;
   return new ImageResponse(
-    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#f6f2eb", color: "#11100f", padding: "64px 72px", fontFamily: "Bodoni" }}>
+    <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", background: "#f6f3ed", color: "#0b0b0b", padding: "64px 72px", fontFamily: "Bodoni" }}>
       {/* eslint-disable-next-line jsx-a11y/alt-text */}
-      <img src={`data:image/png;base64,${mark.toString("base64")}`} height={56} />
+      <img src={`data:image/png;base64,${mark.toString("base64")}`} width={206} height={64} />
       <div style={{ display: "flex", flexDirection: "column" }}>
         <div style={{ fontSize: size, lineHeight: 1.08, maxWidth: 1020 }}>{title}</div>
-        <div style={{ width: 96, height: 3, background: "#b49a70", margin: "36px 0 28px" }} />
+        <div style={{ width: 96, height: 3, background: "#b69a6a", margin: "36px 0 28px" }} />
         <div style={{ fontSize: 34, color: "#6b6257" }}>{line}</div>
       </div>
     </div>,

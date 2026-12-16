@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
+import { SearchIcon } from "@/components/ui/icons";
 import { Badge, Chip, EmptyState, Pagination } from "@/components/ui/primitives";
 import { RatingScale } from "@/components/ui/rating";
 import { getSettings } from "@/lib/auth/session";
@@ -47,7 +48,7 @@ export async function AgencySearch({ query, path }: { query: Query; path: string
             <span className="block text-sm">{t("search")}</span>
             <input type="search" name="q" defaultValue={filter.q} maxLength={100} className="control" />
           </label>
-          <Button type="submit">{t("apply")}</Button>
+          <Button type="submit"><SearchIcon className="size-4" />{t("apply")}</Button>
         </div>
         {/* Folded on phones, so results start on the first screen. Always open on wide screens. */}
         <details className="filters mt-3" open={advanced || Boolean(filter.country || filter.kind) || filter.sort !== "name"}>
@@ -103,7 +104,7 @@ export async function AgencyRow({ agency, href, trailing }: { agency: PublicAgen
         <p className="mt-1 text-soft">{labels(`agencyKind.${agency.kind}`)}, {agency.city}, {countryName(agency.country)}</p>
         {agency.synthetic ? <p className="mt-2"><Chip>{t("synthetic")}</Chip></p> : null}
       </div>
-      <Badge tone={agency.businessVerified ? "positive" : "neutral"}>{t(`states.${agency.businessVerified ? "verified" : agency.claimed ? "claimed" : "unclaimed"}`)}</Badge>
+      <Badge verified={agency.businessVerified} tone={agency.businessVerified ? "positive" : "neutral"}>{t(`states.${agency.businessVerified ? "verified" : agency.claimed ? "claimed" : "unclaimed"}`)}</Badge>
       <div className="flex items-center justify-end gap-2 md:gap-4">
         {reputation.average !== null ? (
           <>

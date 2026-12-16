@@ -30,10 +30,10 @@ export async function AdminShell({ actor, children }: { actor: Actor; children: 
   return (
     <div className="min-h-dvh">
       {/* Dark in both themes, because the ivory logo is only readable on a dark ground. */}
-      <header className="border-b border-line bg-[#11100f] text-[#f6f2eb]">
+      <header className="border-b border-line bg-[#0b0b0b] text-[#f6f3ed]">
         <div className="mx-auto flex max-w-[100rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
           <Link href="/admin" className="flex items-center gap-4 py-1" data-theme="dark">
-            <span className="[&_.for-dark]:block [&_.for-light]:hidden"><Mark className="h-6" alt={site("metaTitle")} /></span>
+            <span className="[&_.for-dark]:block [&_.for-light]:hidden"><Mark className="h-7" alt={site("metaTitle")} /></span>
             <span>{t("title")}</span>
           </Link>
           <NavDrawer groups={groups} labels={{ open: site("nav.menu"), close: site("nav.close"), nav: t("nav.label") }} />

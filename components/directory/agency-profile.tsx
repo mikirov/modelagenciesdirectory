@@ -32,11 +32,11 @@ export async function AgencyProfileView({
       <p className="mb-6"><Link className="link" href={backHref}>{t("profile.back")}</Link></p>
       <div className="mb-10 flex flex-wrap items-start justify-between gap-x-10 gap-y-6">
         <div className="flex items-start gap-6">
-          {agency.logoFileId ? <img src={`/api/media/${agency.logoFileId}`} alt={t("profile.logoAlt", { name: agency.name })} width={88} height={88} className="size-20 bg-surface object-contain ring-1 ring-line" /> : null}
+          {agency.logoFileId ? <img src={`/api/media/${agency.logoFileId}`} alt={t("profile.logoAlt", { name: agency.name })} width={88} height={88} className="size-20 rounded-control bg-surface object-contain ring-1 ring-line" /> : null}
           <div>
             <h1 className="display text-[2.5rem] md:text-[3.5rem]">{agency.name}</h1>
             <p className="mt-3 text-base text-soft">{labels(`agencyKind.${agency.kind}`)}, {agency.city}, {countryName(agency.country)}</p>
-            <p className="mt-3 flex flex-wrap items-center gap-4"><Badge tone={state === "verified" ? "positive" : "neutral"}>{t(`states.${state}`)}</Badge>{agency.synthetic ? <Chip>{t("synthetic")}</Chip> : null}</p>
+            <p className="mt-3 flex flex-wrap items-center gap-4"><Badge verified={state === "verified"} tone={state === "verified" ? "positive" : "neutral"}>{t(`states.${state}`)}</Badge>{agency.synthetic ? <Chip>{t("synthetic")}</Chip> : null}</p>
           </div>
         </div>
         {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}

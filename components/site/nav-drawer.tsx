@@ -56,7 +56,7 @@ export function NavDrawer({
           <nav aria-label={labels.nav} className="mt-4 space-y-8">
             {groups.map((group, index) => (
               <div key={index}>
-                {group.title ? <p className="mb-2 text-sm text-soft">{group.title}</p> : null}
+                {group.title ? <p className="caps mb-2 text-[0.75rem] text-soft">{group.title}</p> : null}
                 <ul className="space-y-1">
                   {group.items.map((item) => (
                     <li key={item.href}>

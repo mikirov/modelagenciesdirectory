@@ -31,7 +31,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f6f2eb",
+  themeColor: "#f6f3ed",
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
@@ -48,7 +48,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <a
           href="#content"
-          className="fixed left-4 top-4 z-50 -translate-y-24 rounded-[2px] bg-ink px-4 py-3 text-on-ink focus:translate-y-0"
+          className="fixed left-4 top-4 z-50 -translate-y-24 rounded-control bg-ink px-4 py-3 text-on-ink focus:translate-y-0"
         >
           {t("skip")}
         </a>

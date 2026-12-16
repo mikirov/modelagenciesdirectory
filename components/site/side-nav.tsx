@@ -14,7 +14,7 @@ export function SideNav({ groups, label }: { groups: Array<{ title?: string; ite
     <nav aria-label={label} className="space-y-7">
       {groups.map((group, index) => (
         <div key={index}>
-          {group.title ? <p className="mb-1.5 text-sm text-soft">{group.title}</p> : null}
+          {group.title ? <p className="caps mb-1.5 text-[0.75rem] text-soft">{group.title}</p> : null}
           <ul>
             {group.items.map((item) => (
               <li key={item.href}>

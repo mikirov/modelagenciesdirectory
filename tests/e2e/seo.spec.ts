@@ -65,7 +65,7 @@ const checked = new Set<string>();
 test("share pictures exist only for real pages, and addresses that do not exist say so", async ({ request }) => {
   for (const path of ["/og/page/nothing", "/og/guide/nothing", "/og/agency/nothing", "/og/place/nowhere", "/og/place/italy/milan/extra", "/og/other/about", "/og/page/constructor"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere"]) expect((await request.get(path)).status(), path).toBe(404);
-  for (const path of ["/favicon.ico", "/icon.png", "/apple-icon.png", "/manifest.webmanifest", "/llms.txt", "/brand/share.png", "/brand/icon-512.png"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/manifest.webmanifest", "/llms.txt", "/brand/share.png", "/brand/icon-512.png"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
 });
 

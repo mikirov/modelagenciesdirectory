@@ -88,25 +88,29 @@ Each of these is a setting in `/admin/settings`. While it is empty, the feature 
 
 ## 5. Brand
 
+The brand sheet of December 2026 is the source. Colours are in `app/globals.css`, and `/design` shows every component.
+
 ### Logo
-The asset pack says the artwork must not be redrawn, re-typeset or re-spaced. The site follows that:
-- The **full lockup** is used unaltered on the home page, sign-in, loading and share images.
-- The artwork's background drifts between `#F5F2EB` at the edges and `#F6F2EB` in the middle. To avoid a visible box, the lettering is extracted from the master PNG with a transparent background (`scripts/extract-brand.py`). The letter shapes don't change.
-- The same extraction, recoloured to ivory, gives the dark theme its logo.
-- **Please confirm:** the header uses "MAD." cropped from your master file, and the browser-tab icon uses its "M". The pack says the VÈLISHE signature stays in every asset, but the full lockup is unreadable at those sizes.
+- `scripts/trace-brand.py` traces the lettering from the sheet into SVG files, so the letter shapes stay those of the artwork. The sheet is small, so **replace the files in `public/brand` with the designer's vector originals when they are available.**
+- There are three versions: the full lockup, the wide version for the header and footer, and "MAD." alone for small spaces. The browser tab shows the M and follows the device's theme.
+
+### Components
+- Primary buttons are Obsidian, and carry an arrow when they lead to another page. Secondary buttons have a Champagne outline.
+- Ratings are Champagne stars on Stone. The number is always written beside them.
+- Section titles are spaced Bodoni Moda capitals.
 
 ### Colour contrast
-Two spec colours miss the WCAG 2.2 AA minimum of 4.5:1 for normal text on Warm Ivory:
+Two brand colours miss the WCAG 2.2 AA minimum of 4.5:1 for normal text on Ivory:
 
-| Colour | On Warm Ivory | Use |
+| Colour | On Ivory | Use |
 |---|---|---|
-| Obsidian `#11100F` | 17.0:1 | All main text |
-| Muted Grey `#8C8174` | 3.4:1 | Large text and decoration only |
-| Champagne Gold `#B49A70` | 2.4:1 | Rules and ornament only |
+| Obsidian `#0B0B0B` | 17.8:1 | All main text |
+| Taupe `#8D8276` | 3.4:1 | Form borders and decoration only |
+| Champagne `#B69A6A` | 2.4:1 | Rules, outlines, stars and ornament only |
 | **Added:** Deep Grey `#6B6257` | 5.4:1 | Secondary text in the light theme |
-| **Added:** Deep Gold `#7D6740` | 4.8:1 | Small accent text in the light theme |
+| **Added:** Deep Gold `#7D6740` | 4.9:1 | Small accent text in the light theme |
 
-On Obsidian, Muted Grey (5.0:1) and Champagne Gold (7.1:1) both pass. The dark theme uses a slightly lighter grey, `#A0968A` (6.5:1), for small text so it stays comfortable to read.
+On Obsidian, Taupe (5.2:1) and Champagne (7.3:1) both pass. The dark theme uses a slightly lighter grey, `#A0968A` (6.8:1), for small text so it stays comfortable to read.
 
 ---
 

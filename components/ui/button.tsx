@@ -1,14 +1,15 @@
 import Link from "next/link";
+import { ArrowIcon } from "./icons";
 import type { ButtonHTMLAttributes, ComponentProps } from "react";
 
 export type ButtonVariant = "primary" | "secondary" | "tertiary" | "destructive";
 
 const BASE =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-[2px] text-[0.9375rem] font-medium leading-tight transition-colors disabled:opacity-55 aria-disabled:opacity-55";
+  "inline-flex min-h-11 items-center justify-center gap-2 rounded-control text-[0.9375rem] font-medium leading-tight transition-colors disabled:opacity-55 aria-disabled:opacity-55";
 
 const VARIANTS: Record<ButtonVariant, string> = {
   primary: "bg-ink px-5 py-2.5 text-on-ink hover:bg-ink/85",
-  secondary: "border border-ink px-5 py-2.5 text-ink hover:bg-ink hover:text-on-ink",
+  secondary: "border border-gold px-5 py-2.5 text-ink hover:border-ink hover:bg-ink hover:text-on-ink",
   tertiary:
     "px-1 py-2 text-ink underline decoration-gold decoration-1 underline-offset-[0.3em] hover:decoration-ink",
   destructive: "border border-negative px-5 py-2.5 text-negative hover:bg-negative hover:text-ground",
@@ -53,10 +54,17 @@ export function Button({
   );
 }
 
+/** A link that looks like a button. Primary ones carry the arrow, because they lead to another page. */
 export function ButtonLink({
   variant = "primary",
   className = "",
+  children,
   ...rest
 }: ComponentProps<typeof Link> & { variant?: ButtonVariant }) {
-  return <Link {...rest} className={buttonClass(variant, className)} />;
+  return (
+    <Link {...rest} className={buttonClass(variant, className)}>
+      {children}
+      {variant === "primary" ? <ArrowIcon className="size-4" /> : null}
+    </Link>
+  );
 }

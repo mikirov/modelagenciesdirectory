@@ -2,10 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { JsonLd } from "@/components/site/json-ld";
-import { Lockup } from "@/components/site/logo";
 import { MoneyExample } from "@/components/site/money-example";
 import { TwoWay } from "@/components/site/two-way";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { SearchIcon } from "@/components/ui/icons";
 import { guides } from "@/content/guides";
 import { getSettings } from "@/lib/auth/session";
 import { MEMBER_ROLES, ROLE_PRODUCT } from "@/lib/domain/constants";
@@ -33,14 +33,17 @@ export default async function HomePage() {
           <p className="mt-6 max-w-[46ch] text-[1.125rem] leading-relaxed text-soft md:text-[1.25rem]">{t("intro")}</p>
           <form action="/agencies" method="get" role="search" className="mt-9 flex max-w-xl flex-col gap-3 sm:flex-row">
             <label className="flex-1"><span className="sr-only">{t("searchLabel")}</span><input type="search" name="q" maxLength={100} enterKeyHint="search" placeholder={t("searchPlaceholder")} className="control !min-h-13 !text-[1.0625rem]" /></label>
-            <Button type="submit" className="!min-h-13 px-7">{t("search")}</Button>
+            <Button type="submit" className="!min-h-13 px-7"><SearchIcon className="size-[1.125rem]" />{t("search")}</Button>
           </form>
           <p className="mt-6 flex flex-wrap gap-x-8 gap-y-2">
             <Link href="/sign-up" className="link flex min-h-11 items-center font-medium">{t("apply")}</Link>
             <Link href="/how-it-works" className="link flex min-h-11 items-center font-medium">{t("how")}</Link>
           </p>
         </div>
-        <div className="order-1 flex justify-center lg:order-2"><Lockup priority className="w-[min(15rem,62vw)] lg:w-[28rem]" alt={site("lockupAlt")} /></div>
+        {/* The sheet's dark tile. Always Obsidian, so it always takes the Ivory artwork. */}
+        <div className="order-1 grid place-items-center rounded-card bg-[#0b0b0b] px-8 py-10 ring-1 ring-line lg:order-2 lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">
+          <img src="/brand/lockup-ivory.svg" fetchPriority="high" width={480} height={303} alt={site("lockupAlt")} className="h-auto w-full max-w-60 lg:max-w-[26rem]" />
+        </div>
       </section>
       <div className={`${WRAP} pb-16 md:pb-24`}><p className="broken-rule heading text-center text-[1.125rem] md:text-[1.375rem]">{site("tagline")}</p></div>
 

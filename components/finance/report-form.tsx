@@ -188,7 +188,7 @@ export function ReportForm({
                 <Field spec={{ name: `deductions.${index}.${name}`, ...spec }} value={item[name]} error={rowErrors(index, name)} onChange={(value) => changeRow(item.key, { [name]: value })} />
               );
               return (
-                <fieldset key={item.key} className="rounded-[3px] bg-sunken p-4 sm:p-5">
+                <fieldset key={item.key} className="rounded-card bg-sunken p-4 sm:p-5">
                   <legend className="float-left pt-2 font-semibold">{t("deduction", { number: index + 1 })}</legend>
                   <div className="flex justify-end">
                     <Button type="button" variant="tertiary" onClick={() => removeRow(item.key, index + 1)}>{t("removeDeduction")}<span className="sr-only"> {t("deduction", { number: index + 1 })}</span></Button>
@@ -238,8 +238,8 @@ export function ReportForm({
       </div>
 
       <div className="space-y-6 xl:sticky xl:top-8">
-        <section className="rounded-[3px] bg-surface p-5 ring-1 ring-ink">
-          <h2 className="heading text-[1.375rem]">{t("summary")}</h2>
+        <section className="rounded-card bg-surface p-5 ring-1 ring-ink">
+          <h2 className="caps text-[1.0625rem]">{t("summary")}</h2>
           <p className="mt-1.5 text-sm text-soft">{t("summaryIntro")}</p>
           <Sum lines={[[t("gross"), show(gross)], [t("minusDeductions"), show(totals?.deductions)]]} result={[t("netSum"), show(totals?.net)]} problem={error?.fields?.netAmount} negative={totals?.net.isNegative() ?? false} />
           <Sum lines={[[t("invoicedAmount"), show(invoiced)], [t("minusReceived"), show(paid)]]} result={[t("outstandingSum"), show(totals?.outstanding)]} problem={error?.fields?.outstandingAmount} negative={totals?.outstanding.isNegative() ?? false} />
@@ -258,7 +258,7 @@ export function ReportForm({
 function SectionTitle({ title, intro }: { title: string; intro?: string }) {
   return (
     <div className="mb-5 border-t border-line pt-6">
-      <h2 className="heading text-[1.375rem]">{title}</h2>
+      <h2 className="caps text-[1.0625rem]">{title}</h2>
       {intro ? <p className="mt-1 max-w-[66ch] text-sm text-soft">{intro}</p> : null}
     </div>
   );

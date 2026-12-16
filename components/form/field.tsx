@@ -122,7 +122,7 @@ export function Field({
                 {[1, 2, 3, 4, 5].map((score) => (
                   <label
                     key={score}
-                    className="figures flex size-10 items-center justify-center rounded-[2px] border border-control has-checked:border-ink has-checked:bg-ink has-checked:text-on-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+                    className="figures flex size-10 items-center justify-center rounded-control border border-control has-checked:border-ink has-checked:bg-ink has-checked:text-on-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
                   >
                     <input
                       type="radio"
@@ -274,7 +274,7 @@ function FileUpload({
           aria-invalid={invalid || undefined}
           disabled={busy}
           onChange={(event) => upload(event.target.files)}
-          className="block w-full text-sm file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-[2px] file:border file:border-solid file:border-ink file:bg-transparent file:px-4 file:text-[0.9375rem] file:font-medium file:text-ink"
+          className="block w-full text-sm file:mr-4 file:min-h-11 file:cursor-pointer file:rounded-control file:border file:border-solid file:border-ink file:bg-transparent file:px-4 file:text-[0.9375rem] file:font-medium file:text-ink"
         />
       ) : null}
       <p aria-live="polite" className="text-sm text-soft">

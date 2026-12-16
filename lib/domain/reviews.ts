@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
@@ -382,28 +383,28 @@ const typeParam = (params: Record<string, string>): ReviewType => {
 
 export const reviewOperations = [
   op({
-    method: "POST", path: "/reviews", tag: "Reviews", summary: "Submit a review for a verified relationship", auth: "user", input: z.object({ relationshipId: f.uuid, ...reviewText }), limit: { max: 10, windowSeconds: 86_400 },
+    method: "POST", path: "/reviews", tag: "Reviews", summary: "Submit a review for a verified relationship", auth: "user", output: dto.reviewDto, input: z.object({ relationshipId: f.uuid, ...reviewText }), limit: { max: 10, windowSeconds: 86_400 },
     handler: ({ db, actor, settings, input }) => submitReview(db, actor, settings, input),
   }),
   op({
-    method: "POST", path: "/reviews/:type/:id/amend", tag: "Reviews", summary: "Amend your review after a dispute required it", auth: "user", input: z.object(reviewText),
+    method: "POST", path: "/reviews/:type/:id/amend", tag: "Reviews", summary: "Amend your review after a dispute required it", auth: "user", output: dto.emptyDto, input: z.object(reviewText),
     handler: ({ db, actor, params, input }) => amendReview(db, actor, typeParam(params), params.id!, input),
   }),
   op({
-    method: "POST", path: "/reviews/:type/:id/withdraw", tag: "Reviews", summary: "Withdraw your own review", auth: "user", input: z.object({}),
+    method: "POST", path: "/reviews/:type/:id/withdraw", tag: "Reviews", summary: "Withdraw your own review", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => withdrawReview(db, actor, typeParam(params), params.id!),
   }),
   op({
-    method: "POST", path: "/reviews/:type/:id/response", tag: "Reviews", summary: "Reply to a review about you or your agency. Free of charge", auth: "user", input: z.object({ body: f.text(3000, 20) }),
+    method: "POST", path: "/reviews/:type/:id/response", tag: "Reviews", summary: "Reply to a review about you or your agency. Free of charge", auth: "user", output: dto.emptyDto, input: z.object({ body: f.text(3000, 20) }),
     handler: ({ db, actor, params, input }) => respond(db, actor, typeParam(params), params.id!, input.body),
   }),
   op({
-    method: "POST", path: "/admin/reviews/:type/:id/moderate", tag: "Administration", summary: "Approve, reject, publish, hide or restore a review", auth: { staff: "moderation" },
+    method: "POST", path: "/admin/reviews/:type/:id/moderate", tag: "Administration", summary: "Approve, reject, publish, hide or restore a review", auth: { staff: "moderation" }, output: dto.emptyDto,
     input: z.object({ action: z.enum(MODERATION_ACTIONS), message: f.optionalText(2000), internalNote: f.optionalText(2000) }),
     handler: ({ db, actor, settings, params, input }) => moderate(db, actor, settings, typeParam(params), params.id!, input),
   }),
   op({
-    method: "POST", path: "/admin/responses/:id/decide", tag: "Administration", summary: "Publish or reject a reply", auth: { staff: "moderation" }, input: z.object({ approve: z.boolean(), reason: f.optionalText(2000) }),
+    method: "POST", path: "/admin/responses/:id/decide", tag: "Administration", summary: "Publish or reject a reply", auth: { staff: "moderation" }, output: dto.emptyDto, input: z.object({ approve: z.boolean(), reason: f.optionalText(2000) }),
     handler: ({ db, actor, params, input }) => decideResponse(db, actor, params.id!, input),
   }),
 ];

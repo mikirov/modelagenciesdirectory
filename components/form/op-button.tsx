@@ -7,7 +7,7 @@ import { Button, type ButtonVariant } from "@/components/ui/button";
 import { callApi } from "./api";
 import { Field } from "./field";
 import { initialValues, isVisible, toBody } from "./op-form";
-import type { ApiError, FieldSpec } from "./types";
+import type { ApiError, FieldSpec, FormAnswer } from "./types";
 
 /** One action, with an optional confirmation dialog that can collect a reason. */
 export function OpButton({
@@ -50,7 +50,7 @@ export function OpButton({
     sending.current = true;
     setBusy(true);
     setError(null);
-    const result = await callApi<{ id?: string; url?: string }>(action, {
+    const result = await callApi<FormAnswer>(action, {
       method,
       body: { ...body, ...toBody(fields, values) },
       offline: t("offline"),

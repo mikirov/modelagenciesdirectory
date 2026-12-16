@@ -3,6 +3,7 @@ import type errors from "@/messages/en/errors";
 export type ErrorCode = keyof typeof errors;
 
 const STATUS: Partial<Record<ErrorCode, number>> = {
+  not_open: 503,
   not_signed_in: 401,
   not_found: 404,
   rate_limited: 429,

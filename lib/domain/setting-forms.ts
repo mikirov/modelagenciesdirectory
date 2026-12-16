@@ -3,6 +3,7 @@ import { Decimal } from "decimal.js";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Db } from "@/lib/db";
 import { notificationTemplates, platformSettings, users } from "@/lib/db/schema";
@@ -104,7 +105,7 @@ export const isNeutralSubject = (subject: string) => !REVEALING.test(subject);
 
 export const settingOperations = [
   op({
-    method: "POST", path: "/admin/settings/:key", tag: "Administration", summary: "Change one platform setting. Prices are sent in euros, as text", auth: { staff: "settings" },
+    method: "POST", path: "/admin/settings/:key", tag: "Administration", summary: "Change one platform setting. Prices are sent in euros, as text", auth: { staff: "settings" }, output: dto.emptyDto,
     // Forms leave empty answers out, so a missing value means "not decided".
     input: z.object({ value: z.unknown().optional(), reason: f.reason, legalReviewConfirmed: z.boolean().default(false) }),
     handler: async ({ db, actor, params, input }) => {
@@ -117,7 +118,7 @@ export const settingOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/notification-template", tag: "Administration", summary: "Change the text of notification emails", auth: { staff: "settings" },
+    method: "POST", path: "/admin/notification-template", tag: "Administration", summary: "Change the text of notification emails", auth: { staff: "settings" }, output: dto.emptyDto,
     input: z.object({
       subject: f.text(120, 5).refine((value) => !/[\r\n]/.test(value), f.code("invalid")).refine(isNeutralSubject, f.code("subject_not_neutral")), body: f.text(1000, 20), reason: f.reason,
     }),
@@ -128,7 +129,7 @@ export const settingOperations = [
     }),
   }),
   op({
-    method: "DELETE", path: "/admin/notification-template", tag: "Administration", summary: "Go back to the standard notification email", auth: { staff: "settings" }, input: z.object({ reason: f.reason }),
+    method: "DELETE", path: "/admin/notification-template", tag: "Administration", summary: "Go back to the standard notification email", auth: { staff: "settings" }, output: dto.emptyDto, input: z.object({ reason: f.reason }),
     handler: ({ db, actor, input }) => db.transaction(async (tx) => {
       const [row] = await tx.delete(notificationTemplates).where(eq(notificationTemplates.type, TEMPLATE)).returning();
       if (!row) throw new DomainError("wrong_state");

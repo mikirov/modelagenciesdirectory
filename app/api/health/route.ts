@@ -1,3 +1,4 @@
+import type { HealthDto } from "@/lib/api/dto";
 import { sql } from "drizzle-orm";
 import { getDb } from "@/lib/db";
 
@@ -5,8 +6,8 @@ import { getDb } from "@/lib/db";
 export async function GET() {
   try {
     await getDb().execute(sql`select 1`);
-    return Response.json({ status: "ok" });
+    return Response.json({ status: "ok" } satisfies HealthDto);
   } catch {
-    return Response.json({ status: "unavailable" }, { status: 503 });
+    return Response.json({ status: "unavailable" } satisfies HealthDto, { status: 503 });
   }
 }

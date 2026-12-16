@@ -1,5 +1,6 @@
 "use client";
 
+import type { ApiResponse } from "@/lib/api/types";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
 import { callApi } from "./api";
@@ -236,7 +237,7 @@ function FileUpload({
       const form = new FormData();
       form.set("file", file);
       form.set("purpose", spec.purpose ?? "evidence");
-      const result = await callApi<UploadedFile>("/api/v1/files", { form, offline: t("offline"), unexpected: t("unexpected") });
+      const result = await callApi<ApiResponse<"POST /files">>("/api/v1/files", { form, offline: t("offline"), unexpected: t("unexpected") });
       if (result.ok) {
         files = [...files, result.data];
         onChange(files);

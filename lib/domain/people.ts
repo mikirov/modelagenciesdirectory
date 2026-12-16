@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, exists, ilike, inArray, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { agencyProfiles, agencyRepresentatives, applications, auditLogs, memberships, modelProfiles, sessions, staffRoles, userRoles, users } from "@/lib/db/schema";
@@ -186,23 +187,23 @@ const staffRole = (params: Record<string, string>): StaffRole => {
 
 export const peopleOperations = [
   op({
-    method: "POST", path: "/admin/users/:id/suspend", tag: "Administration", summary: "Suspend an account and end its sessions", auth: { staff: "users" }, input: why,
+    method: "POST", path: "/admin/users/:id/suspend", tag: "Administration", summary: "Suspend an account and end its sessions", auth: { staff: "users" }, output: dto.emptyDto, input: why,
     handler: ({ db, actor, params, input }) => suspend(db, actor, params.id!, input.reason),
   }),
   op({
-    method: "POST", path: "/admin/users/:id/restore", tag: "Administration", summary: "Lift a suspension", auth: { staff: "users" }, input: why,
+    method: "POST", path: "/admin/users/:id/restore", tag: "Administration", summary: "Lift a suspension", auth: { staff: "users" }, output: dto.emptyDto, input: why,
     handler: ({ db, actor, params, input }) => restore(db, actor, params.id!, input.reason),
   }),
   op({
-    method: "POST", path: "/admin/users/:id/roles/:role/revoke", tag: "Administration", summary: "Take a member role away", auth: { staff: "users" }, input: why,
+    method: "POST", path: "/admin/users/:id/roles/:role/revoke", tag: "Administration", summary: "Take a member role away", auth: { staff: "users" }, output: dto.emptyDto, input: why,
     handler: ({ db, actor, params, input }) => revokeRole(db, actor, params.id!, memberRole(params), input.reason),
   }),
   op({
-    method: "POST", path: "/admin/users/:id/staff-roles", tag: "Administration", summary: "Give someone a staff role", auth: { staff: "staff" }, input: z.object({ role: f.choice(STAFF_ROLES), reason: f.reason }),
+    method: "POST", path: "/admin/users/:id/staff-roles", tag: "Administration", summary: "Give someone a staff role", auth: { staff: "staff" }, output: dto.emptyDto, input: z.object({ role: f.choice(STAFF_ROLES), reason: f.reason }),
     handler: ({ db, actor, params, input }) => grantStaffRole(db, actor, params.id!, input.role, input.reason),
   }),
   op({
-    method: "POST", path: "/admin/users/:id/staff-roles/:role/revoke", tag: "Administration", summary: "Take a staff role away", auth: { staff: "staff" }, input: why,
+    method: "POST", path: "/admin/users/:id/staff-roles/:role/revoke", tag: "Administration", summary: "Take a staff role away", auth: { staff: "staff" }, output: dto.emptyDto, input: why,
     handler: ({ db, actor, params, input }) => revokeStaffRole(db, actor, params.id!, staffRole(params), input.reason),
   }),
 ];

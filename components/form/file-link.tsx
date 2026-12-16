@@ -1,5 +1,6 @@
 "use client";
 
+import type { ApiResponse } from "@/lib/api/types";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { callApi } from "./api";
@@ -17,7 +18,7 @@ export function FileLink({ id, name, label }: { id: string; name: string; label:
           setError(null);
           // Opened before waiting, or the browser treats it as a pop-up.
           const tab = window.open("", "_blank");
-          const result = await callApi<{ url: string }>(`/api/v1/files/${id}/link`, { body: {}, offline: t("offline"), unexpected: t("unexpected") });
+          const result = await callApi<ApiResponse<"POST /files/:id/link">>(`/api/v1/files/${id}/link`, { body: {}, offline: t("offline"), unexpected: t("unexpected") });
           if (result.ok && tab) tab.location.href = result.data.url;
           else {
             tab?.close();

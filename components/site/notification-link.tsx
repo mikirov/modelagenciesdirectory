@@ -1,5 +1,6 @@
 "use client";
 
+import type { ApiResponse } from "@/lib/api/types";
 import { useRouter } from "next/navigation";
 import { useRef, type MouseEvent, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
@@ -13,7 +14,7 @@ export function NotificationLink({ id, href, unread, className = "", children }:
 
   async function open(event: MouseEvent) {
     if (!unread) return;
-    const read = () => callApi(`/api/v1/notifications/${id}/read`, { body: {}, offline: t("offline"), unexpected: t("unexpected") });
+    const read = () => callApi<ApiResponse<"POST /notifications/:id/read">>(`/api/v1/notifications/${id}/read`, { body: {}, offline: t("offline"), unexpected: t("unexpected") });
     // Opened in another tab: the browser follows the link, and this page only records it.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       void read().then(() => router.refresh());

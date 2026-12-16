@@ -9,6 +9,7 @@ import { errorText } from "@/lib/i18n/translate";
 import { authorizeStaff, type Actor } from "@/lib/permissions/check";
 import { loadActor } from "@/lib/permissions/load-actor";
 import type { Operation } from "./define";
+import type { ProblemDto } from "./dto";
 import { parse } from "./parse";
 
 interface Route {
@@ -41,8 +42,11 @@ function failure(error: DomainError): Response {
   const fields = error.fields
     ? Object.fromEntries(Object.entries(error.fields).map(([name, code]) => [name, errorText(code)]))
     : undefined;
-  return Response.json({ error: { code: error.code, message: errorText(error.code), fields } }, { status: error.status });
+  return Response.json({ error: { code: error.code, message: errorText(error.code), fields } } satisfies ProblemDto, { status: error.status });
 }
+
+/** Before the database and keys are set up. */
+export const notOpen = (): Response => failure(new DomainError("not_open"));
 
 /** Cookies are sent by browsers automatically, so writes must come from our own pages. */
 function checkOrigin(request: Request): void {
@@ -71,7 +75,11 @@ export async function execute(
   const limit = operation.limit ?? (operation.method === "GET" ? { max: 240, windowSeconds: 60 } : { max: 60, windowSeconds: 60 });
   await limitRate(db, `${operation.method} ${operation.path} ${actor?.userId ?? ip}`, limit.max, limit.windowSeconds);
   const input = operation.input ? parse(operation.input, ctx.raw) : {};
-  return operation.handler({ db, settings, actor: actor ?? NO_ACTOR, input: input as never, params, request });
+  const answer = await operation.handler({ db, settings, actor: actor ?? NO_ACTOR, input: input as never, params, request });
+  // Only declared fields are sent. An answer of the wrong shape is a bug, and is withheld rather than leaked.
+  const checked = operation.output.safeParse(answer ?? {});
+  if (!checked.success) throw new Error(`${operation.method} ${operation.path} answered with the wrong shape at: ${checked.error.issues.map((issue) => issue.path.join(".")).join(", ")}`);
+  return checked.data;
 }
 
 export async function dispatch(request: Request, segments: string[], routes: Route[]): Promise<Response> {
@@ -97,13 +105,13 @@ export async function dispatch(request: Request, segments: string[], routes: Rou
           throw new DomainError("invalid");
         });
     const data = await execute(operation, { db, settings, actor, raw, params, request });
-    return Response.json({ data: data ?? {} });
+    return Response.json({ data });
   } catch (error) {
     if (error instanceof DomainError) return failure(error);
     // A malformed id in the address is a missing page, not a fault.
     if (isInvalidId(error)) return failure(new DomainError("not_found"));
     console.error("[api]", request.method, `/${segments.map((s) => (/[0-9a-f-]{20,}/.test(s) ? ":id" : s)).join("/")}`, describe(error));
-    return Response.json({ error: { code: "unexpected", message: errorText("unexpected") } }, { status: 500 });
+    return Response.json({ error: { code: "unexpected", message: errorText("unexpected") } } satisfies ProblemDto, { status: 500 });
   }
 }
 

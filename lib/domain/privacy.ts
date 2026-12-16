@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { auditLogs, consentRecords, dataRequests, guardianConsents, guardianRelationships, users } from "@/lib/db/schema";
@@ -138,7 +139,7 @@ const forUserId = z.string().max(100).optional().transform((v) => v || null);
 
 export const privacyOperations = [
   op({
-    method: "POST", path: "/account/export", tag: "Privacy", summary: "Create a copy of your data, or that of the young member you are the guardian of", auth: "user", limit: { max: 10, windowSeconds: 3600 },
+    method: "POST", path: "/account/export", tag: "Privacy", summary: "Create a copy of your data, or that of the young member you are the guardian of", auth: "user", output: dto.exportDto, limit: { max: 10, windowSeconds: 3600 },
     input: z.object({ forUserId }),
     handler: async ({ db, actor, settings, input }) => {
       const subject = await subjectFor(db, actor, settings, input.forUserId);
@@ -152,12 +153,12 @@ export const privacyOperations = [
     },
   }),
   op({
-    method: "POST", path: "/data-requests", tag: "Privacy", summary: "Ask for correction, deletion or restriction", auth: "user", limit: { max: 10, windowSeconds: 86_400 },
+    method: "POST", path: "/data-requests", tag: "Privacy", summary: "Ask for correction, deletion or restriction", auth: "user", output: dto.createdDto, limit: { max: 10, windowSeconds: 86_400 },
     input: z.object({ kind: f.choice(DATA_REQUEST_KINDS), details: f.optionalText(2000), forUserId }),
     handler: ({ db, actor, settings, input }) => requestData(db, actor, settings, input),
   }),
   op({
-    method: "POST", path: "/data-requests/:id/withdraw", tag: "Privacy", summary: "Take back a request that is still open", auth: "user", input: z.object({}),
+    method: "POST", path: "/data-requests/:id/withdraw", tag: "Privacy", summary: "Take back a request that is still open", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, settings, params }) => db.transaction(async (tx) => {
       const row = await lockRequest(tx, params.id!);
       const subject = await subjectFor(tx, actor, settings, row.userId);
@@ -168,7 +169,7 @@ export const privacyOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/data-requests/:id/start", tag: "Administration", summary: "Take a data request", auth: { staff: "privacy" }, input: z.object({}),
+    method: "POST", path: "/admin/data-requests/:id/start", tag: "Administration", summary: "Take a data request", auth: { staff: "privacy" }, output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => db.transaction(async (tx) => {
       const row = await lockForStaff(tx, actor, params.id!);
       if (row.status !== "open") throw new DomainError("wrong_state");
@@ -177,7 +178,7 @@ export const privacyOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/data-requests/:id/close", tag: "Administration", summary: "Close a data request with a written answer. Never deletes anything", auth: { staff: "privacy" }, input: z.object({ resolution: f.reason }),
+    method: "POST", path: "/admin/data-requests/:id/close", tag: "Administration", summary: "Close a data request with a written answer. Never deletes anything", auth: { staff: "privacy" }, output: dto.emptyDto, input: z.object({ resolution: f.reason }),
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const current = await lockForStaff(tx, actor, params.id!);
@@ -192,7 +193,7 @@ export const privacyOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/data-requests/:id/erase", tag: "Administration", summary: "Carry out a deletion request. Cannot be undone", auth: { staff: "privacy" }, input: z.object({ resolution: f.reason, confirm: f.agree }),
+    method: "POST", path: "/admin/data-requests/:id/erase", tag: "Administration", summary: "Carry out a deletion request. Cannot be undone", auth: { staff: "privacy" }, output: dto.erasureDto, input: z.object({ resolution: f.reason, confirm: f.agree }),
     handler: async ({ db, actor, params, input }) => {
       const requester = await requesterOf(db, await db.transaction((tx) => lockForStaff(tx, actor, params.id!)));
       return eraseAccount(db, actor, { requesterId: requester, resolution: input.resolution, lock: (tx) => lockForStaff(tx, actor, params.id!) });

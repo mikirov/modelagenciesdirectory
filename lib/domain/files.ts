@@ -3,6 +3,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import { choice, uuid } from "@/lib/api/fields";
 import type { Db } from "@/lib/db";
 import {
@@ -135,7 +136,7 @@ export async function deleteFile(db: Db, file: FileRow, by: string, reason: stri
 
 export const fileOperations = [
   op({
-    method: "POST", path: "/files", tag: "Files", summary: "Upload one private file (multipart: file, purpose)", auth: "user", multipart: true,
+    method: "POST", path: "/files", tag: "Files", summary: "Upload one private file (multipart: file, purpose)", auth: "user", output: dto.fileDto, multipart: true,
     limit: { max: 60, windowSeconds: 3600 },
     handler: async ({ db, actor, request }) => {
       const form = await request.formData().catch(() => null);
@@ -148,7 +149,7 @@ export const fileOperations = [
     },
   }),
   op({
-    method: "POST", path: "/files/:id/link", tag: "Files", summary: "Create a link to a private file that works for 60 seconds", auth: "user",
+    method: "POST", path: "/files/:id/link", tag: "Files", summary: "Create a link to a private file that works for 60 seconds", auth: "user", output: dto.fileLinkDto,
     input: z.object({}),
     handler: async ({ db, actor, params }) => {
       const id = uuid.parse(params.id);
@@ -158,7 +159,7 @@ export const fileOperations = [
     },
   }),
   op({
-    method: "DELETE", path: "/files/:id", tag: "Files", summary: "Delete an upload that is not attached to anything yet", auth: "user",
+    method: "DELETE", path: "/files/:id", tag: "Files", summary: "Delete an upload that is not attached to anything yet", auth: "user", output: dto.emptyDto,
     input: z.object({}),
     handler: async ({ db, actor, params }) => {
       const [file] = await db.select().from(files).where(and(eq(files.id, params.id!), eq(files.ownerId, actor.userId), isNull(files.deletedAt))).limit(1);

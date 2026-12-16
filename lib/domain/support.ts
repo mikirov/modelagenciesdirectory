@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Db, Transaction } from "@/lib/db";
 import { supportCases, supportMessages, users } from "@/lib/db/schema";
@@ -72,7 +73,7 @@ const body = f.text(4000, 2);
 
 export const supportOperations = [
   op({
-    method: "POST", path: "/support", tag: "Support", summary: "Ask for help", auth: "user", limit: { max: 10, windowSeconds: 86_400 },
+    method: "POST", path: "/support", tag: "Support", summary: "Ask for help", auth: "user", output: dto.createdDto, limit: { max: 10, windowSeconds: 86_400 },
     input: z.object({ topic: f.choice(SUPPORT_TOPICS), subject: f.text(120, 3), message: f.text(4000, 10) }),
     handler: ({ db, actor, input }) => db.transaction(async (tx) => {
       const [row] = await tx.insert(supportCases).values({ userId: actor.userId, topic: input.topic, subject: input.subject }).returning();
@@ -82,7 +83,7 @@ export const supportOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/support/:id/messages", tag: "Support", summary: "Answer in your own support case. Reopens it if it was closed", auth: "user", limit: { max: 30, windowSeconds: 3600 },
+    method: "POST", path: "/support/:id/messages", tag: "Support", summary: "Answer in your own support case. Reopens it if it was closed", auth: "user", output: dto.emptyDto, limit: { max: 30, windowSeconds: 3600 },
     input: z.object({ body }),
     handler: ({ db, actor, params, input }) => db.transaction(async (tx) => {
       const row = await lockCase(tx, params.id!);
@@ -93,7 +94,7 @@ export const supportOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/support/:id/reply", tag: "Administration", summary: "Reply to a support case", auth: { staff: "support" }, input: z.object({ body }),
+    method: "POST", path: "/admin/support/:id/reply", tag: "Administration", summary: "Reply to a support case", auth: { staff: "support" }, output: dto.emptyDto, input: z.object({ body }),
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const current = await lockForStaff(tx, actor, params.id!);
@@ -106,7 +107,7 @@ export const supportOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/support/:id/close", tag: "Administration", summary: "Close a support case with a last message to the member", auth: { staff: "support" }, input: z.object({ message: f.reason }),
+    method: "POST", path: "/admin/support/:id/close", tag: "Administration", summary: "Close a support case with a last message to the member", auth: { staff: "support" }, output: dto.emptyDto, input: z.object({ message: f.reason }),
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const current = await lockForStaff(tx, actor, params.id!);

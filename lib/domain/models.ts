@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import { auditLogs, brandAssociations, campaignRecords, files, modelProfiles } from "@/lib/db/schema";
@@ -113,11 +114,11 @@ async function updateProfile(db: Database, actor: Actor, input: z.output<typeof 
 
 export const modelOperations = [
   op({
-    method: "PATCH", path: "/models/me", tag: "Profiles", summary: "Update your own model profile", auth: "user", input: profileInput,
+    method: "PATCH", path: "/models/me", tag: "Profiles", summary: "Update your own model profile", auth: "user", output: dto.emptyDto, input: profileInput,
     handler: ({ db, actor, input }) => updateProfile(db, actor, input),
   }),
   op({
-    method: "POST", path: "/models/me/visibility", tag: "Profiles", summary: "Show or hide your profile. For members under 18, only the guardian can", auth: "user",
+    method: "POST", path: "/models/me/visibility", tag: "Profiles", summary: "Show or hide your profile. For members under 18, only the guardian can", auth: "user", output: dto.emptyDto,
     input: z.object({ visibility: z.enum(["private", "members"]) }),
     handler: async ({ db, actor, input }) => {
       if (!actor.modelProfileId) throw new DomainError("not_found");
@@ -128,7 +129,7 @@ export const modelOperations = [
     },
   }),
   op({
-    method: "POST", path: "/models/me/campaigns", tag: "Profiles", summary: "Add a campaign with evidence, for checking", auth: "user",
+    method: "POST", path: "/models/me/campaigns", tag: "Profiles", summary: "Add a campaign with evidence, for checking", auth: "user", output: dto.createdDto,
     input: z.object({
       title: f.text(160), brandName: f.text(120), category: f.choice(JOB_CATEGORIES), year: z.coerce.number({ error: f.code("bad_date") }).int().min(1980, f.code("bad_date")).max(new Date().getFullYear() + 1, f.code("bad_date")),
       permissionConfirmed: z.boolean().default(false), files: f.requiredFiles,
@@ -146,7 +147,7 @@ export const modelOperations = [
     },
   }),
   op({
-    method: "DELETE", path: "/models/me/campaigns/:id", tag: "Profiles", summary: "Remove one of your campaigns", auth: "user", input: z.object({}),
+    method: "DELETE", path: "/models/me/campaigns/:id", tag: "Profiles", summary: "Remove one of your campaigns", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, actor, params }) => {
       const [row] = await db.delete(campaignRecords).where(and(eq(campaignRecords.id, params.id!), eq(campaignRecords.modelId, actor.modelProfileId ?? sql`null`))).returning({ id: campaignRecords.id });
       if (!row) throw new DomainError("not_found");
@@ -154,7 +155,7 @@ export const modelOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/campaigns/:id/decide", tag: "Administration", summary: "Confirm or reject a campaign record", auth: { staff: "relationships" },
+    method: "POST", path: "/admin/campaigns/:id/decide", tag: "Administration", summary: "Confirm or reject a campaign record", auth: { staff: "relationships" }, output: dto.emptyDto,
     input: z.object({ approve: z.boolean(), permissionConfirmed: z.boolean().default(false), reason: f.optionalText(2000) }),
     handler: async ({ db, actor, params, input }) => {
       if (!input.approve && !input.reason) throw invalidField("reason", "required");

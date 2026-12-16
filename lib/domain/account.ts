@@ -2,6 +2,7 @@ import "server-only";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Db } from "@/lib/db";
 import { notifications, users } from "@/lib/db/schema";
@@ -43,7 +44,7 @@ export async function notificationsOf(db: Db, userId: string, page = 1, size = N
 
 export const accountOperations = [
   op({
-    method: "PATCH", path: "/account", tag: "Account", summary: "Change your name or time zone", auth: "user",
+    method: "PATCH", path: "/account", tag: "Account", summary: "Change your name or time zone", auth: "user", output: dto.emptyDto,
     input: z.object({ name: f.text(120, 2), timeZone: z.string({ error: f.code("bad_choice") }).max(64, f.code("bad_choice")).refine(isTimeZone, f.code("bad_choice")) }),
     handler: async ({ db, actor, input }) => {
       const changed = [...(input.name !== actor.name ? ["name"] : []), ...(input.timeZone !== actor.timeZone ? ["timeZone"] : [])];
@@ -56,7 +57,7 @@ export const accountOperations = [
     },
   }),
   op({
-    method: "POST", path: "/notifications/:id/read", tag: "Account", summary: "Mark one notification as read", auth: "user", input: z.object({}), limit: { max: 240, windowSeconds: 60 },
+    method: "POST", path: "/notifications/:id/read", tag: "Account", summary: "Mark one notification as read", auth: "user", output: dto.emptyDto, input: z.object({}), limit: { max: 240, windowSeconds: 60 },
     handler: async ({ db, actor, params }) => {
       const [row] = await db.select({ id: notifications.id, readAt: notifications.readAt }).from(notifications).where(and(eq(notifications.id, params.id!), eq(notifications.userId, actor.userId))).limit(1);
       if (!row) throw new DomainError("not_found");
@@ -64,7 +65,7 @@ export const accountOperations = [
     },
   }),
   op({
-    method: "POST", path: "/notifications/read-all", tag: "Account", summary: "Mark every notification as read", auth: "user", input: z.object({}),
+    method: "POST", path: "/notifications/read-all", tag: "Account", summary: "Mark every notification as read", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, actor }) => void (await db.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.userId, actor.userId), isNull(notifications.readAt)))),
   }),
 ];

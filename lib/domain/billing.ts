@@ -3,6 +3,7 @@ import { and, count, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { guardianRelationships, memberships, stripeCustomers, stripeEvents, subscriptionRecords, userRoles, users } from "@/lib/db/schema";
@@ -52,6 +53,7 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
     success_url: `${back}?checkout=done`, cancel_url: `${back}?checkout=cancelled`,
     ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
   });
+  if (!session.url) throw new DomainError("billing_unavailable");
   await db.insert(memberships).values({ userId, product }).onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: { status: "pending", updatedAt: new Date() } });
   await audit(db, { actorId: actor.userId, action: "billing.checkout_started", entityType: "user", entityId: userId, details: { product } });
   return { url: session.url };
@@ -249,12 +251,12 @@ async function latestSubscription(db: Db, membershipId: string): Promise<string>
 
 export const billingOperations = [
   op({
-    method: "POST", path: "/billing/checkout", tag: "Membership", summary: "Open hosted checkout for your approved account type", auth: "user",
+    method: "POST", path: "/billing/checkout", tag: "Membership", summary: "Open hosted checkout for your approved account type", auth: "user", output: dto.redirectDto,
     input: z.object({ product: f.choice(PRODUCTS), forUserId: z.string().max(100).optional().transform((v) => v ?? null) }), limit: { max: 10, windowSeconds: 600 },
     handler: ({ db, actor, settings, input }) => startCheckout(db, actor, settings, input.product, input.forUserId),
   }),
   op({
-    method: "POST", path: "/billing/portal", tag: "Membership", summary: "Open the billing portal to cancel, change card or see receipts", auth: "user",
+    method: "POST", path: "/billing/portal", tag: "Membership", summary: "Open the billing portal to cancel, change card or see receipts", auth: "user", output: dto.redirectDto,
     input: z.object({ forUserId: z.string().max(100).optional().transform((v) => v ?? null) }), limit: { max: 20, windowSeconds: 600 },
     handler: async ({ db, actor, input }) => {
       const userId = await holderFor(db, actor, input.forUserId);
@@ -265,14 +267,14 @@ export const billingOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/memberships/:id/sync", tag: "Administration", summary: "Re-read a membership from the payment provider", auth: { staff: "billing" }, input: z.object({}),
+    method: "POST", path: "/admin/memberships/:id/sync", tag: "Administration", summary: "Re-read a membership from the payment provider", auth: { staff: "billing" }, output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, params }) => {
       const id = await latestSubscription(db, params.id!);
       await tellMember(db, await db.transaction((tx) => syncSubscription(tx, id)));
     },
   }),
   op({
-    method: "POST", path: "/admin/memberships/:id/cancel", tag: "Administration", summary: "Cancel at the end of the paid period", auth: { staff: "billing" }, input: z.object({ reason: f.reason }),
+    method: "POST", path: "/admin/memberships/:id/cancel", tag: "Administration", summary: "Cancel at the end of the paid period", auth: { staff: "billing" }, output: dto.emptyDto, input: z.object({ reason: f.reason }),
     handler: async ({ db, actor, params, input }) => {
       const id = await latestSubscription(db, params.id!);
       await getStripe().subscriptions.update(id, { cancel_at_period_end: true });
@@ -281,7 +283,7 @@ export const billingOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/memberships/:id/refund", tag: "Administration", summary: "Refund the latest payment in full and end the membership", auth: { staff: "billing" }, input: z.object({ reason: f.reason }),
+    method: "POST", path: "/admin/memberships/:id/refund", tag: "Administration", summary: "Refund the latest payment in full and end the membership", auth: { staff: "billing" }, output: dto.emptyDto, input: z.object({ reason: f.reason }),
     handler: async ({ db, actor, params, input }) => {
       const stripe = getStripe();
       const id = await latestSubscription(db, params.id!);

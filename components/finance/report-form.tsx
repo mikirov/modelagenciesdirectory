@@ -1,5 +1,7 @@
 "use client";
 
+import type { AgencyDto } from "@/lib/api/dto";
+import type { ApiResponse } from "@/lib/api/types";
 import Decimal from "decimal.js";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
@@ -120,7 +122,7 @@ export function ReportForm({
       ...(needsReason ? { reason: text(reason) } : {}), ...(mode === "edit" ? { intent } : {}),
     };
     const url = mode === "amend" ? `/api/v1/reports/${reportId}/amend` : reportId ? `/api/v1/reports/${reportId}` : "/api/v1/reports";
-    const result = await callApi<{ id: string }>(url, { method: mode === "edit" && reportId ? "PATCH" : "POST", body, offline: ui("offline"), unexpected: ui("unexpected") });
+    const result = await callApi<ApiResponse<"POST /reports">>(url, { method: mode === "edit" && reportId ? "PATCH" : "POST", body, offline: ui("offline"), unexpected: ui("unexpected") });
     if (result.ok && intent === "submit") {
       router.push(`/app/reports/${result.data.id}`);
       router.refresh();
@@ -288,7 +290,7 @@ function Spoken({ text }: { text: string }) {
   return <p role="status" className="sr-only">{spoken}</p>;
 }
 
-interface Agency { id: string; name: string; city: string }
+type Agency = Pick<AgencyDto, "id" | "name" | "city">;
 
 /** Searches the public directory. A plain list of everything would be too long to use on a phone. */
 function AgencyPicker({ value, error, onChange }: { value: ReportFormValues["agency"]; error?: string; onChange: (agency: ReportFormValues["agency"]) => void }) {
@@ -304,7 +306,7 @@ function AgencyPicker({ value, error, onChange }: { value: ReportFormValues["age
     if (text.length < 2) return;
     let current = true;
     const timer = setTimeout(async () => {
-      const result = await callApi<{ rows: Agency[] }>(`/api/v1/agencies?q=${encodeURIComponent(text)}`, { method: "GET", offline: "", unexpected: "" });
+      const result = await callApi<ApiResponse<"GET /agencies">>(`/api/v1/agencies?q=${encodeURIComponent(text)}`, { method: "GET", offline: "", unexpected: "" });
       if (current && result.ok) setResults(result.data.rows.slice(0, 8));
     }, 300);
     return () => {

@@ -4,6 +4,7 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
@@ -309,7 +310,7 @@ export async function ownReport(db: Db, actor: Actor, id: string) {
 export interface ReportVersion {
   version: number;
   data: ReportData;
-  previous: Snapshot["previous"] | null;
+  previous: NonNullable<Snapshot["previous"]> | null;
   reason: string | null;
   createdAt: Date;
 }
@@ -393,42 +394,42 @@ const daily = (maximum: number) => ({ max: maximum, windowSeconds: 86_400 });
 
 export const reportOperations = [
   op({
-    method: "GET", path: "/reports", tag: "Financial reports", summary: "Your own reports, with totals per currency", auth: "user", input: z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) }),
+    method: "GET", path: "/reports", tag: "Financial reports", summary: "Your own reports, with totals per currency", auth: "user", output: dto.reportPageDto, input: z.object({ page: z.coerce.number().int().min(1).max(10_000).default(1) }),
     handler: async ({ db, actor, input }) => ({ ...(await myReports(db, actor.userId, input.page)), totals: await myTotals(db, actor.userId) }),
   }),
   op({
-    method: "GET", path: "/reports/:id", tag: "Financial reports", summary: "One of your own reports, with every submitted version", auth: "user",
+    method: "GET", path: "/reports/:id", tag: "Financial reports", summary: "One of your own reports, with every submitted version", auth: "user", output: dto.reportDto,
     handler: async ({ db, actor, params }) => {
       const { report, data } = await ownReport(db, actor, params.id!);
       return { id: report.id, status: report.status, version: report.version, reason: report.reason, disputeStatement: report.disputeStatement, ...data, versions: await reportVersions(db, report.id) };
     },
   }),
   op({
-    method: "POST", path: "/reports", tag: "Financial reports", summary: "Create a report as a draft, or submit it", auth: "user", input: saveInput, limit: daily(100),
+    method: "POST", path: "/reports", tag: "Financial reports", summary: "Create a report as a draft, or submit it", auth: "user", output: dto.reportResultDto, input: saveInput, limit: daily(100),
     handler: ({ db, actor, settings, input }) => saveReport(db, actor, settings, null, input, input.intent, input.reason),
   }),
   op({
-    method: "PATCH", path: "/reports/:id", tag: "Financial reports", summary: "Change a draft, or submit it", auth: "user", input: saveInput,
+    method: "PATCH", path: "/reports/:id", tag: "Financial reports", summary: "Change a draft, or submit it", auth: "user", output: dto.reportResultDto, input: saveInput,
     handler: ({ db, actor, settings, params, input }) => saveReport(db, actor, settings, params.id!, input, input.intent, input.reason),
   }),
   op({
-    method: "POST", path: "/reports/:id/amend", tag: "Financial reports", summary: "Submit a new version of a decided report, with a reason", auth: "user", input: amendInput, limit: daily(50),
+    method: "POST", path: "/reports/:id/amend", tag: "Financial reports", summary: "Submit a new version of a decided report, with a reason", auth: "user", output: dto.reportResultDto, input: amendInput, limit: daily(50),
     handler: ({ db, actor, settings, params, input }) => saveReport(db, actor, settings, params.id!, input, "amend", input.reason),
   }),
   op({
-    method: "POST", path: "/reports/:id/dispute", tag: "Financial reports", summary: "Dispute a rejection, with a statement", auth: "user", input: z.object({ statement: f.text(3000, 20) }), limit: daily(20),
+    method: "POST", path: "/reports/:id/dispute", tag: "Financial reports", summary: "Dispute a rejection, with a statement", auth: "user", output: dto.emptyDto, input: z.object({ statement: f.text(3000, 20) }), limit: daily(20),
     handler: ({ db, actor, settings, params, input }) => dispute(db, actor, settings, params.id!, input.statement),
   }),
   op({
-    method: "POST", path: "/admin/reports/:id/start", tag: "Administration", summary: "Start reviewing a financial report", auth: { staff: "reports" }, input: z.object({}),
+    method: "POST", path: "/admin/reports/:id/start", tag: "Administration", summary: "Start reviewing a financial report", auth: { staff: "reports" }, output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => decide(db, actor, params.id!, "start"),
   }),
   op({
-    method: "POST", path: "/admin/reports/:id/verify", tag: "Administration", summary: "Verify a financial report", auth: { staff: "reports" }, input: z.object({}),
+    method: "POST", path: "/admin/reports/:id/verify", tag: "Administration", summary: "Verify a financial report", auth: { staff: "reports" }, output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => decide(db, actor, params.id!, "verify"),
   }),
   op({
-    method: "POST", path: "/admin/reports/:id/reject", tag: "Administration", summary: "Reject a financial report, with a reason", auth: { staff: "reports" }, input: z.object({ reason: f.reason }),
+    method: "POST", path: "/admin/reports/:id/reject", tag: "Administration", summary: "Reject a financial report, with a reason", auth: { staff: "reports" }, output: dto.emptyDto, input: z.object({ reason: f.reason }),
     handler: ({ db, actor, params, input }) => decide(db, actor, params.id!, "reject", input.reason),
   }),
 ];

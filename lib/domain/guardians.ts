@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
@@ -166,7 +167,7 @@ export async function isGuardianOf(db: Db, guardianUserId: string, minorUserId: 
 
 export const guardianOperations = [
   op({
-    method: "POST", path: "/guardian/invitations/:token/consent", tag: "Guardians", summary: "Give consent as parent or legal guardian", auth: "user",
+    method: "POST", path: "/guardian/invitations/:token/consent", tag: "Guardians", summary: "Give consent as parent or legal guardian", auth: "user", output: dto.emptyDto,
     input: z.object({
       authority: f.agree,
       consents: z.array(f.choice(CONSENT_TYPES), { error: f.code("consent_required") }),
@@ -175,7 +176,7 @@ export const guardianOperations = [
     handler: ({ db, actor, params, input }) => giveConsent(db, actor, params.token!, input),
   }),
   op({
-    method: "POST", path: "/guardian/invitations/:token/decline", tag: "Guardians", summary: "Decline an invitation", auth: "user", input: z.object({}),
+    method: "POST", path: "/guardian/invitations/:token/decline", tag: "Guardians", summary: "Decline an invitation", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, actor, params }) => {
       const { relationship } = await openInvitation(db, actor, params.token!);
       await db.transaction(async (tx) => {
@@ -188,7 +189,7 @@ export const guardianOperations = [
     },
   }),
   op({
-    method: "POST", path: "/guardian/invitations/resend", tag: "Guardians", summary: "Send the guardian a new invitation", auth: "user", input: z.object({}), limit: { max: 3, windowSeconds: 3600 },
+    method: "POST", path: "/guardian/invitations/resend", tag: "Guardians", summary: "Send the guardian a new invitation", auth: "user", output: dto.emptyDto, input: z.object({}), limit: { max: 3, windowSeconds: 3600 },
     handler: async ({ db, actor }) => {
       const [current] = await db.select().from(guardianRelationships).where(and(eq(guardianRelationships.minorUserId, actor.userId), eq(guardianRelationships.status, "invited"))).limit(1);
       if (!current) throw new DomainError("wrong_state");
@@ -197,7 +198,7 @@ export const guardianOperations = [
     },
   }),
   op({
-    method: "POST", path: "/guardian/relationships/:id/consents", tag: "Guardians", summary: "Change an optional consent", auth: "user",
+    method: "POST", path: "/guardian/relationships/:id/consents", tag: "Guardians", summary: "Change an optional consent", auth: "user", output: dto.emptyDto,
     input: z.object({ type: f.choice(CONSENT_TYPES), granted: z.boolean() }),
     handler: async ({ db, actor, params, input }) => {
       const relationship = await ownRelationship(db, actor, params.id!, ["consented", "verified"]);
@@ -212,7 +213,7 @@ export const guardianOperations = [
     },
   }),
   op({
-    method: "POST", path: "/guardian/relationships/:id/visibility", tag: "Guardians", summary: "Set who can see the young member's profile", auth: "user",
+    method: "POST", path: "/guardian/relationships/:id/visibility", tag: "Guardians", summary: "Set who can see the young member's profile", auth: "user", output: dto.emptyDto,
     input: z.object({ visibility: z.enum(["private", "members"]) }),
     handler: async ({ db, actor, params, input }) => {
       const relationship = await ownRelationship(db, actor, params.id!, ["verified"]);
@@ -225,7 +226,7 @@ export const guardianOperations = [
     },
   }),
   op({
-    method: "POST", path: "/guardian/relationships/:id/withdraw", tag: "Guardians", summary: "Withdraw consent. Pauses the young member's account", auth: "user",
+    method: "POST", path: "/guardian/relationships/:id/withdraw", tag: "Guardians", summary: "Withdraw consent. Pauses the young member's account", auth: "user", output: dto.emptyDto,
     input: z.object({ reason: f.optionalText(1000) }),
     handler: async ({ db, actor, params, input }) => {
       const relationship = await ownRelationship(db, actor, params.id!, ["consented", "verified"]);
@@ -247,7 +248,7 @@ export const guardianOperations = [
     },
   }),
   op({
-    method: "POST", path: "/guardian/approvals/:id/decide", tag: "Guardians", summary: "Approve or decline something the young member submitted", auth: "user",
+    method: "POST", path: "/guardian/approvals/:id/decide", tag: "Guardians", summary: "Approve or decline something the young member submitted", auth: "user", output: dto.emptyDto,
     input: z.object({ approve: z.boolean(), note: f.optionalText(1000) }),
     handler: ({ db, actor, params, input }) => decideApproval(db, actor, params.id!, input.approve, input.note),
   }),

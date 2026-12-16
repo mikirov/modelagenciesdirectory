@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import { parse } from "@/lib/api/parse";
 import type { Database, Db } from "@/lib/db";
@@ -279,12 +280,12 @@ const note = f.optionalText(2000);
 
 export const applicationOperations = [
   op({
-    method: "POST", path: "/applications", tag: "Applications", summary: "Save a draft application, or submit it for review", auth: "user",
+    method: "POST", path: "/applications", tag: "Applications", summary: "Save a draft application, or submit it for review", auth: "user", output: dto.applicationDto,
     input: z.looseObject({ role: f.choice(MEMBER_ROLES), intent: z.enum(["draft", "submit"]).default("submit") }),
     handler: ({ db, actor, settings, input }) => saveApplication(db, actor, settings, input),
   }),
   op({
-    method: "POST", path: "/applications/:id/withdraw", tag: "Applications", summary: "Withdraw your own application", auth: "user", input: z.object({}),
+    method: "POST", path: "/applications/:id/withdraw", tag: "Applications", summary: "Withdraw your own application", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => db.transaction(async (tx) => {
       const row = await lockApplication(tx, params.id!);
       if (row.userId !== actor.userId) throw new DomainError("not_found");
@@ -293,7 +294,7 @@ export const applicationOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/applications/:id/start", tag: "Administration", summary: "Take an application into review", auth: { staff: "applications" }, input: z.object({}),
+    method: "POST", path: "/admin/applications/:id/start", tag: "Administration", summary: "Take an application into review", auth: { staff: "applications" }, output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => db.transaction(async (tx) => {
       const row = await lockApplication(tx, params.id!);
       if (row.userId === actor.userId) throw new DomainError("conflict_of_interest");
@@ -302,7 +303,7 @@ export const applicationOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/applications/:id/request-information", tag: "Administration", summary: "Ask the applicant for more information", auth: { staff: "applications" },
+    method: "POST", path: "/admin/applications/:id/request-information", tag: "Administration", summary: "Ask the applicant for more information", auth: { staff: "applications" }, output: dto.emptyDto,
     input: z.object({ message: f.reason, internalNote: note }),
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
@@ -314,7 +315,7 @@ export const applicationOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/applications/:id/reject", tag: "Administration", summary: "Reject an application with a reason", auth: { staff: "applications" },
+    method: "POST", path: "/admin/applications/:id/reject", tag: "Administration", summary: "Reject an application with a reason", auth: { staff: "applications" }, output: dto.emptyDto,
     input: z.object({ message: f.reason, internalNote: note }),
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
@@ -327,12 +328,12 @@ export const applicationOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/applications/:id/approve", tag: "Administration", summary: "Approve an application. Does not activate a paid membership", auth: { staff: "applications" },
+    method: "POST", path: "/admin/applications/:id/approve", tag: "Administration", summary: "Approve an application. Does not activate a paid membership", auth: { staff: "applications" }, output: dto.emptyDto,
     input: z.object({ agencyId: z.string().optional().transform((v) => v || null), internalNote: note }),
     handler: ({ db, actor, params, input }) => approveApplication(db, actor, params.id!, input.agencyId, input.internalNote),
   }),
   op({
-    method: "POST", path: "/admin/verifications/:id/decide", tag: "Administration", summary: "Mark one verification check as verified or rejected", auth: { staff: "verification" },
+    method: "POST", path: "/admin/verifications/:id/decide", tag: "Administration", summary: "Mark one verification check as verified or rejected", auth: { staff: "verification" }, output: dto.emptyDto,
     input: z.object({ status: z.enum(["verified", "rejected"]), reason: note }),
     handler: async ({ db, actor, params, input }) => {
       const [record] = await db.select().from(verificationRecords).where(eq(verificationRecords.id, params.id!)).limit(1);

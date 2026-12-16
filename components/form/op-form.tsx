@@ -8,7 +8,7 @@ import { Notice } from "@/components/ui/primitives";
 import { ageOn, isIsoDate, today } from "@/lib/domain/dates";
 import { callApi } from "./api";
 import { Field } from "./field";
-import type { ApiError, FieldSpec, UploadedFile } from "./types";
+import type { ApiError, FieldSpec, FormAnswer, UploadedFile } from "./types";
 
 type Values = Record<string, unknown>;
 
@@ -88,7 +88,7 @@ export function OpForm({
     setBusy(intent);
     setError(null);
     setDone(null);
-    const result = await callApi<{ id?: string; url?: string }>(action, {
+    const result = await callApi<FormAnswer>(action, {
       method,
       body: { ...extra, ...toBody(fields, values), ...(draft ? { intent } : {}) },
       offline: t("offline"),

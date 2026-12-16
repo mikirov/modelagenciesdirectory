@@ -1,5 +1,6 @@
 "use client";
 
+import type { ApiResponse } from "@/lib/api/types";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -19,7 +20,7 @@ export function ExportButton({ forUserId, label, done }: { forUserId?: string; l
     busyNow.current = true;
     setBusy(true);
     setMessage(null);
-    const result = await callApi<{ fileName: string; content: unknown }>("/api/v1/account/export", { body: { forUserId }, offline: t("offline"), unexpected: t("unexpected") });
+    const result = await callApi<ApiResponse<"POST /account/export">>("/api/v1/account/export", { body: { forUserId }, offline: t("offline"), unexpected: t("unexpected") });
     if (result.ok) {
       const address = URL.createObjectURL(new Blob([JSON.stringify(result.data.content, null, 2)], { type: "application/json" }));
       const link = Object.assign(document.createElement("a"), { href: address, download: result.data.fileName });

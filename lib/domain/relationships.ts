@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, inArray, isNull } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import { agencyProfiles, agencyReviews, files, modelProfiles, modelReviews, professionalRelationships, reviewEvidence, users } from "@/lib/db/schema";
@@ -116,11 +117,11 @@ export async function isInvolvedInRelationship(db: Db, actor: Actor, row: typeof
 
 export const relationshipOperations = [
   op({
-    method: "POST", path: "/relationships", tag: "Reviews", summary: "Document a professional relationship, with evidence", auth: "user", input, limit: { max: 20, windowSeconds: 86_400 },
+    method: "POST", path: "/relationships", tag: "Reviews", summary: "Document a professional relationship, with evidence", auth: "user", output: dto.createdDto, input, limit: { max: 20, windowSeconds: 86_400 },
     handler: ({ db, actor, settings, input: values }) => createRelationship(db, actor, settings, values),
   }),
   op({
-    method: "POST", path: "/relationships/:id/evidence", tag: "Reviews", summary: "Add evidence a reviewer asked for", auth: "user", input: z.object({ note: f.optionalText(1500), files: f.requiredFiles }),
+    method: "POST", path: "/relationships/:id/evidence", tag: "Reviews", summary: "Add evidence a reviewer asked for", auth: "user", output: dto.emptyDto, input: z.object({ note: f.optionalText(1500), files: f.requiredFiles }),
     handler: async ({ db, actor, params, input: values }) => {
       const evidence = await ownFiles(db, actor.userId, values.files, "relationship");
       await db.transaction(async (tx) => {
@@ -134,7 +135,7 @@ export const relationshipOperations = [
     },
   }),
   op({
-    method: "POST", path: "/admin/relationships/:id/decide", tag: "Administration", summary: "Verify, reject or ask for more evidence", auth: { staff: "relationships" },
+    method: "POST", path: "/admin/relationships/:id/decide", tag: "Administration", summary: "Verify, reject or ask for more evidence", auth: { staff: "relationships" }, output: dto.emptyDto,
     input: z.object({ status: z.enum(["verified", "rejected", "info_requested"]), reason: f.optionalText(2000) }),
     handler: async ({ db, actor, params, input: values }) => {
       if (values.status !== "verified" && !values.reason) throw invalidField("reason", "required");

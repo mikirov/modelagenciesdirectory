@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import Decimal from "decimal.js";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import type { Db } from "@/lib/db";
 import { bookingRecords, financialReportItems, financialReports } from "@/lib/db/schema";
 import { authorize } from "@/lib/permissions/check";
@@ -158,7 +159,7 @@ export async function loadInsights(db: Db, settings: Settings, by: Grouping): Pr
 
 export const insightOperations = [
   op({
-    method: "GET", path: "/insights", tag: "Insights", summary: "Medians from verified reports, only for groups large enough that nobody can be recognised", auth: "user",
+    method: "GET", path: "/insights", tag: "Insights", summary: "Medians from verified reports, only for groups large enough that nobody can be recognised", auth: "user", output: dto.insightsDto,
     input: z.object({ by: z.enum(GROUPINGS).default("country") }),
     handler: async ({ db, actor, settings, input }) => {
       authorize(actor, "view_insights", settings);

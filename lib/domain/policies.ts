@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { policyVersions, users } from "@/lib/db/schema";
@@ -61,11 +62,11 @@ export async function policyOverview(db: Db) {
 
 export const policyOperations = [
   op({
-    method: "POST", path: "/admin/policies", tag: "Administration", summary: "Start a new draft of a policy", auth: { staff: "policies" }, input: z.object({ slug: f.choice(POLICY_SLUGS), body }),
+    method: "POST", path: "/admin/policies", tag: "Administration", summary: "Start a new draft of a policy", auth: { staff: "policies" }, output: dto.createdDto, input: z.object({ slug: f.choice(POLICY_SLUGS), body }),
     handler: ({ db, actor, input }) => createDraft(db, actor, input.slug, input.body),
   }),
   op({
-    method: "PATCH", path: "/admin/policies/:id", tag: "Administration", summary: "Change a draft. Published versions cannot be changed", auth: { staff: "policies" }, input: z.object({ body }),
+    method: "PATCH", path: "/admin/policies/:id", tag: "Administration", summary: "Change a draft. Published versions cannot be changed", auth: { staff: "policies" }, output: dto.emptyDto, input: z.object({ body }),
     handler: ({ db, actor, params, input }) => db.transaction(async (tx) => {
       const draft = await lockDraft(tx, params.id!);
       await tx.update(policyVersions).set({ body: input.body }).where(and(eq(policyVersions.id, draft.id), eq(policyVersions.status, "draft")));
@@ -73,7 +74,7 @@ export const policyOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/policies/:id/publish", tag: "Administration", summary: "Publish a draft, stating whether a lawyer reviewed it", auth: { staff: "policies" },
+    method: "POST", path: "/admin/policies/:id/publish", tag: "Administration", summary: "Publish a draft, stating whether a lawyer reviewed it", auth: { staff: "policies" }, output: dto.emptyDto,
     // No default: whoever publishes has to say it either way.
     input: z.object({ legallyReviewed: z.boolean({ error: f.code("required") }), reason: f.reason }),
     handler: ({ db, actor, params, input }) => publishPolicy(db, actor, params.id!, input),

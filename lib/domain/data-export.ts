@@ -90,7 +90,7 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
     savedAgencies: saved,
     recentlyViewedAgencies: viewed,
     notifications: notices.map(({ type, ...row }) => ({ text: isNotificationType(type) ? notificationText(type) : memberText("notifications.unknown"), ...row })),
-    supportCases: cases.map(({ id, ...row }) => ({ ...row, messages: messages.filter((item) => item.caseId === id).map((item) => ({ from: item.fromStaff ? "support" : "you", text: item.text, at: item.at })) })),
+    supportCases: cases.map(({ id, ...row }) => ({ ...row, messages: messages.filter((item) => item.caseId === id).map((item) => ({ from: item.fromStaff ? ("support" as const) : ("you" as const), text: item.text, at: item.at })) })),
     dataRequests: requests,
     contentReported: abuse,
     files: uploads,

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { siteUrl } from "@/lib/env";
 import errors from "@/messages/en/errors";
 import type { Operation } from "./define";
+import { dtoNames, errorDto } from "./dto";
 
 type Schema = { properties?: Record<string, unknown>; required?: string[] };
 
@@ -10,6 +11,21 @@ type Schema = { properties?: Record<string, unknown>; required?: string[] };
  * cannot drift. The future mobile app can generate its client from this.
  */
 export function openApi(operations: Operation[]) {
+  const used = new Set<z.ZodType>([errorDto, ...operations.map((operation) => operation.output)]);
+  // Named answers are described once, under components, and referred to from there.
+  const { schemas } = z.toJSONSchema(dtoNames, { io: "output", unrepresentable: "any", uri: (id) => `#/components/schemas/${id}` });
+  const nameOf = (schema: z.ZodType) => {
+    const name = dtoNames.get(schema)?.id;
+    if (!name) throw new Error("Every answer needs a name in lib/api/dto.ts");
+    return name;
+  };
+  const reachable = new Set<string>();
+  const visit = (name: string) => {
+    if (reachable.has(name)) return;
+    reachable.add(name);
+    for (const match of JSON.stringify(schemas[name]).matchAll(/#\/components\/schemas\/(\w+)/g)) visit(match[1]!);
+  };
+  for (const schema of used) visit(nameOf(schema));
   const paths: Record<string, Record<string, unknown>> = {};
   for (const operation of operations) {
     const path = operation.path.replace(/:(\w+)/g, "{$1}");
@@ -25,7 +41,9 @@ export function openApi(operations: Operation[]) {
         ? { parameters: [...params, ...(inQuery ? Object.entries(input.properties ?? {}).map(([name, schema]) => ({ name, in: "query", required: false, schema })) : [])] } : {}),
       ...(!inQuery && (hasInput || operation.multipart)
         ? { requestBody: { required: true, content: operation.multipart ? { "multipart/form-data": { schema: { type: "object" } } } : { "application/json": { schema: input } } } } : {}),
-      responses: { "200": { description: "Done. The result is in “data”." }, default: { $ref: "#/components/responses/Problem" } },
+      responses: {
+        "200": { description: "Done.", content: { "application/json": { schema: { type: "object", required: ["data"], properties: { data: { $ref: `#/components/schemas/${nameOf(operation.output)}` } } } } } },
+        default: { $ref: "#/components/responses/Problem" } },
     };
   }
   return {
@@ -36,10 +54,13 @@ export function openApi(operations: Operation[]) {
     components: {
       securitySchemes: { session: { type: "apiKey", in: "cookie", name: siteUrl().startsWith("https://") ? "__Secure-mad.session_token" : "mad.session_token" } },
       responses: {
-        Problem: { description: "Refused or failed.", content: { "application/json": { schema: { type: "object", required: ["error"], properties: { error: { type: "object", required: ["code", "message"], properties: {
-          code: { type: "string", enum: Object.keys(errors) }, message: { type: "string" }, fields: { type: "object", additionalProperties: { type: "string" } },
-        } } } } } } },
+        // The codes are listed in messages/en/errors.ts.
+        Problem: { description: `Refused or failed. Codes: ${Object.keys(errors).join(", ")}.`, content: { "application/json": { schema: { $ref: "#/components/schemas/Problem" } } } },
       },
+      schemas: Object.fromEntries([...reachable].sort().map((name) => {
+        const { $schema: _s, $id: _i, ...schema } = schemas[name] as Record<string, unknown>;
+        return [name, schema];
+      })),
     },
   };
 }

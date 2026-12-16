@@ -1,3 +1,5 @@
+import type { CreatedDto, FileDto, ProblemDto, RedirectDto } from "@/lib/api/dto";
+
 export interface Option {
   value: string;
   label: string;
@@ -34,14 +36,9 @@ export interface FieldSpec {
   suffix?: string;
 }
 
-export interface ApiError {
-  code: string;
-  message: string;
-  fields?: Record<string, string>;
-}
+export type ApiError = ProblemDto["error"];
 
-export interface UploadedFile {
-  id: string;
-  name: string;
-  size: number;
-}
+/** Forms post to many operations. What they may use from the answer is an id to go to, or an address to open. */
+export type FormAnswer = Partial<CreatedDto & RedirectDto>;
+
+export type UploadedFile = FileDto;

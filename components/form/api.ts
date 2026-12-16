@@ -1,9 +1,10 @@
 import type { ApiError } from "./types";
 
-export type ApiResult<T = Record<string, unknown>> = { ok: true; data: T } | { ok: false; error: ApiError };
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; error: ApiError };
 
 /** Calls the versioned API and always resolves, so forms can show a clear retry state. */
-export async function callApi<T = Record<string, unknown>>(
+/** Names the operation and gets its exact answer type: callApi<ApiResponse<"POST /files">>(…). */
+export async function callApi<T>(
   url: string,
   init: { method?: string; body?: unknown; form?: FormData; offline: string; unexpected: string },
 ): Promise<ApiResult<T>> {

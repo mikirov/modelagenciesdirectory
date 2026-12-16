@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import {
@@ -216,11 +217,11 @@ const requireBrowse = (actor: Actor | null, settings: Settings) => authorize(act
 
 export const agencyOperations = [
   op({
-    method: "GET", path: "/agencies", tag: "Directory", summary: "Search listed agencies", auth: "public", input: agencyFilterSchema,
+    method: "GET", path: "/agencies", tag: "Directory", summary: "Search listed agencies", auth: "public", output: dto.agencyPageDto, input: agencyFilterSchema,
     handler: ({ db, settings, input }) => searchAgencies(db, input, settings),
   }),
   op({
-    method: "GET", path: "/agencies/:slug", tag: "Directory", summary: "One agency’s public profile", auth: "public",
+    method: "GET", path: "/agencies/:slug", tag: "Directory", summary: "One agency’s public profile", auth: "public", output: dto.agencyDto,
     handler: async ({ db, settings, params }) => {
       const agency = await agencyBySlug(db, params.slug!, settings);
       if (!agency) throw new DomainError("not_found");
@@ -228,7 +229,7 @@ export const agencyOperations = [
     },
   }),
   op({
-    method: "POST", path: "/agencies/:id/save", tag: "Directory", summary: "Add an agency to your private shortlist", auth: "user", input: z.object({}),
+    method: "POST", path: "/agencies/:id/save", tag: "Directory", summary: "Add an agency to your private shortlist", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, actor, settings, params }) => {
       requireBrowse(actor, settings);
       const [agency] = await agenciesByIds(db, [params.id!], settings);
@@ -237,25 +238,25 @@ export const agencyOperations = [
     },
   }),
   op({
-    method: "DELETE", path: "/agencies/:id/save", tag: "Directory", summary: "Remove an agency from your shortlist", auth: "user", input: z.object({}),
+    method: "DELETE", path: "/agencies/:id/save", tag: "Directory", summary: "Remove an agency from your shortlist", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, actor, params }) => void (await db.delete(savedAgencies).where(and(eq(savedAgencies.userId, actor.userId), eq(savedAgencies.agencyId, params.id!)))),
   }),
   op({
-    method: "PATCH", path: "/agencies/:id", tag: "Directory", summary: "Update an agency you represent", auth: "user", input: editable,
+    method: "PATCH", path: "/agencies/:id", tag: "Directory", summary: "Update an agency you represent", auth: "user", output: dto.emptyDto, input: editable,
     handler: ({ db, actor, settings, params, input }) => updateAgency(db, actor, settings, params.id!, input),
   }),
   op({
-    method: "POST", path: "/agencies/:id/claims", tag: "Directory", summary: "Claim an unclaimed listing", auth: "user",
+    method: "POST", path: "/agencies/:id/claims", tag: "Directory", summary: "Claim an unclaimed listing", auth: "user", output: dto.createdDto,
     input: z.object({ position: f.text(80), statement: f.text(1500, 20), files: f.requiredFiles }),
     handler: ({ db, actor, settings, params, input }) => claimAgency(db, actor, settings, params.id!, input),
   }),
   op({
-    method: "POST", path: "/admin/claims/:id/decide", tag: "Administration", summary: "Approve or reject an agency claim", auth: { staff: "claims" },
+    method: "POST", path: "/admin/claims/:id/decide", tag: "Administration", summary: "Approve or reject an agency claim", auth: { staff: "claims" }, output: dto.emptyDto,
     input: z.object({ approve: z.boolean(), reason: f.optionalText(2000) }),
     handler: ({ db, actor, params, input }) => decideClaim(db, actor, params.id!, input),
   }),
   op({
-    method: "POST", path: "/admin/agencies", tag: "Administration", summary: "Add a directory listing", auth: { staff: "claims" }, input: listing,
+    method: "POST", path: "/admin/agencies", tag: "Administration", summary: "Add a directory listing", auth: { staff: "claims" }, output: dto.createdDto, input: listing,
     handler: async ({ db, actor, input }) => db.transaction(async (tx) => {
       const { bookingVerified: _b, reason, ...values } = input;
       const [row] = await tx.insert(agencyProfiles).values({ ...values, description: values.description ?? "", slug: uniqueSlug(input.name) }).returning();
@@ -264,7 +265,7 @@ export const agencyOperations = [
     }),
   }),
   op({
-    method: "PATCH", path: "/admin/agencies/:id", tag: "Administration", summary: "Correct a directory listing", auth: { staff: "claims" }, input: listing,
+    method: "PATCH", path: "/admin/agencies/:id", tag: "Administration", summary: "Correct a directory listing", auth: { staff: "claims" }, output: dto.emptyDto, input: listing,
     handler: async ({ db, actor, params, input }) => db.transaction(async (tx) => {
       const { bookingVerified, reason, ...values } = input;
       const [row] = await tx.update(agencyProfiles).set({ ...values, description: values.description ?? "", bookingModelVerifiedAt: bookingVerified ? new Date() : null, updatedAt: new Date() }).where(eq(agencyProfiles.id, params.id!)).returning({ id: agencyProfiles.id });

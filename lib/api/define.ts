@@ -26,14 +26,27 @@ export interface Operation {
    */
   auth: "public" | "user" | { staff: StaffArea };
   input?: z.ZodType;
+  /** What the answer contains, from lib/api/dto.ts. Anything else is removed before sending. */
+  output: z.ZodType;
   limit?: { max: number; windowSeconds: number };
   multipart?: boolean;
   handler: (ctx: OpContext<never>) => Promise<unknown>;
 }
 
-/** Keeps the handler's input typed from its schema. */
-export function op<S extends z.ZodType = z.ZodType<Record<string, never>>>(
-  definition: Omit<Operation, "handler" | "input"> & { input?: S; handler: (ctx: OpContext<z.output<S>>) => Promise<unknown> },
-): Operation {
-  return definition as unknown as Operation;
+/** The same operation, with its request and response kept as types for lib/api/types.ts. */
+export interface TypedOperation<M extends Method, P extends string, I extends z.ZodType, O extends z.ZodType> extends Operation {
+  method: M;
+  path: P;
+  /** Exists only for the compiler. */
+  readonly types?: { request: z.input<I>; response: z.output<O> };
+}
+
+/** An operation that answers with nothing does not have to return anything. */
+type Answer<O extends z.ZodType> = z.output<O> extends Record<string, never> ? void | undefined : z.input<O>;
+
+/** Ties the handler to its schemas: the input it receives and the answer it has to give. */
+export function op<const M extends Method, const P extends string, O extends z.ZodType, S extends z.ZodType = z.ZodType<Record<string, never>, Record<string, never>>>(
+  definition: Omit<Operation, "handler" | "input" | "output" | "method" | "path"> & { method: M; path: P; input?: S; output: O; handler: (ctx: OpContext<z.output<S>>) => Promise<Answer<O>> },
+): TypedOperation<M, P, S, O> {
+  return definition as unknown as TypedOperation<M, P, S, O>;
 }

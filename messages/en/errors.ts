@@ -1,5 +1,6 @@
 /** Every refusal a member can see. Keys are used by DomainError. */
 const errors = {
+  not_open: "MAD. is not open yet. Please come back soon.",
   unexpected: "Something went wrong on our side. Try again in a moment.",
 
   // Access

@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, inArray, isNull, ne, or, sql } from "drizzle
 import type { PgSelect } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { abuseReports, agencyProfiles, agencyReviews, files, guardianRelationships, modelProfiles, modelReviews, reviewAppeals, reviewDisputes, reviewEvidence, users } from "@/lib/db/schema";
@@ -253,7 +254,7 @@ export const ABUSE_CATEGORIES = ["inaccurate", "personal_information", "harassme
 
 export const caseOperations = [
   op({
-    method: "POST", path: "/reviews/:type/:id/disputes", tag: "Disputes", summary: "Dispute a review about you or your agency. Free of charge", auth: "user",
+    method: "POST", path: "/reviews/:type/:id/disputes", tag: "Disputes", summary: "Dispute a review about you or your agency. Free of charge", auth: "user", output: dto.createdDto,
     input: z.object({ reason: f.choice(DISPUTE_REASONS), statement: f.text(3000, 20), files: f.files.default([]) }), limit: { max: 20, windowSeconds: 86_400 },
     handler: ({ db, actor, params, input }) => {
       if (!REVIEW_TYPES.includes(params.type as ReviewType)) throw new DomainError("not_found");
@@ -261,7 +262,7 @@ export const caseOperations = [
     },
   }),
   op({
-    method: "POST", path: "/disputes/:id/evidence", tag: "Disputes", summary: "Add private evidence to an open dispute", auth: "user", input: z.object({ files: f.requiredFiles }),
+    method: "POST", path: "/disputes/:id/evidence", tag: "Disputes", summary: "Add private evidence to an open dispute", auth: "user", output: dto.emptyDto, input: z.object({ files: f.requiredFiles }),
     handler: async ({ db, actor, params, input }) => {
       const evidence = await ownFiles(db, actor.userId, input.files, "dispute");
       await db.transaction(async (tx) => {
@@ -274,11 +275,11 @@ export const caseOperations = [
     },
   }),
   op({
-    method: "POST", path: "/disputes/:id/appeals", tag: "Disputes", summary: "Appeal a decision. Someone else reviews it", auth: "user", input: z.object({ grounds: f.text(3000, 20), files: f.files.default([]) }),
+    method: "POST", path: "/disputes/:id/appeals", tag: "Disputes", summary: "Appeal a decision. Someone else reviews it", auth: "user", output: dto.emptyDto, input: z.object({ grounds: f.text(3000, 20), files: f.files.default([]) }),
     handler: ({ db, actor, params, input }) => openAppeal(db, actor, params.id!, input),
   }),
   op({
-    method: "POST", path: "/admin/disputes/:id/start", tag: "Administration", summary: "Take a dispute, and decide whether the review stays visible meanwhile", auth: { staff: "cases" },
+    method: "POST", path: "/admin/disputes/:id/start", tag: "Administration", summary: "Take a dispute, and decide whether the review stays visible meanwhile", auth: { staff: "cases" }, output: dto.emptyDto,
     input: z.object({ hide: z.boolean().default(false), reason: f.optionalText(2000) }),
     handler: ({ db, actor, params, input }) => db.transaction(async (tx) => {
       if (input.hide && !input.reason) throw invalidField("reason", "required");
@@ -292,11 +293,11 @@ export const caseOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/disputes/:id/decide", tag: "Administration", summary: "Decide a dispute, with rationale and policy basis", auth: { staff: "cases" }, input: z.object({ outcome: f.choice(OUTCOMES), ...decision }),
+    method: "POST", path: "/admin/disputes/:id/decide", tag: "Administration", summary: "Decide a dispute, with rationale and policy basis", auth: { staff: "cases" }, output: dto.emptyDto, input: z.object({ outcome: f.choice(OUTCOMES), ...decision }),
     handler: ({ db, actor, params, input }) => decideDispute(db, actor, params.id!, input),
   }),
   op({
-    method: "POST", path: "/admin/appeals/:id/start", tag: "Administration", summary: "Take an appeal", auth: { staff: "cases" }, input: z.object({}),
+    method: "POST", path: "/admin/appeals/:id/start", tag: "Administration", summary: "Take an appeal", auth: { staff: "cases" }, output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => db.transaction(async (tx) => {
       const [appeal] = await tx.select().from(reviewAppeals).where(eq(reviewAppeals.id, params.id!)).for("update").limit(1);
       if (!appeal) throw new DomainError("not_found");
@@ -309,21 +310,21 @@ export const caseOperations = [
     }),
   }),
   op({
-    method: "POST", path: "/admin/appeals/:id/decide", tag: "Administration", summary: "Confirm or overturn a dispute decision", auth: { staff: "cases" },
+    method: "POST", path: "/admin/appeals/:id/decide", tag: "Administration", summary: "Confirm or overturn a dispute decision", auth: { staff: "cases" }, output: dto.emptyDto,
     input: z.object({ outcome: z.enum(["confirmed", "overturned"], { error: f.code("bad_choice") }), newOutcome: f.choice(OUTCOMES).optional().transform((v) => v ?? null), rationale: f.text(3000, 20) }),
     handler: ({ db, actor, params, input }) => decideAppeal(db, actor, params.id!, input),
   }),
   op({
-    method: "POST", path: "/abuse-reports", tag: "Safety", summary: "Report content to moderators", auth: "user", limit: { max: 20, windowSeconds: 86_400 },
+    method: "POST", path: "/abuse-reports", tag: "Safety", summary: "Report content to moderators", auth: "user", output: dto.createdDto, limit: { max: 20, windowSeconds: 86_400 },
     input: z.object({ subjectType: f.choice(ABUSE_SUBJECTS), subjectId: f.uuid, category: f.choice(ABUSE_CATEGORIES), body: f.text(2000, 10) }),
     handler: async ({ db, actor, input }) => {
       const [row] = await db.insert(abuseReports).values({ reporterId: actor.userId, ...input }).returning({ id: abuseReports.id });
       await audit(db, { actorId: actor.userId, action: "abuse.report", entityType: "abuse_report", entityId: row!.id, details: { category: input.category } });
-      return row;
+      return row!;
     },
   }),
   op({
-    method: "POST", path: "/admin/abuse-reports/:id/close", tag: "Administration", summary: "Close an abuse report with the outcome", auth: { staff: "abuse" }, input: z.object({ resolution: f.reason }),
+    method: "POST", path: "/admin/abuse-reports/:id/close", tag: "Administration", summary: "Close an abuse report with the outcome", auth: { staff: "abuse" }, output: dto.emptyDto, input: z.object({ resolution: f.reason }),
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const [closed] = await tx.update(abuseReports).set({ status: "closed", resolution: input.resolution, handledBy: actor.userId, closedAt: new Date() }).where(and(eq(abuseReports.id, params.id!), ne(abuseReports.status, "closed"))).returning();

@@ -1,0 +1,88 @@
+import "server-only";
+import { and, asc, count, desc, eq, ilike, not, sql, type SQL } from "drizzle-orm";
+import { z } from "zod";
+import type { Db } from "@/lib/db";
+import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
+import { authorize, type Actor } from "@/lib/permissions/check";
+import type { Settings } from "./settings";
+
+export const PHOTOGRAPHER_SORTS = ["name", "newest"] as const;
+export const PHOTOGRAPHERS_PER_PAGE = 24;
+
+export const photographerFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  country: z.string().length(2).optional(),
+  city: z.string().trim().max(80).optional(),
+  relationship: z.enum(["verified", "none"]).optional(),
+  visibility: z.enum(["private", "members"]).optional(),
+  sort: z.enum(PHOTOGRAPHER_SORTS).default("name"),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type PhotographerFilter = z.input<typeof photographerFilterSchema>;
+
+export interface PublicPhotographer {
+  userId: string; professionalName: string; country: string; city: string | null; portfolioUrl: string;
+  visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
+}
+
+const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+const verifiedRelationship = sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${photographerProfiles.userId} and r.role = 'photographer' and r.status = 'verified' and r.target_model_id is not null)`;
+
+const memberVisible = and(
+  eq(photographerProfiles.visibility, "members"),
+  sql`exists (select 1 from ${users} u where u.id = ${photographerProfiles.userId} and u.suspended_at is null)`,
+  sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${photographerProfiles.userId} and ur.role = 'photographer' and ur.revoked_at is null)`,
+);
+
+const columns = {
+  userId: photographerProfiles.userId,
+  professionalName: photographerProfiles.professionalName,
+  country: photographerProfiles.country,
+  city: photographerProfiles.city,
+  portfolioUrl: photographerProfiles.portfolioUrl,
+  visibility: photographerProfiles.visibility,
+  createdAt: photographerProfiles.createdAt,
+  hasVerifiedRelationship: sql<boolean>`${verifiedRelationship}`,
+};
+
+function filterConditions(filter: PhotographerFilter): Array<SQL | undefined> {
+  return [
+    filter.q ? ilike(photographerProfiles.professionalName, like(filter.q)) : undefined,
+    filter.country ? eq(photographerProfiles.country, filter.country) : undefined,
+    filter.city ? ilike(photographerProfiles.city, like(filter.city)) : undefined,
+    filter.relationship ? (filter.relationship === "verified" ? verifiedRelationship : not(verifiedRelationship)) : undefined,
+  ];
+}
+
+function orderBy(filter: PhotographerFilter): SQL[] {
+  const sort = filter.sort ?? "name";
+  return sort === "newest" ? [desc(photographerProfiles.createdAt), asc(photographerProfiles.professionalName)] : [asc(photographerProfiles.professionalName), asc(photographerProfiles.userId)];
+}
+
+async function page(db: Db, where: SQL | undefined, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
+  const current = typeof filter.page === "number" ? filter.page : 1;
+  const [rows, [total]] = await Promise.all([
+    db.select(columns).from(photographerProfiles).where(where).orderBy(...orderBy(filter)).limit(PHOTOGRAPHERS_PER_PAGE).offset((current - 1) * PHOTOGRAPHERS_PER_PAGE),
+    db.select({ n: count() }).from(photographerProfiles).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
+}
+
+export async function searchPhotographers(db: Db, actor: Actor, settings: Settings, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
+  authorize(actor, "browse_photographers", settings);
+  return page(db, and(memberVisible, ...filterConditions(filter)), filter);
+}
+
+export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
+  const conditions = [...filterConditions(filter), filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined];
+  return page(db, and(...conditions), filter);
+}
+
+export async function listedPhotographerCountries(db: Db): Promise<string[]> {
+  return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles).where(memberVisible)).map((row) => row.country);
+}
+
+export async function photographerCountriesForStaff(db: Db): Promise<string[]> {
+  return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles)).map((row) => row.country);
+}

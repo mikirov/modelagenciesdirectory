@@ -2,7 +2,7 @@ const publicPages = {
   home: {
     metaTitle: "Model agency reviews, checked against evidence",
     metaDescription: "Research modelling agencies before you sign, travel or accept a placement. MAD. is an independent directory with evidence-checked reviews by models and agencies.",
-    title: "Know the agency before you sign",
+    title: "Transparency for fashion industry professionals",
     intro: "MAD. is an independent directory of modelling agencies. Every review is checked against evidence before anyone reads it.",
     searchLabel: "Find an agency by name or city",
     searchPlaceholder: "Agency or city",

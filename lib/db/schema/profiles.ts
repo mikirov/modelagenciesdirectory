@@ -99,8 +99,9 @@ export const photographerProfiles = pgTable("photographer_profiles", {
   country: text("country").notNull(),
   city: text("city"),
   portfolioUrl: text("portfolio_url").notNull(),
+  visibility: e.profileVisibility("visibility").notNull().default("members"),
   createdAt: createdAt(),
-});
+}, (t) => [index("photographer_profiles_visibility_idx").on(t.visibility, t.professionalName)]);
 
 export const brandClientProfiles = pgTable("brand_client_profiles", {
   userId: text("user_id").primaryKey().references((): AnyPgColumn => users.id),

@@ -1,0 +1,2 @@
+ALTER TABLE "photographer_profiles" ADD COLUMN "visibility" "profile_visibility" DEFAULT 'members' NOT NULL;--> statement-breakpoint
+CREATE INDEX "photographer_profiles_visibility_idx" ON "photographer_profiles" USING btree ("visibility","professional_name");

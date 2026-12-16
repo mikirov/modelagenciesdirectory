@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { sampleAgency } from "./fixtures";
 import { newVisitor } from "./helpers";
 
-const PAGES = ["/", "/apply", "/apply/freelance_model", "/apply/photographer", "/apply/brand_client", "/agencies", "/how-it-works", "/membership", "/withdraw", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency", "/legal/privacy", "/sign-in", "/sign-up", "/forgot-password", "/no-such-page"];
+const PAGES = ["/", "/apply", "/apply/freelance_model", "/apply/photographer", "/apply/brand_client", "/agencies", "/models", "/photographers", "/brands", "/how-it-works", "/membership", "/withdraw", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency", "/legal/privacy", "/sign-in", "/sign-up", "/forgot-password", "/no-such-page"];
 
 async function problems(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
@@ -41,17 +41,18 @@ test("the phone menu works with the keyboard", async ({ browser }) => {
   await expect(menu).toBeFocused();
 });
 
-test("phone filters are folded, and searching keeps them", async ({ browser }) => {
+test("the public directory searches by name and country", async ({ browser }) => {
   const agency = await sampleAgency();
   const page = await (await newVisitor(browser, { viewport: { width: 360, height: 740 } })).newPage();
   await page.goto("/agencies");
-  await expect(page.getByLabel("Country")).toBeHidden();
-  await page.getByText("Filters and order").click();
+  await expect(page.getByLabel("Country")).toBeVisible();
+  await expect(page.getByText("Filters and order")).toHaveCount(0);
   await page.getByLabel("Country").selectOption("IT");
-  await page.getByLabel("Agency or city").fill(agency.name);
+  await page.getByLabel("Name").fill(agency.name);
   await page.getByRole("button", { name: "Search" }).click();
-  await expect(page.getByRole("status")).toHaveText("1 agency");
+  await expect(page.getByRole("status")).toHaveText("1 result");
   await expect(page.getByLabel("Country")).toHaveValue("IT");
+  await expect(page.getByLabel("Name")).toHaveValue(agency.name);
 });
 
 test("a local address stays out of search engines, and private areas send their own refusal", async ({ request }) => {

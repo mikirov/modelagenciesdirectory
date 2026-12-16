@@ -13,6 +13,7 @@ const member = {
     title: "Home",
     hello: "Welcome, {name}",
     roles: "{roles}",
+    applyMore: "Apply for another account type",
     steps: "Next",
     noSteps: "Nothing is waiting for you.",
     suspendedTitle: "This account is suspended",

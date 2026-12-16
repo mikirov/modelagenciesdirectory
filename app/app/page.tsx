@@ -27,7 +27,7 @@ export default async function MemberHome() {
   if (actor.roles.length === 0 && applications.length === 0 && wards.length === 0 && actor.staffRoles.length === 0 && !actor.suspended) redirect("/app/apply");
   const verified = wards.filter((ward) => ward.relationship.status === "verified");
   const steps = await nextSteps(db, actor, settings, verified.flatMap((ward) => (ward.profile ? [ward.profile.id] : [])));
-  const header = <PageHeader title={t("hello", { name: actor.name })} intro={actor.roles.length ? t("roles", { roles: actor.roles.map((role) => labels(`role.${role}`)).join(", ") }) : undefined} actions={<ButtonLink variant="secondary" href="/agencies">{site("nav.directory")}</ButtonLink>} />;
+  const header = <PageHeader title={t("hello", { name: actor.name })} intro={actor.roles.length ? t("roles", { roles: actor.roles.map((role) => labels(`role.${role}`)).join(", ") }) : undefined} actions={<><ButtonLink variant="secondary" href="/agencies">{site("nav.directory")}</ButtonLink><ButtonLink variant="secondary" href="/app/apply">{t("applyMore")}</ButtonLink></>} />;
 
   if (actor.suspended) return <>{header}<Notice tone="negative" title={t("suspendedTitle")}>{t("suspended")} {process.env.SUPPORT_EMAIL ? t("suspendedContact", { email: process.env.SUPPORT_EMAIL }) : null}</Notice></>;
 

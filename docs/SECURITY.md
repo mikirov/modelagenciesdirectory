@@ -24,6 +24,13 @@ How the site protects accounts, files and decisions. To report a problem, write 
 - A link to a private file works for 60 seconds, for one person, and the permission is checked again when it opens.
 - Evidence is seen by its owner and the staff who need it for a decision. It is never shown to the other side.
 
+## What reaches the browser
+
+- Every API answer passes through a declared type in `lib/api/dto.ts`. A field that is not listed there is removed, and an answer of the wrong shape is withheld.
+- Code that reads keys or the database is marked `server-only`, so a build that tried to send it to the browser would fail.
+- `tests/e2e/exposure.spec.ts` plants fake secrets and private details, then searches every file, page and answer that a visitor, a member and a staff member can load.
+- The site sets four cookies and stores nothing else in the browser. `tests/e2e/policies.spec.ts` compares them with the cookie policy.
+
 ## Records
 
 - Decisions, submitted report versions and the audit log cannot be changed or deleted. The database itself refuses.

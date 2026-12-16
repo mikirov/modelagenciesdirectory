@@ -28,7 +28,9 @@ In **Settings > Environment Variables**. Give each value to Production or Previe
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | See step 4 |
 | `SMTP_*`, `MAIL_FROM` | Your email provider |
 | `SITE_URL` | `https://YOUR-DOMAIN`. Production only, once the domain is connected |
-| `GOOGLE_*`, `APPLE_*` | Optional, see [SIGN-IN.md](SIGN-IN.md) |
+| `SUPPORT_EMAIL` | The address people and authorities can write to. Shown in the policies |
+| `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. The code from the "HTML tag" method in each tool |
+| `GOOGLE_CLIENT_*`, `APPLE_*` | Optional, see [SIGN-IN.md](SIGN-IN.md) |
 
 **Store `FILE_ENCRYPTION_KEY` in a password manager as well.** If it is lost, no uploaded file can be opened again.
 

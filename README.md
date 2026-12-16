@@ -38,7 +38,7 @@ To open `/admin`: register, confirm the address, run `bun run admin:grant you@ex
 | `app/` | Pages. `(public)`, `(auth)`, `app` for members, `admin` for staff |
 | `lib/domain/` | The rules, one file per subject. Every write is an operation declared here |
 | `lib/permissions/` | The permission matrix and the checks that read it |
-| `lib/api/` | Serves the operations under `/api/v1`. Described at `/api/v1/openapi.json` |
+| `lib/api/` | Serves the operations under `/api/v1`. Requests and answers are typed in `lib/api/dto.ts` and `lib/api/types.ts`, and described at `/api/v1/openapi.json` |
 | `messages/en/` | All interface text |
 | `content/` | Guides and policy drafts |
 | `drizzle/` | Database migrations |

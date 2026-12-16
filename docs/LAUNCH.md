@@ -3,7 +3,10 @@
 ## Before opening registration
 
 **Legal**
-- [ ] A lawyer reviews all policies in `content/legal.ts`. They are drafts, and the site says so.
+- [ ] A lawyer reviews all eight policies in `content/legal.ts`. They describe what the software does and are marked as drafts. Open facts are in square brackets.
+- [ ] Set `SUPPORT_EMAIL`. It is the contact address in every policy, also for authorities and people without an account.
+- [ ] **Online withdrawal function.** Since 19 June 2026, EU rules require one for consumer contracts concluded online (Article 11a of Directive 2011/83/EU). The site does not have it yet. A lawyer should confirm how it applies before you sell memberships to consumers.
+- [ ] Policies stay out of search engines until one is published in Admin > Policies as reviewed by a lawyer.
 - [ ] Fill in the legal entity, address, registration number and contact details.
 - [ ] Decide how long evidence and accounts of former members are kept.
 - [ ] Decide on refunds, tax and the right of withdrawal.
@@ -24,7 +27,7 @@
 - [ ] Email domain verified with SPF, DKIM and DMARC, and one message received
 - [ ] Two super administrators with two-factor sign-in
 - [ ] An uptime monitor on `/api/health`
-- [ ] Domain connected, `SITE_URL` set, sitemap submitted
+- [ ] Domain connected, `SITE_URL` set, site verified in Google Search Console and Bing Webmaster Tools (`GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION`), sitemap submitted
 - [ ] Official Google and Apple button artwork added, if those are used
 - [ ] Tested on a real iPhone and a real Android phone, and with a screen reader
 

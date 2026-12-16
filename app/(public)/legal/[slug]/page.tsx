@@ -47,7 +47,7 @@ export default async function LegalPage({ params }: Props) {
           {row?.legallyReviewed ? null : <Notice tone="caution">{t("draft")}</Notice>}
           <p className="mt-6 text-sm text-soft">{row?.publishedAt ? t("updated", { version: row.version, date: format.date(row.publishedAt) }) : t("draftVersion")}</p>
           <details className="mt-6 border-y border-line py-1 lg:hidden">
-            <summary className="flex min-h-11 items-center font-medium">{t("contents")}</summary>
+            <summary className="link inline-flex min-h-11 items-center">{t("contents")}</summary>
             <nav aria-label={t("contents")} className="pb-4">{contents}</nav>
           </details>
           <PolicyText text={text} className="mt-8 !max-w-none" />

@@ -92,7 +92,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
       <OfflineNotice text={m("offline")} />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
-          <Link href="/app" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
+          <Link href="/agencies" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
           {/* Below lg the tab bar has both of these. */}
           <div className="flex items-center gap-6">
             <Link href="/app/notifications" className="hidden min-h-11 items-center gap-2 lg:flex" aria-label={unreadCount > 0 ? t("unread", { count: unreadCount }) : t("notifications")}>

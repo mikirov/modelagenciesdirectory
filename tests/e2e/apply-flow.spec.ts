@@ -71,7 +71,7 @@ test("header and membership apply links point at the role-first flow", async ({ 
   const page = await (await newVisitor(browser)).newPage();
   await page.goto("/membership");
   await expect(page.getByRole("link", { name: "Apply as freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Apply", exact: true })).toHaveAttribute("href", "/apply");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in or apply", exact: true })).toHaveAttribute("href", "/auth");
 });
 
 test("the in-app chooser groups roles by application type", async ({ browser }) => {

@@ -25,6 +25,32 @@ for (const theme of ["light", "dark"]) {
   });
 }
 
+test("the signed-out header has a single auth action and a logo that opens the directory", async ({ browser }) => {
+  const desktop = await (await newVisitor(browser)).newPage();
+  await desktop.goto("/");
+  const desktopHeader = desktop.getByRole("banner");
+  await expect(desktopHeader.getByRole("link", { name: "MAD. Model Agencies Directory", exact: true })).toHaveAttribute("href", "/agencies");
+  await expect(desktopHeader.getByRole("link", { name: "Sign in or apply", exact: true })).toHaveAttribute("href", "/auth");
+  await expect(desktopHeader.getByRole("link", { name: "Sign in or apply", exact: true })).toHaveCount(1);
+  await expect(desktopHeader.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  await expect(desktopHeader.getByRole("link", { name: "Apply", exact: true })).toHaveCount(0);
+
+  const phone = await (await newVisitor(browser, { viewport: { width: 360, height: 740 } })).newPage();
+  await phone.goto("/");
+  const phoneHeader = phone.getByRole("banner");
+  await expect(phoneHeader.getByRole("link", { name: "MAD. Model Agencies Directory", exact: true })).toHaveAttribute("href", "/agencies");
+  await expect(phoneHeader.getByRole("link", { name: "Sign in or apply", exact: true })).toHaveAttribute("href", "/auth");
+  await expect(phoneHeader.getByRole("link", { name: "Sign in or apply", exact: true })).toHaveCount(1);
+  await expect(phoneHeader.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  await expect(phoneHeader.getByRole("link", { name: "Apply", exact: true })).toHaveCount(0);
+  await phone.getByRole("button", { name: "Menu" }).click();
+  const dialog = phone.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Sign in or apply", exact: true })).toHaveAttribute("href", "/auth");
+  await expect(dialog.getByRole("link", { name: "Sign in or apply", exact: true })).toHaveCount(1);
+  await expect(dialog.getByRole("link", { name: "Sign in", exact: true })).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Apply", exact: true })).toHaveCount(0);
+});
+
 test("the phone menu works with the keyboard", async ({ browser }) => {
   const page = await (await newVisitor(browser, { viewport: { width: 360, height: 740 } })).newPage();
   await page.goto("/");

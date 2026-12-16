@@ -3,7 +3,6 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
-import { UserIcon } from "@/components/ui/icons";
 import { Mark, WideMark } from "./logo";
 import { NavDrawer } from "./nav-drawer";
 import { ThemeSwitch, type Theme } from "./theme-switch";
@@ -19,15 +18,12 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
   ];
   const account = signedIn
     ? [{ href: "/app", label: t("nav.member") }]
-    : [
-        { href: "/sign-in", label: t("nav.signIn") },
-        { href: "/apply", label: t("nav.apply") },
-      ];
+    : [{ href: "/auth", label: t("nav.auth") }];
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-ground lg:static">
       <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-8 px-5 py-2.5 md:px-10 lg:py-4">
-        <Link href="/" className="block shrink-0 py-2">
+        <Link href="/agencies" className="block shrink-0 py-2">
           <span className="block xl:hidden"><Mark className="h-7 md:h-8" alt={t("metaTitle")} /></span>
           <span className="hidden xl:block"><WideMark className="h-12" alt={t("metaTitle")} /></span>
         </Link>
@@ -44,14 +40,11 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
           {signedIn ? (
             <ButtonLink href="/app">{t("nav.member")}</ButtonLink>
           ) : (
-            <>
-              <Link href="/sign-in" className="flex items-center gap-2 py-2 decoration-gold underline-offset-8 hover:underline"><UserIcon />{t("nav.signIn")}</Link>
-              <ButtonLink href="/apply">{t("nav.apply")}</ButtonLink>
-            </>
+            <ButtonLink href="/auth">{t("nav.auth")}</ButtonLink>
           )}
         </div>
         <div className="flex items-center gap-5 lg:hidden">
-          <Link href={signedIn ? "/app" : "/apply"} className="flex min-h-11 items-center font-medium underline decoration-gold underline-offset-8">{signedIn ? t("nav.member") : t("nav.apply")}</Link>
+          <Link href={signedIn ? "/app" : "/auth"} className="flex min-h-11 items-center font-medium underline decoration-gold underline-offset-8">{signedIn ? t("nav.member") : t("nav.auth")}</Link>
           <NavDrawer
             groups={[{ items: [{ href: "/", label: t("nav.home") }, ...links, { href: "/guides", label: t("nav.guides") }] }, { items: account }]}
             labels={{ open: t("nav.menu"), close: t("nav.close"), nav: t("nav.label") }}

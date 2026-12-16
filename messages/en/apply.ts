@@ -1,6 +1,24 @@
 const apply = {
   title: "Apply for membership",
   intro: "Choose the account that matches your work. A person reviews every application. You pay nothing until you are approved.",
+  groups: {
+    model: {
+      title: "Model",
+      intro: "You want to research agencies, read reviews and keep track of bookings and payments.",
+    },
+    agency: {
+      title: "Agency",
+      intro: "You run or represent an agency that works with models.",
+    },
+    photographer: {
+      title: "Photographer",
+      intro: "You work with models and want to document their professional conduct.",
+    },
+    brand: {
+      title: "Brand or client",
+      intro: "You book models for campaigns, shoots or other commercial work.",
+    },
+  },
   choose: {
     freelance_model: "You model without a mother agency and want to research agencies before you sign or travel.",
     represented_model: "You are represented by a mother agency, and want to review agencies and keep track of your bookings and payments.",

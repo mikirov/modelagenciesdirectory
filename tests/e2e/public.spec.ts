@@ -3,7 +3,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { sampleAgency } from "./fixtures";
 import { newVisitor } from "./helpers";
 
-const PAGES = ["/", "/agencies", "/how-it-works", "/membership", "/withdraw", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency", "/legal/privacy", "/sign-in", "/sign-up", "/forgot-password", "/no-such-page"];
+const PAGES = ["/", "/apply", "/agencies", "/how-it-works", "/membership", "/withdraw", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency", "/legal/privacy", "/sign-in", "/sign-up", "/forgot-password", "/no-such-page"];
 
 async function problems(page: Page) {
   const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();

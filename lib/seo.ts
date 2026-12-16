@@ -70,3 +70,7 @@ export const breadcrumbs = (items: Array<{ name: string; path: string }>) => ({
   "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: absolute(item.path) })),
 });
+
+export const webPage = (name: string, description: string, path: string) => ({
+  "@context": "https://schema.org", "@type": "WebPage", name, description, url: absolute(path), inLanguage: "en",
+});

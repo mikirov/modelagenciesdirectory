@@ -26,8 +26,8 @@ In **Settings > Environment Variables**. Give each value to Production or Previe
 | `BETTER_AUTH_SECRET`, `FILE_ENCRYPTION_KEY`, `CRON_SECRET` | `openssl rand -base64 32`, a new one for each |
 | `S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | Railway, the bucket, **Credentials** |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | See step 4 |
-| `SMTP_*` | Your email provider. `SMTP_USER` is the mailbox that signs in, and every message is sent from that address |
-| `MAIL_FROM` | Optional. The display name on messages, such as `MAD.`. An address in it is ignored: mail always comes from `SMTP_USER` |
+| `SMTP_*` | Your email provider's SMTP server and login |
+| `MAIL_FROM` | The name and address messages come from, such as `MAD. <mad@YOUR-DOMAIN>`. Without an address, `SMTP_USER` is used. With Zoho it must be an address of the `SMTP_USER` mailbox; with Brevo, a verified sender or an address on the domain authenticated in Brevo |
 | `SITE_URL` | `https://YOUR-DOMAIN`. Production only, once the domain is connected |
 | `TEAM_EMAIL` | Optional. The team inbox that gets an email for each new or updated application |
 | `SUPPORT_EMAIL` | The address people and authorities can write to. Shown in the policies |

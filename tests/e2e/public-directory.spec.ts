@@ -7,7 +7,7 @@ import { countryName } from "../../lib/domain/countries";
 import {
   grantRole, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sql,
 } from "./fixtures";
-import { newEmail, newVisitor } from "./helpers";
+import { newEmail, newVisitor, register } from "./helpers";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
@@ -107,6 +107,9 @@ test.beforeAll(async () => {
   ];
 });
 
+const CARD_KINDS = { "/agencies": "agency", "/models": "model", "/photographers": "photographer", "/brands": "brand" } as const;
+const cardPath = (directory: string, href: string) => `/og/${CARD_KINDS[directory as keyof typeof CARD_KINDS]}/${href.split("/").pop()}`;
+
 const TABS = [
   { label: "Agencies", path: "/agencies", heading: "Agency directory", metaTitle: "Model agency directory: search by name and country", emptyTitle: "No agency matches this search" },
   { label: "Models", path: "/models", heading: "Model directory", metaTitle: "Model directory: search models by name and country", emptyTitle: "No model matches this search" },
@@ -199,5 +202,117 @@ test("hidden profiles never appear in public lists", async ({ browser }) => {
     await expect(page.getByText(item.emptyTitle)).toBeVisible();
     await expect(page.getByRole("link", { name: new RegExp(item.name) })).toHaveCount(0);
     await expect(page.locator(`a[href="${item.href}"]`)).toHaveCount(0);
+  }
+});
+
+test("summary profiles show only public fields and a sign-in prompt", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const page = await (await newVisitor(browser)).newPage();
+  for (const item of visible) {
+    const response = await page.goto(item.href);
+    expect(response!.status(), item.href).toBe(200);
+    const main = page.locator("main");
+    await expect(page.locator("h1")).toHaveCount(1);
+    await expect(main.getByRole("heading", { level: 1 })).toHaveText(item.name);
+    await expect(main.getByText(countryName(item.country), { exact: true })).toBeVisible();
+    const image = main.locator(`img[src="/api/media/${item.imageId}"]`);
+    await expect(image).toHaveCount(1);
+    await expect(image).toBeVisible();
+    await expect(image).toHaveAttribute("alt", item.name);
+    expect(await image.getAttribute("width")).toMatch(/^\d+$/);
+    expect(await image.getAttribute("height")).toMatch(/^\d+$/);
+    await expect(main.getByText("Full profile for members", { exact: true })).toBeVisible();
+    const cta = main.getByRole("link", { name: "Sign in or apply", exact: true });
+    await expect(cta).toHaveAttribute("href", `/auth?next=${encodeURIComponent(item.href)}`);
+    await expect(main.getByRole("link", { name: "Back to the directory", exact: true })).toHaveAttribute("href", item.path);
+    const html = await (await request.get(item.href)).text();
+    expect(html).toContain(item.name);
+    for (const marker of gated) expect.soft(html, `${item.href} leaked ${marker}`).not.toContain(marker);
+  }
+});
+
+test("signed-in active members are redirected from summary profiles to the member page", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("model-member");
+  await register(page, email);
+  await grantRole(email, "freelance_model");
+  const agency = visible.find((item) => item.path === "/agencies")!;
+  await page.goto(agency.href);
+  await expect(page).toHaveURL((url) => url.pathname === `/app${agency.href}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(agency.name);
+});
+
+test("signed-in accounts without active membership get the matching paywall next step", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const item = visible.find((entry) => entry.path === "/models")!;
+
+  const unpaid = await (await newVisitor(browser)).newPage();
+  const unpaidEmail = newEmail("unpaid");
+  await register(unpaid, unpaidEmail);
+  await sql`insert into user_roles (user_id, role, granted_by) select id, 'freelance_model', 'browser test' from users where email = ${unpaidEmail}`;
+  await unpaid.goto(item.href);
+  await expect(unpaid.getByText("Full profile for members", { exact: true })).toBeVisible();
+  await expect(unpaid.getByRole("link", { name: "View membership", exact: true })).toHaveAttribute("href", "/app/membership");
+
+  const applicant = await (await newVisitor(browser)).newPage();
+  const applicantEmail = newEmail("applicant");
+  await register(applicant, applicantEmail);
+  await sql`insert into applications (user_id, role, status) select id, 'freelance_model', 'submitted' from users where email = ${applicantEmail}`;
+  await applicant.goto(item.href);
+  await expect(applicant.getByRole("link", { name: "View application", exact: true })).toHaveAttribute("href", "/app/application");
+
+  const fresh = await (await newVisitor(browser)).newPage();
+  await register(fresh, newEmail("fresh"));
+  await fresh.goto(item.href);
+  await expect(fresh.getByRole("link", { name: "Apply for membership", exact: true })).toHaveAttribute("href", "/app/apply");
+});
+
+test("summary profile metadata is restricted, noindex and has a unique share card", async ({ browser, request, baseURL }) => {
+  test.setTimeout(120_000);
+  const page = await (await newVisitor(browser, { javaScriptEnabled: false })).newPage();
+  const seen = { title: new Set<string>(), description: new Set<string>(), image: new Set<string>() };
+  for (const item of visible) {
+    expect((await page.goto(item.href))!.status(), item.href).toBe(200);
+    const facts = await page.evaluate(() => {
+      const meta = (name: string) => document.querySelector(`meta[name="${name}"],meta[property="${name}"]`)?.getAttribute("content") ?? "";
+      return {
+        title: document.title, description: meta("description"), canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
+        robots: meta("robots"), image: meta("og:image"), ogTitle: meta("og:title"), alt: meta("og:image:alt"),
+        data: [...document.querySelectorAll('script[type="application/ld+json"]')].map((node) => JSON.parse(node.textContent ?? "{}") as Record<string, unknown>),
+      };
+    });
+    expect(facts.title.endsWith(" | MAD."), `${item.href} title suffix`).toBe(true);
+    expect(facts.title.match(/MAD\./g), `${item.href} title brand count`).toHaveLength(1);
+    expect(facts.title.length, `${item.href} title length`).toBeLessThanOrEqual(75);
+    expect(facts.description.length, `${item.href} description length`).toBeGreaterThanOrEqual(71);
+    expect(facts.description.length, `${item.href} description length`).toBeLessThanOrEqual(170);
+    expect(facts.canonical, item.href).toBe(`${baseURL}${item.href}`);
+    expect(facts.robots, item.href).toContain("noindex");
+    expect(facts.robots, item.href).toContain("follow");
+    expect(facts.ogTitle, item.href).toContain(item.name);
+    expect(facts.image, item.href).toBe(`${baseURL}${cardPath(item.path, item.href)}`);
+    expect(facts.alt, item.href).toContain(item.name);
+    expect(facts.data.length, item.href).toBeGreaterThan(0);
+    for (const data of facts.data) expect(data["@context"], item.href).toBe("https://schema.org");
+    for (const [label, value, set] of [["title", facts.title, seen.title], ["description", facts.description, seen.description], ["image", facts.image, seen.image]] as const) {
+      expect(set.has(value), `${item.href} duplicate ${label}`).toBe(false);
+      set.add(value);
+    }
+    const card = await request.get(cardPath(item.path, item.href));
+    expect([card.status(), card.headers()["content-type"]], `${item.href} share card`).toEqual([200, "image/png"]);
+  }
+  const placeCard = await request.get("/og/place/italy");
+  expect([placeCard.status(), placeCard.headers()["content-type"]], "country share card").toEqual([200, "image/png"]);
+  expect((await request.get("/og/place/italy/milan")).status(), "city share card").toBe(404);
+});
+
+test("hidden and unknown summary profiles return 404", async ({ request }) => {
+  for (const item of hidden) {
+    expect((await request.get(item.href)).status(), item.href).toBe(404);
+    expect((await request.get(cardPath(item.path, item.href))).status(), `${item.href} share card`).toBe(404);
+  }
+  for (const path of ["/agencies/no-such-agency", "/models/no-such-model", `/photographers/${randomUUID()}`, `/brands/${randomUUID()}`, "/og/agency/nothing", "/og/model/nothing", `/og/photographer/${randomUUID()}`, `/og/brand/${randomUUID()}`]) {
+    expect((await request.get(path)).status(), path).toBe(404);
   }
 });

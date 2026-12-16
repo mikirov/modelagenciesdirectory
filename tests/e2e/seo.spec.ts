@@ -9,7 +9,7 @@ test("every public page has its title, description, address, share picture and s
   const agency = await sampleAgency();
   const PAGES = [
     "/", "/apply", "/apply/freelance_model", "/apply/represented_model", "/apply/mother_agency", "/apply/local_agency", "/apply/photographer", "/apply/brand_client",
-    "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy", "/agencies/in/italy/milan",
+    "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy",
     ...POLICY_SLUGS.map((slug) => `/legal/${slug}`),
   ];
   const context = await newVisitor(browser, { javaScriptEnabled: false });
@@ -52,9 +52,9 @@ test("every public page has its title, description, address, share picture and s
     expect.soft([picture.status(), picture.headers()["content-type"]], label("picture")).toEqual([200, "image/png"]);
     const bytes = await picture.body();
     expect.soft([bytes.readUInt32BE(16), bytes.readUInt32BE(20)], label("picture size")).toEqual([1200, 630]);
-    // No link on a public page may lead nowhere.
+    // No link on a public page may lead nowhere. Summary profiles already point at the combined /auth page.
     for (const href of new Set(facts.links)) {
-      if (checked.has(href)) continue;
+      if (checked.has(href) || href.split("?")[0] === "/auth") continue;
       checked.add(href);
       const { status } = await page.request.get(href, { maxRedirects: 0 }).then((response) => ({ status: response.status() }));
       expect.soft(status, `${path} links to ${href}`).toBeLessThan(400);

@@ -5,11 +5,11 @@ Open `/admin`. It needs a staff role and two-factor sign-in. You see only the ar
 | Role | Works on |
 |---|---|
 | Super administrator | Everything, including staff roles, settings, policies and deleting accounts |
-| Membership reviewer | Applications, accounts |
+| Membership reviewer | Applications, accounts, support |
 | Verification reviewer | Guardian checks, agency claims, relationships, campaigns, financial reports |
 | Content moderator | Reviews, replies, abuse reports |
 | Case reviewer | Disputes and appeals |
-| Billing administrator | Memberships and payments |
+| Billing administrator | Memberships, payments, support |
 
 `lib/permissions/check.ts` has the exact list. Give each person the smallest role that covers their work, and have at least two super administrators.
 

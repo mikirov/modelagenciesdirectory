@@ -9,11 +9,11 @@ import {
 } from "@/lib/db/schema";
 import { authorizeReview, type Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, type ReviewStatus } from "./constants";
+import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, REVIEW_STATUSES, type ReviewStatus } from "./constants";
 import { contentFlags, hasContactDetails, mentionsAppearance, normalise } from "./content-check";
 import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
-import { askGuardian, needsGuardian } from "./guardians";
+import { askGuardian, isGuardianOf, needsGuardian } from "./guardians";
 import { notify, notifyAgency, type NotificationType } from "./notify";
 import type { Settings } from "./settings";
 
@@ -91,9 +91,12 @@ export async function notifyTarget(db: Db, review: Pick<ReviewRow, "type" | "tar
 }
 
 /** Staff connected to either side must leave the case to someone else. */
+export async function isInvolvedInReview(db: Db, actor: Actor, review: ReviewRow): Promise<boolean> {
+  if (review.reviewerId === actor.userId || (review.reviewerAgencyId !== null && actor.agencyIds.includes(review.reviewerAgencyId))) return true;
+  return (await speaksForTarget(db, actor, review)) !== "no" || isGuardianOf(db, actor.userId, review.reviewerId);
+}
 export async function refuseIfInvolved(db: Db, actor: Actor, review: ReviewRow): Promise<void> {
-  const involved = review.reviewerId === actor.userId || (review.reviewerAgencyId !== null && actor.agencyIds.includes(review.reviewerAgencyId)) || (await speaksForTarget(db, actor, review)) !== "no";
-  if (involved) throw new DomainError("conflict_of_interest");
+  if (await isInvolvedInReview(db, actor, review)) throw new DomainError("conflict_of_interest");
 }
 
 // --- Writing ----------------------------------------------------------------
@@ -190,7 +193,7 @@ async function amendReview(db: Database, actor: Actor, type: ReviewType, id: str
 }
 
 /** A dispute raised before publication is decided first. */
-async function hasOpenDispute(db: Db, type: ReviewType, id: string): Promise<boolean> {
+export async function hasOpenDispute(db: Db, type: ReviewType, id: string): Promise<boolean> {
   const [row] = await db.select({ id: reviewDisputes.id }).from(reviewDisputes).where(and(eq(type === "agency" ? reviewDisputes.agencyReviewId : reviewDisputes.modelReviewId, id), ne(reviewDisputes.status, "decided"))).limit(1);
   return Boolean(row);
 }
@@ -359,8 +362,10 @@ export async function reviewsAbout(db: Db, actor: Actor, wardModelIds: string[] 
 }
 
 export const REVIEWS_PER_PAGE = 20;
-export async function moderationQueue(db: Db, type: ReviewType, status: ReviewStatus, page: number) {
-  const where = eq(tableOf(type).status, status);
+/** Text that a guardian has not approved yet is nobody else's to read. */
+export const MODERATED_STATUSES = REVIEW_STATUSES.filter((status) => status !== "draft" && status !== "awaiting_guardian");
+export async function moderationQueue(db: Db, type: ReviewType, status: ReviewStatus | undefined, page: number) {
+  const where = status ? eq(tableOf(type).status, status) : inArray(tableOf(type).status, MODERATED_STATUSES);
   const [rows, [total]] = await Promise.all([
     db.select(selection(type)).from(tableOf(type)).where(where).orderBy(asc(tableOf(type).submittedAt)).limit(REVIEWS_PER_PAGE).offset((page - 1) * REVIEWS_PER_PAGE),
     db.select({ n: count() }).from(tableOf(type)).where(where),

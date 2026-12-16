@@ -1,12 +1,12 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import { choice, uuid } from "@/lib/api/fields";
 import type { Db } from "@/lib/db";
 import {
-  agencyProfiles, campaignRecords, fileAccessLog, files, financialEvidence, guardianRelationships, modelProfiles, reviewEvidence,
+  agencyProfiles, campaignRecords, fileAccessLog, files, financialEvidence, guardianRelationships, modelProfiles, reviewEvidence, users,
 } from "@/lib/db/schema";
 import { decryptFile, encryptFile, fileLink } from "@/lib/files/crypto";
 import { cleanUpload, MAX_FILE_BYTES } from "@/lib/files/inspect";
@@ -66,7 +66,27 @@ async function accessBasis(db: Db, actor: Actor, file: FileRow): Promise<string 
   )).limit(1);
   if (guardian) return "guardian";
   const area = STAFF_ACCESS[file.purpose].find((name) => canStaff(actor, name));
-  return area ? `staff:${area}` : null;
+  return area && !(await isStaffConflict(db, actor, file.id)) ? `staff:${area}` : null;
+}
+
+/**
+ * Staff who also represent an agency, or are a model, must not open evidence in
+ * a case about themselves: it would show them who reviewed them.
+ */
+async function isStaffConflict(db: Db, actor: Actor, fileId: string): Promise<boolean> {
+  if (actor.agencyIds.length === 0 && !actor.modelProfileId) return false;
+  const rows = await db.execute<{ agencies: Array<string | null>; model: string | null }>(sql`
+    select array[r.agency_id, r.target_agency_id, ar.agency_id, ar.reviewer_agency_id, mr.reviewer_agency_id]::text[] as agencies, coalesce(r.target_model_id, mr.model_id)::text as model
+    from review_evidence e
+    left join review_appeals a on a.id = e.appeal_id
+    left join review_disputes d on d.id = coalesce(e.dispute_id, a.dispute_id)
+    left join agency_reviews ar on ar.id = coalesce(e.agency_review_id, d.agency_review_id)
+    left join model_reviews mr on mr.id = coalesce(e.model_review_id, d.model_review_id)
+    left join professional_relationships r on r.id = e.relationship_id
+    where e.file_id = ${fileId}
+    union all
+    select array[b.agency_id]::text[], null from financial_evidence f join financial_reports p on p.id = f.report_id join booking_records b on b.id = p.booking_id where f.file_id = ${fileId}`);
+  return rows.some((row) => (actor.modelProfileId !== null && row.model === actor.modelProfileId) || row.agencies.some((id) => id !== null && actor.agencyIds.includes(id)));
 }
 
 export async function readFile(db: Db, file: FileRow): Promise<Buffer> {
@@ -92,8 +112,9 @@ export async function openImage(db: Db, actor: Actor | null, settings: Settings,
     const [agency] = await db.select({ id: agencyProfiles.id }).from(agencyProfiles).where(and(eq(agencyProfiles.logoFileId, fileId), eq(agencyProfiles.listed, true))).limit(1);
     if (agency) return { file, data: await readFile(db, file), isPublic: true };
   } else {
-    const [model] = await db.select({ visibility: modelProfiles.visibility }).from(modelProfiles).where(eq(modelProfiles.profileImageFileId, fileId)).limit(1);
-    if (model?.visibility === "members" && can(actor, "browse_models", settings)) return { file, data: await readFile(db, file), isPublic: false };
+    const [model] = await db.select({ id: modelProfiles.id }).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId))
+      .where(and(eq(modelProfiles.profileImageFileId, fileId), eq(modelProfiles.visibility, "members"), isNull(users.suspendedAt))).limit(1);
+    if (model && can(actor, "browse_models", settings)) return { file, data: await readFile(db, file), isPublic: false };
   }
   if (actor && (await accessBasis(db, actor, file))) return { file, data: await readFile(db, file), isPublic: false };
   return null;

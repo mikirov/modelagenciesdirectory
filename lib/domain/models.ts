@@ -1,15 +1,16 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
-import { brandAssociations, campaignRecords, modelProfiles } from "@/lib/db/schema";
+import { auditLogs, brandAssociations, campaignRecords, files, modelProfiles } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
 import { JOB_CATEGORIES } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
+import { isGuardianOf } from "./guardians";
 import { notify } from "./notify";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
@@ -27,7 +28,8 @@ export interface VisibleModel {
 }
 
 export const MODELS_PER_PAGE = 24;
-const shown = eq(modelProfiles.visibility, "members");
+/** Suspended people disappear from the directory, and come back when the suspension is lifted. */
+const shown = and(eq(modelProfiles.visibility, "members"), sql`exists (select 1 from users where users.id = ${modelProfiles.userId} and users.suspended_at is null)`);
 
 /** Model reviews may be limited to the person they are about. That decision is still open (23.5). */
 export const modelReviewsVisible = (settings: Settings) => settings["visibility.model_reviews"] === "eligible_members";
@@ -61,6 +63,20 @@ export async function provenCampaigns(db: Db, modelId: string) {
     .from(campaignRecords).leftJoin(brandAssociations, eq(brandAssociations.campaignId, campaignRecords.id))
     .where(and(eq(campaignRecords.modelId, modelId), eq(campaignRecords.status, "verified"))).orderBy(desc(campaignRecords.year));
 }
+
+/** Campaigns waiting for a check, with what the member said about naming the brand. */
+export async function campaignQueue(db: Db) {
+  const rows = await db.select({ campaign: campaignRecords, brand: brandAssociations.brandName, model: modelProfiles.professionalName, modelUserId: modelProfiles.userId, fileName: files.originalName }).from(campaignRecords)
+    .innerJoin(modelProfiles, eq(modelProfiles.id, campaignRecords.modelId)).leftJoin(brandAssociations, eq(brandAssociations.campaignId, campaignRecords.id))
+    .leftJoin(files, and(eq(files.id, campaignRecords.evidenceFileId), isNull(files.deletedAt))).where(eq(campaignRecords.status, "pending")).orderBy(asc(campaignRecords.createdAt)).limit(50);
+  const claims = rows.length ? await db.select({ id: auditLogs.entityId, details: auditLogs.details }).from(auditLogs)
+    .where(and(eq(auditLogs.entityType, "campaign"), eq(auditLogs.action, "campaign.submit"), inArray(auditLogs.entityId, rows.map((row) => row.campaign.id)))) : [];
+  return rows.map((row) => ({ ...row, claimsPermission: claims.find((claim) => claim.id === row.campaign.id)?.details.claimsPermission === true }));
+}
+
+/** A model, or the guardian of one, cannot confirm that model's own campaigns. */
+export const isInvolvedInCampaign = async (db: Db, actor: Actor, modelUserId: string): Promise<boolean> =>
+  modelUserId === actor.userId || isGuardianOf(db, actor.userId, modelUserId);
 
 // --- Own profile ------------------------------------------------------------
 
@@ -146,6 +162,8 @@ export const modelOperations = [
         const [done] = await tx.update(campaignRecords).set({ status: input.approve ? "verified" : "rejected", reason: input.reason, decidedBy: actor.userId, decidedAt: new Date() })
           .where(and(eq(campaignRecords.id, params.id!), eq(campaignRecords.status, "pending"))).returning();
         if (!done) throw new DomainError("wrong_state");
+        const [owner] = await tx.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, done.modelId));
+        if (owner && (await isInvolvedInCampaign(tx, actor, owner.userId))) throw new DomainError("conflict_of_interest");
         await tx.update(brandAssociations).set({ permissionConfirmed: input.approve && input.permissionConfirmed }).where(eq(brandAssociations.campaignId, done.id));
         await audit(tx, { actorId: actor.userId, asStaff: true, action: input.approve ? "campaign.verify" : "campaign.reject", entityType: "campaign", entityId: done.id, reason: input.reason });
         return done;

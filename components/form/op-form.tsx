@@ -66,7 +66,8 @@ export function OpForm({
   /** May contain {id}, replaced from the API response. */
   redirectTo?: string;
   draft?: { label: string; success: string };
-  resetOnSuccess?: boolean;
+  /** true starts again from the beginning. A list empties only those fields. */
+  resetOnSuccess?: boolean | string[];
   note?: string;
   /** Sends the browser to `url` from the response, used for hosted checkout. */
   followUrl?: boolean;
@@ -118,7 +119,8 @@ export function OpForm({
     sending.current = false;
     setBusy(null);
     setDone(success ?? t("saved"));
-    if (resetOnSuccess) setValues(initialValues(fields));
+    if (resetOnSuccess === true) setValues(initialValues(fields));
+    else if (resetOnSuccess) setValues((current) => ({ ...current, ...initialValues(fields.filter((field) => resetOnSuccess.includes(field.name))) }));
     router.refresh();
     requestAnimationFrame(() => summary.current?.focus());
   }

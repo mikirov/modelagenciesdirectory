@@ -1,4 +1,5 @@
 import "server-only";
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { platformSettings } from "@/lib/db/schema";
@@ -54,16 +55,18 @@ export async function loadSettings(db: Db): Promise<Settings> {
   return settings as Settings;
 }
 
-export async function saveSetting(db: Db, staffId: string, key: string, value: unknown, reason: string): Promise<void> {
+export async function saveSetting(db: Db, staffId: string, key: string, value: unknown, reason: string, details: Record<string, unknown> = {}): Promise<void> {
   const definition = SETTINGS[key as SettingKey];
   if (!definition) throw new DomainError("not_found");
   const parsed = definition.schema.safeParse(value);
   if (!parsed.success) throw invalidField("value", "bad_choice");
+  // "Not decided" is stored as a JSON null. A plain null would be an empty column, which the table refuses.
+  const stored = parsed.data === null ? sql`'null'::jsonb` : (parsed.data as object);
   await db
     .insert(platformSettings)
-    .values({ key, value: parsed.data as object, updatedBy: staffId })
-    .onConflictDoUpdate({ target: platformSettings.key, set: { value: parsed.data as object, updatedBy: staffId, updatedAt: new Date() } });
-  await audit(db, { actorId: staffId, asStaff: true, action: "settings.update", entityType: "setting", entityId: key, reason, details: { value: parsed.data } });
+    .values({ key, value: stored, updatedBy: staffId })
+    .onConflictDoUpdate({ target: platformSettings.key, set: { value: stored, updatedBy: staffId, updatedAt: new Date() } });
+  await audit(db, { actorId: staffId, asStaff: true, action: "settings.update", entityType: "setting", entityId: key, reason, details: { value: parsed.data, ...details } });
 }
 
 export const priceOf = (settings: Settings, product: Product): number | null => settings[`pricing.${product}`];

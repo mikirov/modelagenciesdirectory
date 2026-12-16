@@ -10,6 +10,10 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   conflict: 409,
   already_exists: 409,
   wrong_state: 409,
+  has_staff_role: 409,
+  last_super_admin: 409,
+  draft_exists: 409,
+  policy_published: 409,
 };
 
 /** A refusal with a code the interface can translate. Anything else is a bug. */

@@ -157,6 +157,13 @@ async function decideApproval(db: Database, actor: Actor, approvalId: string, ap
   await notify(db, { userId: relationship.minorUserId, type: "guardian_approval_decided", href });
 }
 
+/** Guardians are part of everything that concerns the young member they speak for. */
+export async function isGuardianOf(db: Db, guardianUserId: string, minorUserId: string): Promise<boolean> {
+  const [row] = await db.select({ id: guardianRelationships.id }).from(guardianRelationships)
+    .where(and(eq(guardianRelationships.guardianUserId, guardianUserId), eq(guardianRelationships.minorUserId, minorUserId), inArray(guardianRelationships.status, ["consented", "verified"]))).limit(1);
+  return Boolean(row);
+}
+
 export const guardianOperations = [
   op({
     method: "POST", path: "/guardian/invitations/:token/consent", tag: "Guardians", summary: "Give consent as parent or legal guardian", auth: "user",
@@ -226,7 +233,12 @@ export const guardianOperations = [
         await tx.update(guardianRelationships).set({ status: "withdrawn", withdrawnAt: new Date() }).where(eq(guardianRelationships.id, relationship.id));
         await tx.insert(guardianConsents).values(CONSENT_TYPES.map((type) => ({ guardianRelationshipId: relationship.id, type, granted: false, recordedBy: actor.userId })));
         await tx.update(guardianApprovals).set({ status: "declined", decidedAt: new Date() }).where(and(eq(guardianApprovals.guardianRelationshipId, relationship.id), eq(guardianApprovals.status, "pending")));
-        await tx.update(modelProfiles).set({ visibility: "private" }).where(eq(modelProfiles.userId, relationship.minorUserId));
+        // Nobody is left to approve what was waiting, so it must not wait for ever.
+        const minor = relationship.minorUserId;
+        await tx.update(professionalRelationships).set({ status: "rejected" }).where(and(eq(professionalRelationships.userId, minor), eq(professionalRelationships.status, "awaiting_guardian")));
+        await tx.update(agencyReviews).set({ status: "withdrawn" }).where(and(eq(agencyReviews.reviewerId, minor), eq(agencyReviews.status, "awaiting_guardian")));
+        await tx.update(financialReports).set({ status: "draft" }).where(and(eq(financialReports.userId, minor), eq(financialReports.status, "awaiting_guardian")));
+        await tx.update(modelProfiles).set({ visibility: "private" }).where(eq(modelProfiles.userId, minor));
         const open = await tx.select().from(applications).where(and(eq(applications.userId, relationship.minorUserId), inArray(applications.status, ["submitted", "under_review", "info_requested"])));
         for (const application of open) await moveApplication(tx, application, "withdrawn", { actorId: actor.userId });
         await audit(tx, { actorId: actor.userId, action: "guardian.withdraw", entityType: "guardian_relationship", entityId: relationship.id, reason: input.reason });

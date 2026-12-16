@@ -9,7 +9,7 @@ import { absolute } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const pages: MetadataRoute.Sitemap = ["/", ...(isConfigured() ? ["/agencies"] : []), "/how-it-works", "/membership", "/trust", "/about", "/guides"].map((path) => ({ url: absolute(path) }));
+  const pages: MetadataRoute.Sitemap = ["/", ...(isConfigured() ? ["/agencies"] : []), "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw"].map((path) => ({ url: absolute(path) }));
   const articles = guides.map((guide) => ({ url: absolute(`/guides/${guide.slug}`), lastModified: guide.updated }));
   if (!isConfigured()) return [...pages, ...articles];
   const [agencies, countries] = await Promise.all([indexedAgencies(getDb()), listedPlaces(getDb())]);

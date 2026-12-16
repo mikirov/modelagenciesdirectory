@@ -37,6 +37,9 @@ const admin = {
     title: "Billing", intro: "Memberships as the payment provider reports them. This area has no access to reviews or moderation.", product: "Membership", period: "Period ends", sync: "Refresh", cancel: "Cancel at period end",
     cancelTitle: "Cancel at the end of the paid period?", cancelBody: "The member keeps access until then.", refund: "Refund and end", refundTitle: "Refund the latest payment in full?", refundBody: "The money goes back to the original card and access ends now. This cannot be undone.",
     ending: "Cancelled, still running", member: "Member",
+    withdrawals: "Withdrawals to refund", withdrawalsIntro: "Received through the online withdrawal page. Refund the payment and end the membership within 14 days of the date received, then mark it handled.",
+    noWithdrawals: "No withdrawals are waiting.", received: "Received", deadline: "Refund by", statement: "Statement", account: "Account", linked: "Linked to an account", notLinked: "No account found for this address",
+    confirmation: "Confirmation", sent: "Sent", notSent: "Not sent", resend: "Send again", handled: "Mark handled", handledTitle: "Mark this withdrawal as handled?", handledBody: "Do this after the refund. Note what was refunded and which membership ended.",
   },
   relationships: {
     title: "Relationships and campaigns", intro: "Confirm that the work really happened. Ask for more evidence rather than guessing.", from: "Submitted by", as: "Acting as", target: "About", kind: "Kind of work", period: "Period", description: "Description",

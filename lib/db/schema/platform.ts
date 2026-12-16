@@ -1,4 +1,4 @@
-import { bigint, boolean, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import * as e from "./enums";
 import { users, applications, guardianRelationships } from "./accounts";
 import { agencyClaims } from "./profiles";
@@ -92,6 +92,26 @@ export const subscriptionRecords = pgTable("subscription_records", {
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [index("subscription_records_membership_idx").on(t.membershipId)]);
+
+/**
+ * Online withdrawals (EU consumer law, Article 11a of Directive 2011/83/EU).
+ * Kept as received: what the person stated, and when. Staff then refund and end the membership.
+ */
+export const withdrawalRequests = pgTable("withdrawal_requests", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  /** Set when the statement came from a signed-in member or names an account's email address. */
+  userId: text("user_id").references((): AnyPgColumn => users.id),
+  name: text("name").notNull(),
+  accountEmail: text("account_email").notNull(),
+  product: e.product("product"),
+  subscribedOn: date("subscribed_on", { mode: "string" }),
+  /** Where the acknowledgment went. */
+  confirmationEmail: text("confirmation_email").notNull(),
+  acknowledgedAt: at("acknowledged_at"),
+  handledAt: at("handled_at"),
+  handledBy: text("handled_by").references((): AnyPgColumn => users.id),
+  createdAt: createdAt(),
+}, (t) => [index("withdrawal_requests_open_idx").on(t.handledAt, t.createdAt), index("withdrawal_requests_user_idx").on(t.userId)]);
 
 /** Each webhook event is recorded once, which makes repeats harmless. */
 export const stripeEvents = pgTable("stripe_events", {

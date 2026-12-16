@@ -307,11 +307,13 @@ Cancelling does not remove your reviews, change anyone’s score or close your a
 
 If you are a consumer in the European Union, you can withdraw from the agreement within 14 days of subscribing, without giving a reason.
 
-To withdraw, send us a clear statement before the 14 days are over. You can write to {contact}. You may use this text:
+To withdraw, use [Withdraw from contract here](/withdraw). It is linked at the bottom of every page and under Membership, and works without signing in. Enter your name and the email address of the account, then choose Confirm withdrawal here. We send you a confirmation by email at once, with your statement and the date and time we received it.
+
+You can also send us a clear statement in another way before the 14 days are over, for example by writing to {contact}. You may use this text:
 
 “I withdraw from my agreement for a MAD. membership. Subscribed on: … Name: … Email address of the account: … Date: …”
 
-We confirm that we have received it and pay back what you paid, with the same payment method, within 14 days. If you asked us to start at once, we may keep a share for the days until you withdrew. [How the request to start at once is recorded, and the online withdrawal function required since 19 June 2026, to be confirmed.]
+We confirm that we have received it and pay back what you paid, with the same payment method, within 14 days. If you asked us to start at once, we may keep a share for the days until you withdrew. [How the request to start at once is recorded to be confirmed.]
 
 Members who subscribe for their trade or profession, such as agencies, do not have this right by law.
 

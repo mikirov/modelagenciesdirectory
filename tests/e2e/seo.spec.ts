@@ -8,7 +8,7 @@ test("every public page has its title, description, address, share picture and s
   test.setTimeout(120_000);
   const agency = await sampleAgency();
   const PAGES = [
-    "/", "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy", "/agencies/in/italy/milan",
+    "/", "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy", "/agencies/in/italy/milan",
     ...POLICY_SLUGS.map((slug) => `/legal/${slug}`),
   ];
   const context = await newVisitor(browser, { javaScriptEnabled: false });

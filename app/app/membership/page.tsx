@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MembershipCard } from "@/components/site/membership-card";
 import { ButtonLink } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
       </>
     );
   }
+  const withdraw = await getTranslations("public.withdraw");
   const invoices = rows.length > 0 && !actor.isMinor ? await invoicesOf(db, actor.userId) : [];
   return (
     <>
@@ -46,6 +48,8 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
             )}
           </Panel>
         ) : null}
+        {/* The online withdrawal function, reachable from the membership itself (Article 11a). */}
+        {!actor.isMinor ? <p><Link className="link" href="/withdraw">{withdraw("link")}</Link></p> : null}
       </div>
     </>
   );

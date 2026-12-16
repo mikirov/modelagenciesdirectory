@@ -49,6 +49,7 @@ const errors = {
   // State
   conflict: "This was changed by someone else. Reload the page and try again.",
   already_exists: "This has already been submitted.",
+  mail_failed: "The email could not be sent. Try again in a moment.",
   wrong_state: "This is no longer possible because the status has changed. Reload the page.",
 
   // Applications and guardians

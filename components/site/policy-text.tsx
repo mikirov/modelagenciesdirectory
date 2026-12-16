@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 import { policyBlocks } from "@/lib/domain/policies";
 import { slugify } from "@/lib/domain/slug";
@@ -23,15 +24,25 @@ function PolicyTable({ lines }: { lines: string[] }) {
   );
 }
 
-/** Policies are plain text: "## " starts a section, "- " a list item, "| " a table row. */
+/** "[words](/path)" becomes a link. Only addresses on this site, so an edited policy cannot send readers elsewhere. */
+function inline(text: string): ReactNode {
+  const parts = text.split(/(\[[^\]\n]+\]\(\/[\w\-/#]*\))/g);
+  if (parts.length === 1) return text;
+  return parts.map((part, index) => {
+    const link = /^\[([^\]]+)\]\((\/[\w\-/#]*)\)$/.exec(part);
+    return link ? <Link key={index} className="link" href={link[2]!}>{link[1]}</Link> : part;
+  });
+}
+
+/** Policies are plain text: "## " starts a section, "- " a list item, "| " a table row, "[words](/path)" a link. */
 export function PolicyText({ text, level = 2, className = "" }: { text: string; level?: 2 | 3; className?: string }) {
   const Heading = level === 2 ? "h2" : "h3";
   const render = (block: string, index: number): ReactNode => {
     if (block.startsWith("## ")) return <Heading key={index} id={level === 2 ? slugify(block.slice(3)) : undefined} className={level === 2 ? "scroll-mt-20" : "heading text-[1.25rem]"}>{block.slice(3)}</Heading>;
     const lines = block.split("\n");
-    if (lines.every((line) => line.startsWith("- "))) return <ul key={index}>{lines.map((line) => <li key={line}>{line.slice(2)}</li>)}</ul>;
+    if (lines.every((line) => line.startsWith("- "))) return <ul key={index}>{lines.map((line) => <li key={line}>{inline(line.slice(2))}</li>)}</ul>;
     if (lines.length > 1 && lines.every((line) => line.startsWith("|"))) return <PolicyTable key={index} lines={lines} />;
-    return <p key={index} className="whitespace-pre-line break-words">{block}</p>;
+    return <p key={index} className="whitespace-pre-line break-words">{inline(block)}</p>;
   };
   return <div className={`prose-mad ${className}`}>{policyBlocks(text).map(render)}</div>;
 }

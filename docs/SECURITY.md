@@ -9,6 +9,7 @@ How the site protects accounts, files and decisions. To report a problem, write 
 - A membership opens only after a person approved the application **and** Stripe confirmed the payment through a signed message. Returning from the payment page opens nothing.
 - Administration needs a staff role and two-factor sign-in. Each staff role covers only its own areas.
 - Staff cannot decide on their own applications, reviews, reports or agencies.
+- Only three operations work without signing in: reading the directory, one agency, and the online withdrawal (`POST /withdrawals`, which the law requires to work without account access). It allows 5 per hour from one address, so it cannot be used to send many emails, and it answers only with a receipt, never with account details. `tests/unit/openapi.test.ts` fails if another public operation appears.
 
 ## Accounts
 

@@ -68,7 +68,7 @@ Add it under **Settings > Domains**, then set `SITE_URL` for Production and depl
 
 ## Backups
 
-- Turn on daily backups for the production database: Railway, the database, **Backups**.
+- Turn on daily backups for the production database: Railway, the database, **Backups**. This needs Railway's Pro plan.
 - Railway buckets have no versions or backups. Files deleted there are gone.
 - Once a quarter, restore a backup into a new database and check that `/api/health` says `ok` against it.
 

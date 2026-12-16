@@ -16,8 +16,9 @@ import { reportOperations } from "@/lib/domain/reports";
 import { reviewOperations } from "@/lib/domain/reviews";
 import { settingOperations } from "@/lib/domain/setting-forms";
 import { supportOperations } from "@/lib/domain/support";
+import { withdrawalOperations } from "@/lib/domain/withdrawals";
 import { compile } from "./dispatch";
 
 /** Not annotated on purpose: lib/api/types.ts reads the exact type of each one. */
-export const operations = [...agencyOperations, ...applicationOperations, ...modelOperations, ...guardianOperations, ...relationshipOperations, ...reviewOperations, ...caseOperations, ...reportOperations, ...insightOperations, ...billingOperations, ...fileOperations, ...accountOperations, ...privacyOperations, ...supportOperations, ...peopleOperations, ...settingOperations, ...policyOperations];
+export const operations = [...agencyOperations, ...applicationOperations, ...modelOperations, ...guardianOperations, ...relationshipOperations, ...reviewOperations, ...caseOperations, ...reportOperations, ...insightOperations, ...billingOperations, ...withdrawalOperations, ...fileOperations, ...accountOperations, ...privacyOperations, ...supportOperations, ...peopleOperations, ...settingOperations, ...policyOperations];
 export const routes = compile(operations);

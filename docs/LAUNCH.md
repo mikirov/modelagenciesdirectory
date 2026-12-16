@@ -5,7 +5,8 @@
 **Legal**
 - [ ] A lawyer reviews all eight policies in `content/legal.ts`. They describe what the software does and are marked as drafts. Open facts are in square brackets.
 - [ ] Set `SUPPORT_EMAIL`. It is the contact address in every policy, also for authorities and people without an account.
-- [ ] **Online withdrawal function.** Since 19 June 2026, EU rules require one for consumer contracts concluded online (Article 11a of Directive 2011/83/EU). The site does not have it yet. A lawyer should confirm how it applies before you sell memberships to consumers.
+- [x] **Online withdrawal function** (Article 11a of Directive 2011/83/EU, since 19 June 2026). `/withdraw` is linked as "Withdraw from contract here" in every footer, on both Membership pages and in the subscription terms. It works without signing in, its only button reads "Confirm withdrawal here", and the acknowledgment email repeats the statement with the date and time. Billing staff see open withdrawals under Administration, Billing, with the 14-day refund date, refund with the existing button and then mark them handled.
+- [ ] A lawyer confirms the wording, and whether your country prescribes its own button labels.
 - [ ] Policies stay out of search engines until one is published in Admin > Policies as reviewed by a lawyer.
 - [ ] Fill in the legal entity, address, registration number and contact details.
 - [ ] Decide how long evidence and accounts of former members are kept.
@@ -21,7 +22,7 @@
 
 **Technical**
 - [ ] Values set in Vercel for Production and Preview ([DEPLOY.md](DEPLOY.md))
-- [ ] Backups on for the production database, and one restore tried
+- [ ] Backups on for the production database, and one restore tried. Railway allows backup schedules only on its Pro plan.
 - [ ] `FILE_ENCRYPTION_KEY` stored in a password manager
 - [ ] Stripe set up, with one real payment and refund tried
 - [ ] Email domain verified with SPF, DKIM and DMARC, and one message received

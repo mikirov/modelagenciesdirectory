@@ -7,3 +7,4 @@ export const mailText = createTranslator({ locale: "en", messages, namespace: "m
 export const notificationText = createTranslator({ locale: "en", messages, namespace: "notifications" });
 export const adminText = createTranslator({ locale: "en", messages, namespace: "admin" });
 export const memberText = createTranslator({ locale: "en", messages, namespace: "member" });
+export const labelText = createTranslator({ locale: "en", messages, namespace: "labels" });

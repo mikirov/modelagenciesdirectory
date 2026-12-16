@@ -18,9 +18,9 @@ export default async function AdminHome() {
       <ul className="max-w-3xl divide-y divide-line border-y border-line">
         {work.map(({ queue, count, oldest }) => (
           <li key={queue}>
-            <Link href={`/admin/${queue}`} className="group flex min-h-16 flex-wrap items-center justify-between gap-x-6 gap-y-1 py-3.5">
+            <Link href={`/admin/${queue}`} className="group flex min-h-16 flex-col justify-center gap-x-6 gap-y-1 py-3.5 sm:flex-row sm:items-center sm:justify-between">
               <span className="heading text-[1.25rem] group-hover:underline group-hover:decoration-gold group-hover:underline-offset-4">{t(`nav.${queue}`)}</span>
-              <span className="figures text-right">
+              <span className="figures sm:text-right">
                 {count > 0 ? <span className="font-medium">{t("home.waiting", { count })}</span> : <span className="text-soft">{p("nothing")}</span>}
                 {oldest ? <span className="block text-sm text-soft">{p("oldest", { date: format.date(oldest) })}</span> : null}
               </span>

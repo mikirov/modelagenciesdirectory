@@ -105,7 +105,8 @@ export const isNeutralSubject = (subject: string) => !REVEALING.test(subject);
 export const settingOperations = [
   op({
     method: "POST", path: "/admin/settings/:key", tag: "Administration", summary: "Change one platform setting. Prices are sent in euros, as text", auth: { staff: "settings" },
-    input: z.object({ value: z.unknown(), reason: f.reason, legalReviewConfirmed: z.boolean().default(false) }),
+    // Forms leave empty answers out, so a missing value means "not decided".
+    input: z.object({ value: z.unknown().optional(), reason: f.reason, legalReviewConfirmed: z.boolean().default(false) }),
     handler: async ({ db, actor, params, input }) => {
       const key = params.key as SettingKey;
       if (!Object.hasOwn(SETTINGS, key)) throw new DomainError("not_found");

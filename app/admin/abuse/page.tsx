@@ -68,7 +68,7 @@ export default async function AbuseReportsPage({ searchParams }: { searchParams:
                     {report.status === "closed" ? (
                       <Notice title={t("resolution")}>{report.resolution}{report.closedAt ? <p className="mt-1 text-sm text-soft">{p("closedBy", { name: names.get(report.handledBy ?? "") ?? "", date: format.dateTime(report.closedAt) })}</p> : null}</Notice>
                     ) : (
-                      <OpButton action={`/api/v1/admin/abuse-reports/${report.id}/close`} label={t("close")} variant="primary" confirm={{ title: t("closeTitle"), body: p("closeBody"), confirmLabel: t("close"), fields: [{ name: "resolution", label: t("resolution"), help: p("resolutionHelp"), type: "textarea", required: true, maxLength: 2000 }] }} />
+                      <div><OpButton action={`/api/v1/admin/abuse-reports/${report.id}/close`} label={t("close")} variant="primary" confirm={{ title: t("closeTitle"), body: p("closeBody"), confirmLabel: t("close"), fields: [{ name: "resolution", label: t("resolution"), help: p("resolutionHelp"), type: "textarea", required: true, maxLength: 2000 }] }} /></div>
                     )}
                   </div>
                 )}

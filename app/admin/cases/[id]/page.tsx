@@ -40,7 +40,7 @@ export default async function CaseDetailPage({ params }: { params: Promise<{ id:
   const names = await namesOf(db, [dispute.openedBy, dispute.assignedTo, dispute.decidedBy, review.reviewerId, ...appeals.flatMap((appeal) => [appeal.openedBy, appeal.decidedBy])]);
   const name = (userId: string | null) => (userId ? (names.get(userId) ?? "") : "");
   const fromReviewer = (userId: string) => reviewer.includes(userId);
-  const rationale: FieldSpec = { name: "rationale", label: t("rationale"), help: `${t("rationaleHelp")} ${common("messageHelp")}`, type: "textarea", rows: 6, required: true, maxLength: 3000 };
+  const rationale: FieldSpec = { name: "rationale", label: t("rationale"), help: t("rationaleHelp"), type: "textarea", rows: 6, required: true, maxLength: 3000 };
   const outcomes = OUTCOMES.map((value) => ({ value, label: labels(`disputeOutcome.${value}`), help: p(`outcomeHelp.${value}`) }));
   const mayHide = review.status === "disputed";
   const evidenceBySide = (files: typeof evidence) => [
@@ -57,13 +57,13 @@ export default async function CaseDetailPage({ params }: { params: Promise<{ id:
 
         {dispute.status === "open" ? (
           <Panel title={t("startTitle")} intro={p("startFirst")}>
-            <OpButton action={`/api/v1/admin/disputes/${id}/start`} label={t("start")} variant="primary" confirm={{
+            <div><OpButton action={`/api/v1/admin/disputes/${id}/start`} label={t("start")} variant="primary" confirm={{
               title: t("startTitle"), body: p("startBody"), confirmLabel: t("start"),
               fields: mayHide ? [
                 { name: "hide", label: t("hide"), help: t("hideHelp"), type: "checkbox" },
                 { name: "reason", label: p("hideReason"), help: p("hideReasonHelp"), type: "textarea", required: true, maxLength: 2000, showWhen: { field: "hide", in: ["true"] } },
               ] : [],
-            }} />
+            }} /></div>
           </Panel>
         ) : null}
 
@@ -88,7 +88,7 @@ export default async function CaseDetailPage({ params }: { params: Promise<{ id:
         ) : null}
 
         {appeals.map((appeal) => (
-          <Panel key={appeal.id} title={p("appealBy", { side: fromReviewer(appeal.openedBy) ? p("reviewer") : p("reviewed") })} actions={<Badge tone={toneOf(appeal.outcome ?? appeal.status)}>{appeal.outcome ? labels(`appealOutcome.${appeal.outcome}`) : labels(`case.${appeal.status}`)}</Badge>}>
+          <Panel key={appeal.id} title={p(fromReviewer(appeal.openedBy) ? "appealReviewer" : "appealReviewed")} actions={<Badge tone={toneOf(appeal.outcome ?? appeal.status)}>{appeal.outcome ? labels(`appealOutcome.${appeal.outcome}`) : labels(`case.${appeal.status}`)}</Badge>}>
             <div className="space-y-6">
               <Details items={[
                 { label: t("openedBy"), value: `${name(appeal.openedBy)}, ${format.dateTime(appeal.createdAt)}` },

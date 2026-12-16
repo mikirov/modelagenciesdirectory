@@ -247,7 +247,8 @@ describe("settings", () => {
     expect(await open("pricing.freelance_model")).toBe(false);
     await set("pricing.photographer", "9.95");
     expect(await open("pricing.photographer")).toBe(false);
-    await set("pricing.photographer", "");
+    // The way the form sends an empty answer: without the field.
+    await call(admin, "POST", "/admin/settings/pricing.photographer", { reason });
     expect(await open("pricing.photographer")).toBe(true);
   });
 });

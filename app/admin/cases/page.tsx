@@ -5,6 +5,7 @@ import { Badge, DataTable, EmptyState, PageHeader, Panel, Tabs } from "@/compone
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb } from "@/lib/db";
 import { caseQueue, CASES_PER_PAGE, decidedCases } from "@/lib/domain/cases";
+import { namesOf } from "@/lib/domain/names";
 import { dateFormat } from "@/lib/i18n/format";
 import type { Actor } from "@/lib/permissions/check";
 import { one, pageOf, type Query } from "@/lib/ui/query";
@@ -28,6 +29,7 @@ async function OpenCases({ actor }: { actor: Actor }) {
   const [t, p, common, labels, format, { disputes, appeals }] = await Promise.all([
     getTranslations("admin.cases"), getTranslations("platform.cases"), getTranslations("admin.common"), getTranslations("labels"), dateFormat(actor), caseQueue(getDb()),
   ]);
+  const names = await namesOf(getDb(), disputes.map((row) => row.dispute.assignedTo));
   if (disputes.length + appeals.length === 0) return <EmptyState title={t("none")} />;
   return (
     <div className="space-y-6">
@@ -37,7 +39,7 @@ async function OpenCases({ actor }: { actor: Actor }) {
             { key: "review", header: t("review"), cell: (row) => <Link className="link font-medium" href={`/admin/cases/${row.dispute.id}`}>{row.title}</Link> },
             { key: "about", header: p("about"), cell: (row) => row.target },
             { key: "status", header: common("status"), cell: (row) => <Badge tone={toneOf(row.dispute.status)}>{labels(`case.${row.dispute.status}`)}</Badge> },
-            { key: "mine", header: p("assigned"), cell: (row) => (row.dispute.assignedTo === actor.userId ? common("assigned") : "") },
+            { key: "mine", header: p("assigned"), cell: (row) => (row.dispute.assignedTo === actor.userId ? common("assigned") : (names.get(row.dispute.assignedTo ?? "") ?? <span className="text-soft">{p("nobody")}</span>)) },
             { key: "at", header: p("opened"), cell: (row) => format.dateTime(row.dispute.createdAt) },
           ]} />
         )}

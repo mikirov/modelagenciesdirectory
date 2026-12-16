@@ -29,7 +29,8 @@ export async function AdminShell({ actor, children }: { actor: Actor; children: 
   ].filter((group) => group.items.length > 0);
   return (
     <div className="min-h-dvh">
-      <header className="bg-ink text-on-ink">
+      {/* Dark in both themes, because the ivory logo is only readable on a dark ground. */}
+      <header className="border-b border-line bg-[#11100f] text-[#f6f2eb]">
         <div className="mx-auto flex max-w-[100rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
           <Link href="/admin" className="flex items-center gap-4 py-1" data-theme="dark">
             <span className="[&_.for-dark]:block [&_.for-light]:hidden"><Mark className="h-6" alt={site("metaTitle")} /></span>

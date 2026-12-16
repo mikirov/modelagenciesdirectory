@@ -306,7 +306,7 @@ export function DataTable<T>({
                 className={`figures flex justify-between gap-6 py-1 align-top md:table-cell md:py-3.5 md:pr-5 md:last:pr-0 ${column.align === "right" ? "md:text-right" : ""}`}
               >
                 <span className="text-sm text-soft md:hidden">{column.header}</span>
-                <span className="min-w-0 text-right md:text-inherit">{column.cell(row)}</span>
+                <span className="min-w-0 text-right md:[text-align:inherit]">{column.cell(row)}</span>
               </td>
             ))}
           </tr>

@@ -18,7 +18,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const detail = await personDetail(getDb(), (await params).id);
   if (!detail) notFound();
   const [t, common, labels, format] = await Promise.all([getTranslations("platform.people"), getTranslations("admin.common"), getTranslations("labels"), dateFormat(actor)]);
-  const { person, roles, staff, applications, memberships, agencies, history } = detail;
+  const { person, photoFileId, roles, staff, applications, memberships, agencies, history } = detail;
   const own = person.id === actor.userId;
   const manageStaff = canStaff(actor, "staff");
   const maySuspend = !own && (manageStaff || staff.length === 0);
@@ -35,7 +35,13 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   return (
     <>
       <PageHeader
-        back={<Link className="link" href="/admin/users">{t("back")}</Link>} title={person.name}
+        back={<Link className="link" href="/admin/users">{t("back")}</Link>}
+        title={(
+          <span className="inline-flex items-center gap-3">
+            {photoFileId ? <img src={`/api/media/${photoFileId}`} alt={person.name} width={56} height={56} loading="lazy" className="size-14 shrink-0 rounded-control bg-sunken object-cover ring-1 ring-line" /> : null}
+            {person.name}
+          </span>
+        )}
         intro={<Badge tone={person.suspendedAt ? "negative" : person.emailVerified ? "positive" : "caution"}>{person.suspendedAt ? t("statuses.suspended") : person.emailVerified ? t("active") : t("statuses.unconfirmed")}</Badge>}
         actions={!maySuspend ? null : person.suspendedAt
           ? <OpButton action={`${path}/restore`} label={t("restore")} variant="primary" confirm={{ title: t("restoreTitle"), body: t("restoreBody"), confirmLabel: t("restore"), fields: [reason] }} />

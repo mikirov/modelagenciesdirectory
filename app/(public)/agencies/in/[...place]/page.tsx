@@ -31,6 +31,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     title: t("title", { place: found.name }), description: t("metaDescription", { count: found.place.count, place: found.name }),
     // Later pages show other agencies, so each is its own address, not a copy of the first. Only the first page carries the place's words.
     path: withQuery(found.path, {}, pageNumber(query) > 1 ? { page: pageNumber(query) } : {}), index: indexable && pageNumber(query) <= 1,
+    keywords: [found.name, found.country.name, "modelling agencies"],
     share: { kind: "place", slug: found.path.replace("/agencies/in/", ""), title: t("title", { place: found.name }) },
   });
 }

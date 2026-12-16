@@ -31,5 +31,6 @@ export const choice = <T extends string>(values: readonly T[]) => z.enum(values 
 export const agree = z.literal(true, { error: code("must_agree") });
 export const uuid = z.uuid(code("not_found"));
 export const files = z.array(z.uuid(code("bad_file"))).max(10, code("bad_file"));
+export const singleFile = z.array(z.uuid(code("bad_file"))).max(1, code("bad_file")).default([]);
 export const requiredFiles = z.array(z.uuid(code("bad_file")), { error: code("files_required") }).min(1, code("files_required")).max(10, code("bad_file"));
 export const reason = text(2000, 10);

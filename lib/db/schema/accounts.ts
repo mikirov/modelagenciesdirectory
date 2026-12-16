@@ -1,6 +1,7 @@
 import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid, date } from "drizzle-orm/pg-core";
 import * as e from "./enums";
 import { agencyProfiles } from "./profiles";
+import { files } from "./platform";
 
 export const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
 export const createdAt = () => at("created_at").notNull().defaultNow();
@@ -100,6 +101,7 @@ export const applications = pgTable("applications", {
   dateOfBirth: date("date_of_birth", { mode: "string" }),
   answers: jsonb("answers").$type<Record<string, unknown>>().notNull().default({}),
   existingAgencyId: uuid("existing_agency_id").references(() => agencyProfiles.id),
+  profileImageFileId: uuid("profile_image_file_id").references(() => files.id),
   assignedTo: text("assigned_to").references(() => users.id),
   submittedAt: at("submitted_at"),
   decidedAt: at("decided_at"),

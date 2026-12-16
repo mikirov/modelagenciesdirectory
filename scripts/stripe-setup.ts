@@ -70,8 +70,12 @@ if (webhookSite) {
   if (existing) {
     await stripe.webhookEndpoints.update(existing.id, { enabled_events: EVENTS });
     console.log(`\nwebhook exists for ${url}. Its signing secret is in the Stripe dashboard.`);
+    if (existing.api_version !== Stripe.API_VERSION) {
+      // Stripe cannot change an endpoint's API version after creation. Payloads must match the SDK's types.
+      console.log(`Its API version is ${existing.api_version ?? "the account default"}, but this SDK expects ${Stripe.API_VERSION}. Create a new endpoint if the event shapes differ.`);
+    }
   } else {
-    const endpoint = await stripe.webhookEndpoints.create({ url, enabled_events: EVENTS, description: "MAD. membership access" });
+    const endpoint = await stripe.webhookEndpoints.create({ url, enabled_events: EVENTS, api_version: Stripe.API_VERSION, description: "MAD. membership access" });
     const line = `STRIPE_WEBHOOK_SECRET=${endpoint.secret}`;
     const file = ".env.local";
     if (existsSync(file) && /^STRIPE_WEBHOOK_SECRET=.+/m.test(readFileSync(file, "utf8"))) {

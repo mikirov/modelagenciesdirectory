@@ -13,7 +13,7 @@ type Props = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const guide = guideBySlug((await params).slug);
-  return guide ? pageMetadata({ title: guide.title, description: guide.description, path: `/guides/${guide.slug}`, type: "article", updated: guide.updated, share: { kind: "guide", slug: guide.slug, title: guide.title } }) : {};
+  return guide ? pageMetadata({ title: guide.title, description: guide.description, path: `/guides/${guide.slug}`, type: "article", updated: guide.updated, keywords: [guide.title, "modelling agency guide"], share: { kind: "guide", slug: guide.slug, title: guide.title } }) : {};
 }
 
 export default async function GuidePage({ params }: Props) {

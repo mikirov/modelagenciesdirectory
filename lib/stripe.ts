@@ -27,11 +27,13 @@ export const setStripe = (next: Stripe | null) => {
   cache.clear();
 };
 
-const OVERRIDES: Partial<Record<Product, string>> = {
+const OVERRIDES: Record<Product, string> = {
   freelance_model: "STRIPE_PRICE_FREELANCE_MODEL",
   represented_model: "STRIPE_PRICE_REPRESENTED_MODEL",
   mother_agency: "STRIPE_PRICE_MOTHER_AGENCY",
   verified_agency: "STRIPE_PRICE_VERIFIED_AGENCY",
+  photographer: "STRIPE_PRICE_PHOTOGRAPHER",
+  brand_client: "STRIPE_PRICE_BRAND_CLIENT",
 };
 
 const cache = new Map<Product, { price: Stripe.Price | null; until: number }>();
@@ -39,13 +41,13 @@ const FRESH_FOR = 5 * 60_000;
 
 async function findPrice(product: Product): Promise<Stripe.Price | null> {
   const stripe = getStripe();
-  const override = OVERRIDES[product] ? process.env[OVERRIDES[product]] : undefined;
+  const override = process.env[OVERRIDES[product]]?.trim() || undefined;
   if (override?.startsWith("price_")) return stripe.prices.retrieve(override);
   if (override?.startsWith("prod_")) {
     const found = await stripe.products.retrieve(override, { expand: ["default_price"] });
     return typeof found.default_price === "object" ? found.default_price : null;
   }
-  return (await stripe.prices.list({ lookup_keys: [lookupKey(product)], active: true, limit: 1 })).data[0] ?? null;
+  return (await stripe.prices.list({ lookup_keys: [override ?? lookupKey(product)], active: true, limit: 1 })).data[0] ?? null;
 }
 
 /** Stripe is asked at most once every five minutes per product, so pages stay fast. */

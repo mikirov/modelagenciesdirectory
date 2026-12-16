@@ -6,7 +6,7 @@ import type { SettingKey } from "@/lib/domain/settings";
  * are defined. Tests check every cell.
  */
 export const CAPABILITIES = [
-  "browse_directory", "read_agency_reviews", "save_and_compare", "browse_models",
+  "browse_directory", "read_agency_reviews", "save_and_compare", "browse_models", "browse_photographers",
   "review_agency", "review_model", "submit_report", "view_insights", "claim_agency",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
@@ -33,6 +33,9 @@ export const MATRIX: Record<Capability, Record<MemberRole, Rule>> = {
     photographer: { setting: "entitlements.photographer.browse" }, brand_client: { setting: "entitlements.brand_client.browse" },
   },
   browse_models: {
+    freelance_model: "no", represented_model: "no", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
+  },
+  browse_photographers: {
     freelance_model: "no", represented_model: "no", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   review_agency: {

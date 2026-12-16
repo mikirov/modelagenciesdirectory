@@ -18,17 +18,23 @@ const card = (share?: ShareCard) => share
   ? { url: absolute(`/og/${share.kind}/${share.slug}`), type: "image/png", ...CARD, alt: `“${share.title}” in black serif letters on ivory, under the MAD. logo` }
   : { url: absolute("/brand/share.png"), type: "image/png", ...CARD, alt: "The MAD. logo: Model Agencies Directory by VÈLISHE Model Management, in black on ivory" };
 
+/** Words that describe the site itself; a page adds its own in front of them. */
+export const DEFAULT_KEYWORDS = [
+  "model agency directory", "modelling agencies", "modeling agencies", "model agency reviews",
+  "modelling agency Bulgaria", "model agencies by country", "MAD.",
+];
+
 /** Title, description, canonical address and sharing details from one place, so they never disagree. */
-export function pageMetadata({ title, description, path, type = "website", index = true, share, updated }: {
-  title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string;
+export function pageMetadata({ title, description, path, type = "website", index = true, share, updated, keywords }: {
+  title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string; keywords?: string[];
 }): Metadata {
   const image = card(share);
   const text = shorten(description);
   return {
-    title, description: text,
+    title, description: text, keywords: [...new Set([...(keywords ?? []), ...DEFAULT_KEYWORDS])],
     alternates: { canonical: path },
     openGraph: {
-      title, description: text, url: path, siteName: "MAD. Model Agencies Directory", locale: "en", images: [image],
+      title, description: text, url: path, siteName: "MAD. Model Agencies Directory", locale: "en_GB", images: [image],
       ...(type === "article" ? { type, ...(updated ? { publishedTime: updated, modifiedTime: updated } : {}) } : { type }),
     },
     twitter: { card: "summary_large_image", title, description: text, images: [{ url: image.url, alt: image.alt }] },

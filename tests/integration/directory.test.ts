@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { AGENCY_DIMENSIONS } from "@/lib/domain/constants";
-import { call, db, makeAgency, makeModel, makeUser, outcome, reset, upload } from "./setup";
+import { AGENCY_DIMENSIONS, MODEL_DIMENSIONS } from "@/lib/domain/constants";
+import { modelReviewsVisible, searchModels, searchModelsForStaff } from "@/lib/domain/models";
+import { loadSettings } from "@/lib/domain/settings";
+import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload } from "./setup";
 
 type Search = { rows: Array<Record<string, unknown> & { id: string; name: string; reputation: { count: number; average: number | null } }>; total: number };
 const search = (query: Record<string, string> = {}) => call<Search>(null, "GET", "/agencies", query);
@@ -13,6 +15,23 @@ async function addReviews(agencyId: string, scores: number[], status: "published
     const [relationship] = await db.insert(schema.professionalRelationships).values({ userId: reviewer, role: "represented_model", targetAgencyId: agencyId, kind: "placement", startedOn: "2026-01-01", description: "Synthetic", status: "verified" }).returning();
     const [review] = await db.insert(schema.agencyReviews).values({ reviewerId: reviewer, reviewerRole: "represented_model", agencyId, relationshipId: relationship!.id, title: "Synthetic", body: "Synthetic", status, publishedAt: new Date() }).returning();
     await db.insert(schema.reviewScores).values(AGENCY_DIMENSIONS.map((dimension) => ({ agencyReviewId: review!.id, dimension, score })));
+  }
+}
+
+async function addCampaign(modelId: string, status: "verified" | "pending") {
+  await db.insert(schema.campaignRecords).values({ modelId, title: "Synthetic campaign", category: "editorial", year: 2026, status });
+}
+
+async function addModelReviews(modelId: string, scores: number[], status: "published" | "submitted" = "published") {
+  for (const score of scores) {
+    const reviewer = await makeUser({ roles: ["photographer"] });
+    const [relationship] = await db.insert(schema.professionalRelationships).values({
+      userId: reviewer, role: "photographer", targetModelId: modelId, kind: "photoshoot", startedOn: "2026-01-01", description: "Synthetic", status: "verified",
+    }).returning();
+    const [review] = await db.insert(schema.modelReviews).values({
+      reviewerId: reviewer, reviewerRole: "photographer", modelId, relationshipId: relationship!.id, title: "Synthetic", body: "Synthetic", status, publishedAt: new Date(),
+    }).returning();
+    await db.insert(schema.reviewScores).values(MODEL_DIMENSIONS.map((dimension) => ({ modelReviewId: review!.id, dimension, score })));
   }
 }
 
@@ -113,5 +132,103 @@ describe("model profiles", () => {
     expect(await modelBySlug(db, agency, settings, hidden.slug)).toBeNull();
     const freelance = await actorFor(await makeUser({ roles: ["freelance_model"] }));
     expect(await outcome(searchModels(db, freelance, settings, { page: 1 }))).toBe("role_not_allowed");
+  });
+
+  test("the city filter never matches a model who hides their city", async () => {
+    const settings = await loadSettings(db);
+    const viewer = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const hidden = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const shown = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    await db.update(schema.modelProfiles).set({ showCity: true }).where(eq(schema.modelProfiles.id, shown.id));
+    const { rows } = await searchModels(db, viewer, settings, { city: "Paris", page: 1 });
+    expect(rows.map((row) => row.id)).toEqual([shown.id]);
+    expect(hidden.showCity).toBe(false);
+  });
+
+  test("verified work ignores pending campaigns", async () => {
+    const settings = await loadSettings(db);
+    const viewer = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const verified = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const pending = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    await addCampaign(verified.id, "verified");
+    await addCampaign(pending.id, "pending");
+    const { rows } = await searchModels(db, viewer, settings, { verifiedWork: "1", page: 1 });
+    expect(rows.map((row) => row.id)).toEqual([verified.id]);
+    expect(rows[0]!.verifiedWork).toBe(true);
+  });
+
+  test("reviewed and reputation are gated by the review-visibility setting", async () => {
+    const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const _other = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    await addModelReviews(model.id, [5, 5, 5]);
+    const viewer = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    await setSetting("visibility.model_reviews", "subject_only");
+    const closed = await loadSettings(db);
+    expect(modelReviewsVisible(closed)).toBe(false);
+    const ignored = await searchModels(db, viewer, closed, { reviewed: "1", page: 1 });
+    expect(ignored.total).toBe(2);
+    const byName = (await searchModels(db, viewer, closed, { sort: "name", page: 1 })).rows.map((row) => row.id);
+    const byReputation = (await searchModels(db, viewer, closed, { sort: "reputation", page: 1 })).rows.map((row) => row.id);
+    expect(byReputation).toEqual(byName);
+    await setSetting("visibility.model_reviews", "eligible_members");
+    const open = await loadSettings(db);
+    const filtered = await searchModels(db, viewer, open, { reviewed: "1", page: 1 });
+    expect(filtered.rows.map((row) => row.id)).toEqual([model.id]);
+  });
+
+  test("staff search includes private and suspended models and filters visibility", async () => {
+    const settings = await loadSettings(db);
+    const listed = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const privateOne = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    await db.update(schema.modelProfiles).set({ visibility: "private" }).where(eq(schema.modelProfiles.id, privateOne.id));
+    const suspendedOwner = await makeUser({ roles: ["represented_model"] });
+    await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, suspendedOwner));
+    await makeModel(suspendedOwner);
+    const all = await searchModelsForStaff(db, settings, { page: 1 });
+    expect(all.total).toBe(3);
+    const onlyPrivate = await searchModelsForStaff(db, settings, { visibility: "private", page: 1 });
+    expect(onlyPrivate.rows.map((row) => row.id)).toEqual([privateOne.id]);
+    expect(all.rows.some((row) => row.id === listed.id && row.suspended === false)).toBe(true);
+  });
+
+  test("staff search matches a model by the owner's email", async () => {
+    const settings = await loadSettings(db);
+    const owner = await makeUser({ roles: ["represented_model"] });
+    const model = await makeModel(owner);
+    await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const [account] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, owner));
+    const found = await searchModelsForStaff(db, settings, { q: account!.email, page: 1 });
+    expect(found.rows.map((row) => row.id)).toEqual([model.id]);
+    expect(found.total).toBe(1);
+  });
+
+  test("staff review filters and reputation ignore the member review-visibility setting", async () => {
+    const reviewed = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    await db.update(schema.modelProfiles).set({ professionalName: "Zeta Model" }).where(eq(schema.modelProfiles.id, reviewed.id));
+    const plain = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    await db.update(schema.modelProfiles).set({ professionalName: "Alpha Model" }).where(eq(schema.modelProfiles.id, plain.id));
+    await addModelReviews(reviewed.id, [5, 5, 5]);
+    await setSetting("visibility.model_reviews", "subject_only");
+    const hidden = await loadSettings(db);
+    const filtered = await searchModelsForStaff(db, hidden, { reviewed: "1", page: 1 });
+    expect(filtered.rows.map((row) => row.id)).toEqual([reviewed.id]);
+    const byReputation = await searchModelsForStaff(db, hidden, { sort: "reputation", page: 1 });
+    expect(byReputation.rows.map((row) => row.id)).toEqual([reviewed.id, plain.id]);
+    expect(byReputation.rows[0]!.reviewCount).toBe(3);
+  });
+
+  test("worked with me matches only the viewer's verified photographer relationships", async () => {
+    const settings = await loadSettings(db);
+    const photographerUser = await makeUser({ roles: ["photographer"] });
+    const viewer = await actorFor(photographerUser);
+    const worked = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const pending = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    for (const [modelId, status] of [[worked.id, "verified"], [pending.id, "pending"]] as const) {
+      await db.insert(schema.professionalRelationships).values({
+        userId: photographerUser, role: "photographer", targetModelId: modelId, kind: "photoshoot", startedOn: "2026-01-01", description: "Synthetic", status,
+      });
+    }
+    const { rows } = await searchModels(db, viewer, settings, { workedWithMe: "1", page: 1 });
+    expect(rows.map((row) => row.id)).toEqual([worked.id]);
   });
 });

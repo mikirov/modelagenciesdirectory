@@ -5,7 +5,7 @@ import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
-import { agencyProfiles, agencyRepresentatives, applications, auditLogs, memberships, modelProfiles, sessions, staffRoles, userRoles, users } from "@/lib/db/schema";
+import { agencyProfiles, agencyRepresentatives, applications, auditLogs, brandClientProfiles, memberships, modelProfiles, photographerProfiles, sessions, staffRoles, userRoles, users } from "@/lib/db/schema";
 import { canStaff, type Actor } from "@/lib/permissions/check";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
@@ -135,6 +135,22 @@ async function standing(db: Db, ids: string[]) {
   return { roles, staff, open, paid };
 }
 
+/** One picture per person, preferring the model profile, then the photographer, then the brand. */
+async function photosOf(db: Db, ids: string[]): Promise<Map<string, string>> {
+  if (ids.length === 0) return new Map();
+  const [models, photographers, brands] = await Promise.all([
+    db.select({ userId: modelProfiles.userId, fileId: modelProfiles.profileImageFileId }).from(modelProfiles)
+      .where(and(inArray(modelProfiles.userId, ids), isNotNull(modelProfiles.profileImageFileId))),
+    db.select({ userId: photographerProfiles.userId, fileId: photographerProfiles.profileImageFileId }).from(photographerProfiles)
+      .where(and(inArray(photographerProfiles.userId, ids), isNotNull(photographerProfiles.profileImageFileId))),
+    db.select({ userId: brandClientProfiles.userId, fileId: brandClientProfiles.profileImageFileId }).from(brandClientProfiles)
+      .where(and(inArray(brandClientProfiles.userId, ids), isNotNull(brandClientProfiles.profileImageFileId))),
+  ]);
+  const photos = new Map<string, string>();
+  for (const row of [...brands, ...photographers, ...models]) if (row.fileId) photos.set(row.userId, row.fileId);
+  return photos;
+}
+
 export async function searchPeople(db: Db, filter: { q?: string; role?: MemberRole; status?: (typeof PEOPLE_FILTERS)[number]; page: number }) {
   const holds = (role: MemberRole) => exists(db.select({ one: sql`1` }).from(userRoles).where(and(eq(userRoles.userId, users.id), eq(userRoles.role, role), isNull(userRoles.revokedAt))));
   const where = and(
@@ -149,11 +165,11 @@ export async function searchPeople(db: Db, filter: { q?: string; role?: MemberRo
       .orderBy(asc(users.name), asc(users.id)).limit(PEOPLE_PER_PAGE).offset((filter.page - 1) * PEOPLE_PER_PAGE),
     db.select({ n: count() }).from(users).where(where),
   ]);
-  const { roles, staff, open, paid } = await standing(db, rows.map((row) => row.id));
+  const [{ roles, staff, open, paid }, photos] = await Promise.all([standing(db, rows.map((row) => row.id)), photosOf(db, rows.map((row) => row.id))]);
   return {
     total: total?.n ?? 0,
     rows: rows.map((row) => ({
-      ...row,
+      ...row, photoFileId: photos.get(row.id) ?? null,
       roles: roles.filter((item) => item.userId === row.id && !item.revokedAt).map((item) => item.role), staffRoles: staff.filter((item) => item.userId === row.id).map((item) => item.role),
       applications: open.filter((item) => item.userId === row.id), memberships: paid.filter((item) => item.userId === row.id),
     })),
@@ -165,14 +181,15 @@ export async function personDetail(db: Db, id: string) {
     id: users.id, name: users.name, email: users.email, emailVerified: users.emailVerified, suspendedAt: users.suspendedAt, createdAt: users.createdAt, twoFactorEnabled: users.twoFactorEnabled,
   }).from(users).where(eq(users.id, id)).limit(1);
   if (!person) return null;
-  const [{ roles, staff, open, paid }, agencies, history] = await Promise.all([
+  const [{ roles, staff, open, paid }, agencies, history, photos] = await Promise.all([
     standing(db, [id]),
     db.select({ id: agencyProfiles.id, name: agencyProfiles.name }).from(agencyRepresentatives).innerJoin(agencyProfiles, eq(agencyProfiles.id, agencyRepresentatives.agencyId))
       .where(and(eq(agencyRepresentatives.userId, id), isNull(agencyRepresentatives.revokedAt))),
     db.select({ id: auditLogs.id, action: auditLogs.action, reason: auditLogs.reason, details: auditLogs.details, createdAt: auditLogs.createdAt, actor: users.name }).from(auditLogs).leftJoin(users, eq(users.id, auditLogs.actorId))
       .where(and(eq(auditLogs.entityType, "user"), eq(auditLogs.entityId, id), inArray(auditLogs.action, ["account.suspend", "account.restore", "role.revoke", "staff.grant", "staff.revoke"]))).orderBy(desc(auditLogs.createdAt)).limit(50),
+    photosOf(db, [id]),
   ]);
-  return { person, roles, staff, applications: open, memberships: paid, agencies, history };
+  return { person, photoFileId: photos.get(id) ?? null, roles, staff, applications: open, memberships: paid, agencies, history };
 }
 
 const why = z.object({ reason: f.reason });

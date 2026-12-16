@@ -10,12 +10,12 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MemberDirectoryPage({ searchParams }: { searchParams: Promise<Query> }) {
-  await requireCapability("browse_directory");
+  const { actor } = await requireCapability("browse_directory");
   const t = await getTranslations("directory");
   return (
     <>
       <PageHeader title={t("title")} intro={t("intro")} />
-      <AgencySearch query={await searchParams} path="/app/agencies" />
+      <AgencySearch query={await searchParams} path="/app/agencies" roles={actor.activeRoles.length ? actor.activeRoles : actor.roles} />
     </>
   );
 }

@@ -44,7 +44,12 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
     <>
       <PageHeader
         back={<Link className="link" href="/admin/applications">{t("common.back")}</Link>}
-        title={detail.name}
+        title={(
+          <span className="inline-flex items-center gap-3">
+            {application.profileImageFileId ? <img src={`/api/media/${application.profileImageFileId}`} alt={detail.name} width={56} height={56} loading="lazy" className="size-14 shrink-0 rounded-control bg-sunken object-cover ring-1 ring-line" /> : null}
+            {detail.name}
+          </span>
+        )}
         intro={<span className="flex flex-wrap items-center gap-4">{labels(`role.${application.role}`)}<Badge tone={toneOf(application.status)}>{labels(`application.${application.status}`)}</Badge>{isMinor ? <Chip>{t("applications.under18")}</Chip> : null}</span>}
         actions={own ? null : application.status === "submitted" ? (
           <OpButton action={`${path}/start`} label={t("applications.start")} variant="primary" />

@@ -11,6 +11,7 @@ import { requireEnv, siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
 import { sessionAllowed, socialConfig } from "./social";
+import { withVercelShare } from "./vercel-share";
 
 /** We only need to know who someone is, so nothing that opens their Google or Apple account is kept. */
 const withoutTokens = async () => ({ data: { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } });
@@ -40,8 +41,8 @@ function createAuth() {
       maxPasswordLength: 128,
       resetPasswordTokenExpiresIn: 3600,
       revokeSessionsOnPasswordReset: true,
-      sendResetPassword: async ({ user, url }) => {
-        await sendMail({ to: user.email, name: user.name, subject: t("reset.subject"), body: t("reset.body"), action: { label: t("reset.action"), url } });
+      sendResetPassword: async ({ user, url }, request) => {
+        await sendMail({ to: user.email, name: user.name, subject: t("reset.subject"), body: t("reset.body"), action: { label: t("reset.action"), url: withVercelShare(url, request) } });
       },
       onPasswordReset: async ({ user }) => {
         await audit(db, { actorId: user.id, action: "account.password_reset", entityType: "user", entityId: user.id });
@@ -53,8 +54,8 @@ function createAuth() {
       sendOnSignIn: true,
       autoSignInAfterVerification: true,
       expiresIn: 3600,
-      sendVerificationEmail: async ({ user, url }) => {
-        await sendMail({ to: user.email, name: user.name, subject: t("verify.subject"), body: t("verify.body"), action: { label: t("verify.action"), url } });
+      sendVerificationEmail: async ({ user, url }, request) => {
+        await sendMail({ to: user.email, name: user.name, subject: t("verify.subject"), body: t("verify.body"), action: { label: t("verify.action"), url: withVercelShare(url, request) } });
       },
     },
     rateLimit: {

@@ -22,6 +22,20 @@
       "when": 1797398839790,
       "tag": "0002_online_withdrawals",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797429105104,
+      "tag": "0003_lyrical_adam_destine",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797432108403,
+      "tag": "0004_chubby_black_crow",
+      "breakpoints": true
     }
   ]
 }

@@ -6,13 +6,13 @@ import { Mark } from "./logo";
 import { NavDrawer } from "./nav-drawer";
 import { SideNav } from "./side-nav";
 
-type Key = "applications" | "verification" | "claims" | "relationships" | "reviews" | "cases" | "reports" | "abuse" | "support" | "privacy" | "agencies" | "users" | "billing" | "audit" | "policies" | "settings";
+type Key = "applications" | "verification" | "claims" | "relationships" | "reviews" | "cases" | "reports" | "abuse" | "support" | "privacy" | "agencies" | "models" | "photographers" | "users" | "billing" | "audit" | "policies" | "settings";
 const AREAS: Record<Key, StaffArea> = {
   applications: "applications", verification: "verification", claims: "claims", relationships: "relationships", reviews: "moderation", cases: "cases",
-  reports: "reports", abuse: "abuse", support: "support", privacy: "privacy", agencies: "claims", users: "users", billing: "billing", audit: "audit", policies: "policies", settings: "settings",
+  reports: "reports", abuse: "abuse", support: "support", privacy: "privacy", agencies: "claims", models: "users", photographers: "users", users: "users", billing: "billing", audit: "audit", policies: "policies", settings: "settings",
 };
 export const ADMIN_QUEUES = ["applications", "verification", "claims", "relationships", "reviews", "cases", "reports", "abuse", "support", "privacy"] satisfies Key[];
-const RECORDS: Key[] = ["agencies", "users", "billing"];
+const RECORDS: Key[] = ["agencies", "models", "photographers", "users", "billing"];
 const PLATFORM: Key[] = ["audit", "policies", "settings"];
 
 export const visibleAreas = <K extends Key>(actor: Actor, keys: K[]): K[] => keys.filter((key) => canStaff(actor, AREAS[key]));

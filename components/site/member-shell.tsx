@@ -41,6 +41,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
         ...item("/app/agencies", t("directory"), can(actor, "browse_directory", settings)),
         ...item("/app/saved", t("saved"), can(actor, "save_and_compare", settings)),
         ...item("/app/models", t("models"), can(actor, "browse_models", settings)),
+        ...item("/app/photographers", t("photographers"), can(actor, "browse_photographers", settings)),
         ...item("/app/insights", t("insights"), can(actor, "view_insights", settings)),
       ],
     },
@@ -75,6 +76,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     ...tab("/app/membership", m("tabs.membership"), "card", member && actor.activeRoles.length === 0),
     ...tab("/app/agencies", m("tabs.directory"), "search", can(actor, "browse_directory", settings)),
     ...tab("/app/models", m("tabs.models"), "people", can(actor, "browse_models", settings) && !isAgency),
+    ...tab("/app/photographers", m("tabs.photographers"), "people", can(actor, "browse_photographers", settings)),
     ...tab("/app/reviews", m("tabs.reviews"), "review", member && canReview),
     ...tab("/app/saved", m("tabs.saved"), "bookmark", can(actor, "save_and_compare", settings)),
   ].slice(0, 2);

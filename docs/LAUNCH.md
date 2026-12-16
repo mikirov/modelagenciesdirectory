@@ -1,0 +1,79 @@
+# Launch checklist
+
+## Before opening registration
+
+**Legal**
+- [ ] A lawyer reviews all policies in `content/legal.ts`. They are drafts, and the site says so.
+- [ ] Fill in the legal entity, address, registration number and contact details.
+- [ ] Decide how long evidence and accounts of former members are kept.
+- [ ] Decide on refunds, tax and the right of withdrawal.
+- [ ] Review the process for members under 18. Keep registration for them closed until then.
+
+**Decisions under Admin > Settings**
+- [ ] Prices for photographers and brands
+- [ ] Days of grace after a failed payment
+- [ ] Smallest group size for statistics
+- [ ] Countries open at launch
+- [ ] Who may read reviews about models
+
+**Technical**
+- [ ] Values set in Vercel for Production and Preview ([DEPLOY.md](DEPLOY.md))
+- [ ] Backups on for the production database, and one restore tried
+- [ ] `FILE_ENCRYPTION_KEY` stored in a password manager
+- [ ] Stripe set up, with one real payment and refund tried
+- [ ] Email domain verified with SPF, DKIM and DMARC, and one message received
+- [ ] Two super administrators with two-factor sign-in
+- [ ] An uptime monitor on `/api/health`
+- [ ] Domain connected, `SITE_URL` set, sitemap submitted
+- [ ] Official Google and Apple button artwork added, if those are used
+- [ ] Tested on a real iPhone and a real Android phone, and with a screen reader
+
+## Acceptance criteria
+
+From section 20 of the specification.
+
+| | Criterion | State |
+|---|---|---|
+| 1 | Public, directory, trust and legal pages are responsive | Done. Tested at 360 px in both themes |
+| 2 | Design system and both themes | Done |
+| 3 | Distinct application and permissions per account type | Done |
+| 4 | Manual approval before access | Done |
+| 5 | Approval and paid subscription are separate | Done |
+| 6 | Confirmed prices right, others not invented | Done |
+| 7 | Freelance models are read-only | Done |
+| 8 | Represented models review and report after approval | Done |
+| 9 | Mother agencies review with verified relationships | Done |
+| 10 | Local agencies review models with verified relationships | Done |
+| 11 | Photographers and brands review models only | Done |
+| 12 | Evidence private, publication moderated | Done |
+| 13 | Model reviews cover conduct only | Done |
+| 14 | Reply, dispute and appeal | Done |
+| 15 | Payment cannot influence results | Done, with a test on the code itself |
+| 16 | Guardian safeguards under 18 | Built, closed until legal review |
+| 17 | Minors private by default | Built, closed until legal review |
+| 18 | Reports separate gross, invoiced, received, outstanding, deductions, net | Done |
+| 19 | Statistics hide small groups | Done. Closed until the group size is decided |
+| 20 | Private files inaccessible to others | Done |
+| 21 | Admin has MFA, separate roles, audit log | Done |
+| 22 | Sensitive actions authorised and logged | Done |
+| 23 | Webhooks control access | Done |
+| 24 | Accessibility | Automated checks pass on public, member and admin pages. **A screen-reader test by a person is still needed** |
+| 25 | No fabricated data or claims | Done. Examples are marked and kept out of search engines |
+| 26 | Legal review | **Open** |
+| 27 | Tests for permissions and main journeys | Done |
+| 28 | Monitoring, backups, incident response, support | Support and procedures are written. **Backups and monitoring have to be turned on** |
+
+## Where the site differs from the specification
+
+- **Replies, disputes and claiming are free.** Section 4 lists them under the paid Verified Agency plan, but sections 2 and 15 rule out paying for fairness. Charging for the right to answer criticism would do that.
+- **Local agencies pay only the €9.95 subscription**, as you decided. There is no base fee.
+
+## Known issues
+
+- Evidence is not deleted automatically. The setting only records the decision until the period is confirmed.
+- Deleting an account does not delete the person at Stripe. Do that in the Stripe dashboard.
+- A restriction request is handled by hand.
+- When a guardian declines a change to a verified report, the report becomes a draft. The verified version stays in its history, but leaves the statistics until it is sent again.
+- Statistics are calculated on every visit. That is fine for thousands of reports and will need a cache later.
+- The interface is in English. The text is ready for translation in `messages/`.
+- The mobile app does not exist yet. Its sign-in needs the Better Auth plugin for native apps.

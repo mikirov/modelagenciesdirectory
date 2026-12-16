@@ -8,6 +8,7 @@ const ui = {
   scoreOf: "{score} out of 5",
   removeFile: "Remove",
   uploading: "Uploading",
+  imageRules: "Up to 4 MB. We remove location data from the picture.",
   fileRules: "PDF, JPG, PNG or WebP, up to 4 MB each. Files are encrypted and stay private.",
   fileTooLarge: "{name} is larger than 4 MB. Compress it or split it into parts.",
   offline: "The connection dropped. Check your internet and try again. Nothing was lost from this form.",

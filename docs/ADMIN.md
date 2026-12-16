@@ -1,0 +1,58 @@
+# Administration and moderation
+
+Open `/admin`. It needs a staff role and two-factor sign-in. You see only the areas your role covers.
+
+| Role | Works on |
+|---|---|
+| Super administrator | Everything, including staff roles, settings, policies and deleting accounts |
+| Membership reviewer | Applications, accounts |
+| Verification reviewer | Guardian checks, agency claims, relationships, campaigns, financial reports |
+| Content moderator | Reviews, replies, abuse reports |
+| Case reviewer | Disputes and appeals |
+| Billing administrator | Memberships and payments |
+
+`lib/permissions/check.ts` has the exact list. Give each person the smallest role that covers their work, and have at least two super administrators.
+
+## Rules for every decision
+
+- **Give a reason.** The member usually sees it. Write it to them: what was missing and what they can do next.
+- **Leave your own cases to someone else.** The site refuses decisions about yourself, your agency or a young person you are guardian of.
+- **Payment is never a factor.** Review pages do not show whether somebody pays. Do not look it up.
+- **Keep private things private.** Do not name a reviewer to the reviewed side, or copy evidence anywhere.
+
+## Daily work
+
+**Applications.** Check identity and professional proof against the answers. Use *Ask for information* before rejecting something that can be fixed. Approval does not charge anybody; the member pays afterwards.
+
+**Guardian checks.** For applicants under 18. Confirm that the guardian is an adult, is who they say, and may act for the young person. Nothing continues without this check. Registration for under 18s is closed until it is opened under Settings, which asks for confirmation of a legal review.
+
+**Agency claims.** Check that the business exists and that the person may speak for it. Claiming is free. *Verified business* says only that: it is no statement about quality.
+
+**Relationships.** A contract, booking confirmation, invoice or payment statement should show both names and the period. Without a verified relationship there is no review.
+
+**Reviews.** Publish criticism that is specific and about professional conduct. Reject or ask for changes when a review:
+- is not about the documented work
+- mentions appearance, body, age, ethnicity, health or private life
+- names other people or includes contact details
+- claims a crime without support
+- insults or threatens
+
+The other side can reply before and after publication. A low score alone is no reason to reject.
+
+**Disputes.** Judge the stated reason against the evidence of both sides. Decide: keep, require an amendment, or remove. Every decision names the rule it is based on. Hide the review meanwhile only when leaving it up could cause harm.
+
+**Appeals.** Each side can appeal once. Somebody who has not decided in the same case has to take it.
+
+**Financial reports.** Compare the amounts with the documents. The sums are already checked. Only verified reports count in the statistics.
+
+**Abuse reports.** Look first at anything about somebody under 18. If a person may be in danger, contact the local authorities. This site is not an emergency service.
+
+**Data requests.** Members can ask for access, correction, restriction or deletion. Deletion cannot be undone, and the page lists what has to be settled first. In the EU the usual limit for an answer is one month.
+
+## Settings
+
+A feature marked *Decision still open* stays closed until somebody records the decision. To change a price, change it in Stripe first. If the two differ, checkout pauses and nobody is charged.
+
+## Policies
+
+Published versions cannot be edited, because people agreed to them. Create a new version instead. Text in [square brackets] is not decided yet.

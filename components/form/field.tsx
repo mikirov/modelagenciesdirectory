@@ -255,7 +255,7 @@ function FileUpload({
           {value.map((file) => (
             <li key={file.id} className="flex items-center justify-between gap-4 py-2">
               <span className="min-w-0 truncate">{file.name}</span>
-              <button type="button" className="link min-h-9 text-sm" onClick={() => onChange(value.filter((item) => item.id !== file.id))}>
+              <button type="button" className="link min-h-11 text-sm" onClick={() => onChange(value.filter((item) => item.id !== file.id))}>
                 {t("removeFile")}<span className="sr-only"> {file.name}</span>
               </button>
             </li>
@@ -277,7 +277,7 @@ function FileUpload({
         />
       ) : null}
       <p aria-live="polite" className="text-sm text-soft">
-        {busy ? t("uploading") : problem ? <span className="font-medium text-negative">{problem}</span> : t("fileRules")}
+        {busy ? t("uploading") : problem ? <span className="font-medium text-negative">{problem}</span> : t(spec.purpose === "agency_logo" || spec.purpose === "profile_image" ? "imageRules" : "fileRules")}
       </p>
     </div>
   );

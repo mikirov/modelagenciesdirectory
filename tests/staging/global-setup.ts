@@ -2,7 +2,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import postgres from "postgres";
 import { BYPASS_STATE, SETTINGS_BACKUP, STAGING_URL, stagingDatabaseUrl } from "./target";
 
-const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/request-password-reset", "/two-factor/verify-totp", "/two-factor/enable"];
+const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/request-password-reset", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/two-factor/enable"];
 
 /** Vercel trades the bypass secret for a cookie that only the staging host receives, so Stripe and Google never see it. */
 export default async function globalSetup() {

@@ -29,28 +29,32 @@ test("agency filters models by verified work, city and review visibility", async
   await page.goto("/app/models");
   await expect(page.getByText("Filters and order")).toBeAttached();
   await expect(page.getByRole("checkbox", { name: "Has verified work" })).toBeVisible();
-  await expect(page.getByRole("checkbox", { name: "Has published reviews" })).toBeVisible();
-  await expect(page.getByRole("option", { name: "Average review score" })).toHaveCount(1);
 
-  await page.goto("/app/models?verifiedWork=1");
+  await page.goto("/app/models?verifiedWork=1&sort=newest");
   await expect(link(page, withVerifiedWork.name)).toBeVisible();
   await expect(link(page, withPendingWork.name)).toHaveCount(0);
   await expect(link(page, inParis.name)).toHaveCount(0);
 
-  await page.goto("/app/models?city=Paris");
+  await page.goto("/app/models?city=Paris&sort=newest");
   await expect(link(page, inParis.name)).toBeVisible();
   await expect(link(page, withVerifiedWork.name)).toHaveCount(0);
   await expect(link(page, withPendingWork.name)).toHaveCount(0);
 
   try {
+    await setSetting("visibility.model_reviews", "eligible_members");
+    await page.goto("/app/models?sort=newest");
+    await expect(page.getByRole("checkbox", { name: "Has verified work" })).toBeVisible();
+    await expect(page.getByRole("checkbox", { name: "Has published reviews" })).toBeVisible();
+    await expect(page.getByRole("option", { name: "Average review score" })).toHaveCount(1);
+
     await setSetting("visibility.model_reviews", "subject_only");
-    await page.goto("/app/models");
+    await page.goto("/app/models?sort=newest");
     await expect(page.getByText("Filters and order")).toBeAttached();
     await expect(page.getByRole("checkbox", { name: "Has verified work" })).toBeVisible();
     await expect(page.getByRole("checkbox", { name: "Has published reviews" })).toHaveCount(0);
     await expect(page.getByRole("option", { name: "Average review score" })).toHaveCount(0);
 
-    await page.goto("/app/models?reviewed=1");
+    await page.goto("/app/models?reviewed=1&sort=newest");
     await expect(link(page, withVerifiedWork.name)).toBeVisible();
     await expect(link(page, withPendingWork.name)).toBeVisible();
     await expect(link(page, inParis.name)).toBeVisible();
@@ -71,7 +75,7 @@ test("a photographer finds models they have worked with", async ({ browser }) =>
   await sampleRelationship(email, workedWith.id, "verified");
   await sampleRelationship(email, onlyPending.id, "pending");
 
-  await page.goto("/app/models?workedWithMe=1");
+  await page.goto("/app/models?workedWithMe=1&sort=newest");
   await expect(link(page, workedWith.name)).toBeVisible();
   await expect(link(page, onlyPending.name)).toHaveCount(0);
 });
@@ -127,14 +131,14 @@ test("the photographers list respects visibility, role and relationship", async 
   await grantRole(revokedEmail, "photographer");
   await sql`update user_roles set revoked_at = now() where role = 'photographer' and user_id = (select id from users where email = ${revokedEmail})`;
 
-  await page.goto("/app/photographers");
+  await page.goto("/app/photographers?sort=newest");
   await expect(page.getByRole("heading", { name: verified.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: pending.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: hidden.name })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: suspended.name })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: revoked.name })).toHaveCount(0);
 
-  await page.goto("/app/photographers?relationship=verified");
+  await page.goto("/app/photographers?relationship=verified&sort=newest");
   await expect(page.getByRole("heading", { name: verified.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: pending.name })).toHaveCount(0);
 });
@@ -157,7 +161,7 @@ test("staff see private and suspended records in admin", async ({ browser }) => 
   const suspendedPhotographer = await samplePhotographerProfile(suspendedPhotographerOwner);
   await sql`update users set suspended_at = now() where email = ${suspendedPhotographerOwner}`;
 
-  await page.goto("/admin/models");
+  await page.goto("/admin/models?sort=newest");
   await expect(page.getByRole("cell", { name: privateModel.name })).toBeVisible();
   await expect(page.getByRole("cell", { name: suspendedModel.name })).toBeVisible();
   await page.getByLabel("Visibility").selectOption("private");
@@ -166,7 +170,7 @@ test("staff see private and suspended records in admin", async ({ browser }) => 
   await expect(page.getByRole("cell", { name: privateModel.name })).toBeVisible();
   await expect(page.getByRole("cell", { name: suspendedModel.name })).toHaveCount(0);
 
-  await page.goto("/admin/photographers");
+  await page.goto("/admin/photographers?sort=newest");
   await expect(page.getByRole("cell", { name: privatePhotographer.name })).toBeVisible();
   await expect(page.getByRole("cell", { name: suspendedPhotographer.name })).toBeVisible();
   await page.getByLabel("Visibility").selectOption("private");

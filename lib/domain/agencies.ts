@@ -14,6 +14,7 @@ import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { notify } from "./notify";
+import { publicSummary, publicSummaryFilterSchema, searchPublicDirectory, type PublicSummary } from "./public-directory";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
 import { uniqueSlug } from "./slug";
@@ -220,17 +221,24 @@ const listing = z.object({
 
 const requireBrowse = (actor: Actor | null, settings: Settings) => authorize(actor, "browse_directory", settings);
 
+const publicAgencyOf = (summary: PublicSummary) => ({
+  id: summary.id, slug: summary.slug ?? summary.key, name: summary.name, country: summary.country, logoFileId: summary.imageFileId,
+});
+
 export const agencyOperations = [
   op({
-    method: "GET", path: "/agencies", tag: "Directory", summary: "Search listed agencies", auth: "public", output: dto.agencyPageDto, input: agencyFilterSchema,
-    handler: ({ db, settings, input }) => searchAgencies(db, input, settings),
+    method: "GET", path: "/agencies", tag: "Directory", summary: "Search listed agencies", auth: "public", output: dto.publicAgencyPageDto, input: publicSummaryFilterSchema,
+    handler: async ({ db, input }) => {
+      const { rows, total } = await searchPublicDirectory(db, "agency", input);
+      return { rows: rows.map(publicAgencyOf), total };
+    },
   }),
   op({
-    method: "GET", path: "/agencies/:slug", tag: "Directory", summary: "One agency’s public profile", auth: "public", output: dto.agencyDto,
-    handler: async ({ db, settings, params }) => {
-      const agency = await agencyBySlug(db, params.slug!, settings);
-      if (!agency) throw new DomainError("not_found");
-      return agency;
+    method: "GET", path: "/agencies/:slug", tag: "Directory", summary: "One agency’s public profile", auth: "public", output: dto.publicAgencySummaryDto,
+    handler: async ({ db, params }) => {
+      const summary = await publicSummary(db, "agency", params.slug!);
+      if (!summary) throw new DomainError("not_found");
+      return publicAgencyOf(summary);
     },
   }),
   op({

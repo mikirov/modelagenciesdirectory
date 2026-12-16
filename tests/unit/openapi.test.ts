@@ -32,7 +32,14 @@ test("every answer is described, and every reference leads somewhere", () => {
   }
   const references = [...JSON.stringify(doc).matchAll(/#\/components\/schemas\/(\w+)/g)].map((match) => match[1]!);
   expect(references.filter((name) => !(name in doc.components.schemas))).toEqual([]);
-  expect(doc.components.schemas.Agency).toMatchObject({ type: "object", properties: { updatedAt: { type: "string", format: "date-time" }, reputation: { $ref: "#/components/schemas/Reputation" } } });
+  const publicAgency = doc.components.schemas.PublicAgency as { properties: Record<string, unknown>; required: string[] };
+  expect(Object.keys(publicAgency.properties).sort()).toEqual(["country", "id", "logoFileId", "name", "slug"]);
+  expect([...publicAgency.required].sort()).toEqual(["country", "id", "logoFileId", "name", "slug"]);
+  const publicAgencyPage = doc.components.schemas.PublicAgencyPage as { properties: Record<string, unknown>; required: string[] };
+  expect(Object.keys(publicAgencyPage.properties).sort()).toEqual(["rows", "total"]);
+  expect([...publicAgencyPage.required].sort()).toEqual(["rows", "total"]);
+  expect(doc.components.schemas.Agency).toBeUndefined();
+  expect(doc.components.schemas.Reputation).toBeUndefined();
 });
 
 test("an operation cannot send more than it declares", async () => {

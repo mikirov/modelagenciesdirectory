@@ -1,6 +1,6 @@
 "use client";
 
-import type { AgencyDto } from "@/lib/api/dto";
+import type { PublicAgencyDto } from "@/lib/api/dto";
 import type { ApiResponse } from "@/lib/api/types";
 import Decimal from "decimal.js";
 import { useTranslations } from "next-intl";
@@ -11,6 +11,7 @@ import { Field } from "@/components/form/field";
 import type { ApiError, FieldSpec, Option, UploadedFile } from "@/components/form/types";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/primitives";
+import { countryName } from "@/lib/domain/countries";
 import { amountProblem, formatMoney, isCurrency, readTyped, reportTotals } from "@/lib/domain/money";
 
 export interface ReportFormValues {
@@ -290,7 +291,7 @@ function Spoken({ text }: { text: string }) {
   return <p role="status" className="sr-only">{spoken}</p>;
 }
 
-type Agency = Pick<AgencyDto, "id" | "name" | "city">;
+type Agency = Pick<PublicAgencyDto, "id" | "name" | "country">;
 
 /** Searches the public directory. A plain list of everything would be too long to use on a phone. */
 function AgencyPicker({ value, error, onChange }: { value: ReportFormValues["agency"]; error?: string; onChange: (agency: ReportFormValues["agency"]) => void }) {
@@ -351,7 +352,7 @@ function AgencyPicker({ value, error, onChange }: { value: ReportFormValues["age
       {shown && shown.length > 0 ? (
         <ul className="divide-y divide-line border-y border-line">
           {shown.map((agency) => (
-            <li key={agency.id}><button type="button" className="min-h-11 w-full py-2 text-left hover:bg-sunken" onClick={() => choose({ id: agency.id, name: agency.name })}>{agency.name}<span className="text-soft">, {agency.city}</span></button></li>
+            <li key={agency.id}><button type="button" className="min-h-11 w-full py-2 text-left hover:bg-sunken" onClick={() => choose({ id: agency.id, name: agency.name })}>{agency.name}<span className="text-soft">, {countryName(agency.country)}</span></button></li>
           ))}
         </ul>
       ) : null}

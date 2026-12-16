@@ -1,13 +1,16 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
+import { agencyBySlug, agencyFilterSchema, searchAgencies } from "@/lib/domain/agencies";
 import { AGENCY_DIMENSIONS, MODEL_DIMENSIONS } from "@/lib/domain/constants";
 import { modelReviewsVisible, searchModels, searchModelsForStaff } from "@/lib/domain/models";
 import { loadSettings } from "@/lib/domain/settings";
-import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload } from "./setup";
+import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload, uploadImage } from "./setup";
 
-type Search = { rows: Array<Record<string, unknown> & { id: string; name: string; reputation: { count: number; average: number | null } }>; total: number };
+type Summary = { id: string; slug: string; name: string; country: string; logoFileId: string | null };
+type Search = { rows: Summary[]; total: number };
 const search = (query: Record<string, string> = {}) => call<Search>(null, "GET", "/agencies", query);
+const richSearch = async (query: Record<string, string> = {}) => searchAgencies(db, agencyFilterSchema.parse(query), await loadSettings(db));
 
 async function addReviews(agencyId: string, scores: number[], status: "published" | "submitted" | "rejected" | "removed" | "restricted" | "disputed" = "published") {
   for (const score of scores) {
@@ -38,15 +41,44 @@ async function addModelReviews(modelId: string, scores: number[], status: "publi
 beforeEach(reset);
 
 describe("agency directory", () => {
-  test("never returns private fields or unlisted agencies", async () => {
-    const agency = await makeAgency("local");
-    await db.insert(schema.agencyPrivate).values({ agencyId: agency.id, legalName: "SECRET-LEGAL", registrationNumber: "SECRET-REG", contactEmail: "secret@example.test" });
+  test("public API returns only summary fields, supports name, country and page, and hides unlisted agencies", async () => {
+    const logo = await uploadImage(await makeUser(), "agency_logo");
+    const listed = await makeAgency("local");
+    await db.update(schema.agencyProfiles).set({
+      name: "Public Agency", kind: "mother", country: "IT", city: "SECRET-CITY", description: "SECRET-DESCRIPTION", markets: ["runway"],
+      website: "https://secret.example.test", instagram: "https://instagram.example.test/secret", logoFileId: logo,
+      claimedAt: new Date(), businessVerifiedAt: new Date(), founderAffiliated: true,
+      offersOnStay: true, offersDirectBooking: true, bookingModelVerifiedAt: new Date(),
+    }).where(eq(schema.agencyProfiles.id, listed.id));
+    await db.insert(schema.agencyPrivate).values({ agencyId: listed.id, legalName: "SECRET-LEGAL", registrationNumber: "SECRET-REG", contactEmail: "secret@example.test" });
+    const other = await makeAgency("local");
+    await db.update(schema.agencyProfiles).set({ name: "Other Agency", country: "FR" }).where(eq(schema.agencyProfiles.id, other.id));
     const hidden = await makeAgency("local");
     await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, hidden.id));
-    const result = await search();
-    expect(result.total).toBe(1);
-    expect(JSON.stringify(result)).not.toMatch(/SECRET|secret@/);
+
+    const all = await search();
+    expect(all.total).toBe(2);
+    expect(all.rows.map((row) => row.id).sort()).toEqual([listed.id, other.id].sort());
+    const row = all.rows.find((item) => item.id === listed.id)!;
+    expect(Object.keys(row).sort()).toEqual(["country", "id", "logoFileId", "name", "slug"]);
+    expect(row).toEqual({ id: listed.id, slug: listed.slug, name: "Public Agency", country: "IT", logoFileId: logo });
+    expect(JSON.stringify(all)).not.toMatch(/SECRET|secret@/);
+    expect(JSON.stringify(all)).not.toMatch(/"(description|city|kind|markets|website|instagram|reputation|founderAffiliated|offersOnStay|offersDirectBooking|claimed|businessVerified|synthetic|updatedAt)"/);
+
+    const detail = await call<Summary>(null, "GET", `/agencies/${listed.slug}`);
+    expect(Object.keys(detail).sort()).toEqual(["country", "id", "logoFileId", "name", "slug"]);
+    expect(detail).toEqual(row);
+    expect(JSON.stringify(detail)).not.toMatch(/SECRET|secret@/);
+
+    expect((await search({ q: "public" })).rows.map((item) => item.id)).toEqual([listed.id]);
+    expect((await search({ q: "agency" })).rows.map((item) => item.id).sort()).toEqual([listed.id, other.id].sort());
+    expect((await search({ country: "FR" })).rows.map((item) => item.id)).toEqual([other.id]);
+    expect((await search({ q: "public", country: "FR" })).total).toBe(0);
+    expect((await search({ page: "1" })).rows).toHaveLength(2);
+    expect(await search({ page: "2" })).toEqual({ rows: [], total: 2 });
+
     expect(await outcome(call(null, "GET", `/agencies/${hidden.slug}`))).toBe("not_found");
+    expect(await outcome(call(null, "GET", "/agencies/no-such-agency"))).toBe("not_found");
   });
 
   test("only published and disputed reviews count", async () => {
@@ -54,7 +86,7 @@ describe("agency directory", () => {
     await addReviews(agency.id, [4, 4]);
     await addReviews(agency.id, [4], "disputed");
     for (const status of ["submitted", "rejected", "removed", "restricted"] as const) await addReviews(agency.id, [1], status);
-    const [row] = (await search()).rows;
+    const [row] = (await richSearch()).rows;
     expect(row!.reputation).toMatchObject({ count: 3, average: 4 });
   });
 
@@ -63,7 +95,7 @@ describe("agency directory", () => {
     await addReviews(low.id, [2, 2, 2]);
     await addReviews(few.id, [5]);
     await addReviews(high.id, [5, 4, 5]);
-    const order = async (sort: string) => (await search({ sort })).rows.map((row) => row.id);
+    const order = async (sort: string) => (await richSearch({ sort })).rows.map((row) => row.id);
     const before = [await order("reputation"), await order("name")];
     expect(before[0]).toEqual([high.id, low.id, few.id]);
     const owner = await makeUser({ roles: ["local_agency"], paid: true });
@@ -75,15 +107,18 @@ describe("agency directory", () => {
     const owner = await makeUser({ roles: ["local_agency"] });
     const agency = await makeAgency("local", owner);
     const update = (overrides = {}) => call(owner, "PATCH", `/agencies/${agency.id}`, { description: "Synthetic agency description.", markets: ["runway"], website: "https://agency.example.test", offersOnStay: true, ...overrides });
+    const settings = await loadSettings(db);
     await update();
-    expect((await search()).rows[0]!.offersOnStay).toBeNull();
-    expect((await search({ booking: "on_stay" })).total).toBe(0);
+    expect((await agencyBySlug(db, agency.slug, settings))!.offersOnStay).toBeNull();
+    expect((await richSearch()).rows[0]!.offersOnStay).toBeNull();
+    expect((await richSearch({ booking: "on_stay" })).total).toBe(0);
     await db.update(schema.agencyProfiles).set({ bookingModelVerifiedAt: new Date() });
-    expect((await search({ booking: "on_stay" })).total).toBe(1);
+    expect((await agencyBySlug(db, agency.slug, settings))!.offersOnStay).toBe(true);
+    expect((await richSearch({ booking: "on_stay" })).total).toBe(1);
     await update({ description: "A changed synthetic description." });
-    expect((await search({ booking: "on_stay" })).total).toBe(1);
+    expect((await richSearch({ booking: "on_stay" })).total).toBe(1);
     await update({ offersDirectBooking: true });
-    expect((await search({ booking: "on_stay" })).total).toBe(0);
+    expect((await richSearch({ booking: "on_stay" })).total).toBe(0);
   });
 
   test("only a verified representative can change a profile", async () => {

@@ -39,17 +39,22 @@ async function payload(page: Page, path: string): Promise<string> {
   return (await Promise.all(bodies)).join("\n");
 }
 
-test("private details of others never travel with a page", async ({ browser }) => {
+test("private details of others never travel with a page", async ({ browser, request }) => {
   test.setTimeout(120_000);
   const mark = (name: string) => `private-${name}-${Math.random().toString(36).slice(2, 10)}`;
   const secret = { reviewer: mark("reviewer"), legalName: mark("legal"), agencyName: mark("agency"), agencyEmail: mark("contact"), description: mark("relationship"), note: mark("note"), fileName: mark("file"), storageKey: mark("storage"), wrappedKey: mark("wrapped"), guardian: mark("guardian") };
+  const gated = {
+    description: mark("description"), city: mark("city"), market: "runway",
+    website: `https://${mark("website")}.example.test`, instagram: `https://instagram.example.test/${mark("instagram")}`,
+  };
   const born = "1987-06-05";
   const slug = mark("slug").replace("private-", "");
   const writer = `writer-${slug}`;
 
   // One member with a published review, a profile and a guardian record, and an agency with private contacts.
   await sql`insert into users (id, name, email, email_verified) values (${writer}, ${secret.reviewer}, ${`${writer}@example.test`}, true)`;
-  const [agency] = await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic, claimed_at) values (${slug}, ${`Sample ${slug}`}, 'local', 'IT', 'Milan', true, true, now()) returning id`;
+  const [agency] = await sql`insert into agency_profiles (slug, name, kind, country, city, description, markets, website, instagram, listed, synthetic, claimed_at, founder_affiliated, offers_on_stay, offers_direct_booking, booking_model_verified_at)
+    values (${slug}, ${`Sample ${slug}`}, 'local', 'IT', ${gated.city}, ${gated.description}, ${`{${gated.market}}`}::text[], ${gated.website}, ${gated.instagram}, true, true, now(), true, true, true, now()) returning id`;
   await sql`insert into agency_private (agency_id, legal_name, contact_email) values (${agency!.id}, ${secret.agencyName}, ${secret.agencyEmail})`;
   await sql`insert into agency_representatives (agency_id, user_id, position) values (${agency!.id}, ${writer}, ${secret.note})`;
   const [model] = await sql`insert into model_profiles (user_id, slug, professional_name, country, visibility, synthetic) values (${writer}, ${`model-${slug}`}, ${`Sample Model ${slug}`}, 'FR', 'members', true) returning id`;
@@ -71,6 +76,21 @@ test("private details of others never travel with a page", async ({ browser }) =
 
   const visitor = await (await newVisitor(browser)).newPage();
   await check(visitor, "visitor", ["/", "/agencies", `/agencies?q=${slug}`, `/agencies/${slug}`, "/agencies/in/italy", "/membership", "/legal/privacy", "/sign-in", `/api/v1/agencies?q=${slug}`, `/api/v1/agencies/${slug}`, "/api/v1/openapi.json", "/api/health"]);
+
+  const expectedAgency = { id: agency!.id, slug, name: `Sample ${slug}`, country: "IT", logoFileId: null };
+  const listResponse = await request.get(`/api/v1/agencies?q=${encodeURIComponent(slug)}`);
+  expect(listResponse.status()).toBe(200);
+  const list = await listResponse.json();
+  expect(list.data).toEqual({ rows: [expectedAgency], total: 1 });
+  const detailResponse = await request.get(`/api/v1/agencies/${slug}`);
+  expect(detailResponse.status()).toBe(200);
+  const detail = await detailResponse.json();
+  expect(detail.data).toEqual(expectedAgency);
+  const apiText = JSON.stringify([list, detail]);
+  for (const field of ["description", "city", "kind", "markets", "website", "instagram", "reputation", "founderAffiliated", "offersOnStay", "offersDirectBooking", "claimed", "businessVerified", "synthetic", "updatedAt"]) {
+    expect(apiText).not.toContain(`"${field}"`);
+  }
+  for (const value of [gated.description, gated.city, gated.market, gated.website, gated.instagram]) expect(apiText).not.toContain(value);
 
   const member = await (await newVisitor(browser)).newPage();
   const email = newEmail("reader");

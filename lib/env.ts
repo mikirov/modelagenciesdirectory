@@ -1,5 +1,8 @@
 import "server-only";
 
+/** The only addresses that may appear in search results. Staging and previews are never among them. */
+const INDEXABLE_HOSTS = ["modelagenciesdirectory.com", "www.modelagenciesdirectory.com"];
+
 /** Public address of the site, without a trailing slash. */
 export function siteUrl(): string {
   const explicit = process.env.SITE_URL?.replace(/\/$/, "");
@@ -12,13 +15,13 @@ export function siteUrl(): string {
 }
 
 /**
- * Search engines are invited only on the real domain. Previews and the
- * *.vercel.app address stay out of results, so they cannot compete with it.
+ * Search engines are invited only on the real domain. The staging address,
+ * previews and the *.vercel.app address stay out of results, so they cannot
+ * compete with it.
  */
 export function isIndexable(): boolean {
   if (process.env.VERCEL && process.env.VERCEL_ENV !== "production") return false;
-  const host = new URL(siteUrl()).hostname;
-  return host !== "localhost" && !host.endsWith(".vercel.app");
+  return INDEXABLE_HOSTS.includes(new URL(siteUrl()).hostname);
 }
 
 /**

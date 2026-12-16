@@ -6,7 +6,7 @@ import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { isIndexable, siteUrl } from "@/lib/env";
-import { pageMetadata } from "@/lib/seo";
+import { DEFAULT_KEYWORDS, pageMetadata } from "@/lib/seo";
 import { fontVariables } from "./fonts";
 import "./globals.css";
 
@@ -17,6 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(siteUrl()),
     title: { default: t("metaTitle"), template: "%s | MAD." },
     description: t("metaDescription"),
+    keywords: DEFAULT_KEYWORDS,
     applicationName: "MAD. Model Agencies Directory",
     // Pages inherit this only when they do not call pageMetadata, such as sign-in.
     openGraph: home.openGraph,
@@ -24,8 +25,11 @@ export async function generateMetadata(): Promise<Metadata> {
     // Proves to Google and Bing who owns the site. The codes are public, not secret.
     verification: { google: process.env.GOOGLE_SITE_VERIFICATION || undefined, other: process.env.BING_SITE_VERIFICATION ? { "msvalidate.01": process.env.BING_SITE_VERIFICATION } : undefined },
     formatDetection: { telephone: false, address: false, email: false },
+    appleWebApp: { capable: true, title: "MAD.", statusBarStyle: "default" },
     // Applies to every page: nothing is indexed until the real domain is connected.
-    ...(isIndexable() ? {} : { robots: { index: false, follow: false } }),
+    robots: isIndexable()
+      ? { index: true, follow: true, "max-image-preview": "large", "max-video-preview": -1, "max-snippet": -1 }
+      : { index: false, follow: false },
   };
 }
 
@@ -33,7 +37,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#f6f3ed",
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f6f3ed" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b0b0b" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {

@@ -4,7 +4,7 @@ import { guides } from "@/content/guides";
 import { getDb, schema } from "@/lib/db";
 import { listedAgencyCount } from "@/lib/domain/agencies";
 import { countryIndexable, cityIndexable, indexedAgencies, listedPlaces, placePath } from "@/lib/domain/places";
-import { isConfigured } from "@/lib/env";
+import { isConfigured, isIndexable } from "@/lib/env";
 import { absolute } from "@/lib/seo";
 
 /** Built on request, because listings change and the address is only known at run time. */
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 const latestGuideDate = [...guides].map((guide) => guide.updated).sort().at(-1);
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  if (!isIndexable()) return [];
   const articles = guides.map((guide) => ({ url: absolute(`/guides/${guide.slug}`), lastModified: guide.updated }));
   if (!isConfigured()) {
     const pages = ["/", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw"].map((path) => ({ url: absolute(path), ...(path === "/guides" && latestGuideDate ? { lastModified: latestGuideDate } : {}) }));

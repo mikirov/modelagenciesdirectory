@@ -25,6 +25,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return pageMetadata({
     title: t("metaTitle", { name: agency.name, city: agency.city }), path: `/agencies/${agency.slug}`,
     index: !agency.synthetic && (agency.description.trim().length > 0 || agency.reputation.count > 0),
+    keywords: [agency.name, agency.kind === "mother" ? "mother agency" : "local agency", `${agency.city} modelling agency`, `${countryName(agency.country)} modelling agencies`],
     share: { kind: "agency", slug: agency.slug, title: agency.name },
     description: shorten(`${labels(agency.kind)}, ${agency.city}, ${countryName(agency.country)}. ${agency.description} ${t("metaFallback")}`),
   });

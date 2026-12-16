@@ -22,7 +22,8 @@ const stripe = key ? new Stripe(key) : null;
 
 const users = await sql<{ id: string; email: string; created_at: Date; customer_id: string | null }[]>`
   select u.id, u.email, u.created_at, c.customer_id from users u left join stripe_customers c on c.user_id = u.id
-  where u.email like '%@example.test' and (u.email like 'staging-e2e-%' or u.email like 'stripe-e2e-%' or u.email like 'stripe-staging-%')
+  where (u.email like '%@example.test' and (u.email like 'staging-e2e-%' or u.email like 'stripe-e2e-%' or u.email like 'stripe-staging-%'))
+     or u.email like '%+e2e-%@modelagenciesdirectory.com'
   order by u.created_at`;
 const agencies = await sql<{ id: string; slug: string }[]>`select id, slug from agency_profiles where synthetic and name like 'Staging E2E Agency %'`;
 

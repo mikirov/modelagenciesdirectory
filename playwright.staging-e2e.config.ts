@@ -1,11 +1,13 @@
 import { defineConfig } from "@playwright/test";
+import { config } from "dotenv";
 import { BYPASS_STATE, STAGING_URL } from "./tests/staging/target";
 
+config({ path: ".env.local", quiet: true });
 process.env.STAGING_E2E = "1";
 
 /**
  * The shared browser tests, run against the deployed staging site and its database.
- * VERCEL_BYPASS=... bunx playwright test -c playwright.staging-e2e.config.ts
+ * bunx playwright test -c playwright.staging-e2e.config.ts   (VERCEL_BYPASS comes from .env.local or the environment)
  * Accounts it creates start with "staging-e2e-": list them with bun run scripts/staging-cleanup.ts.
  */
 export default defineConfig({

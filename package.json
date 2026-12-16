@@ -55,6 +55,7 @@
     "drizzle-kit": "0.31.11",
     "eslint": "9.39.5",
     "eslint-config-next": "16.5.1",
+    "imapflow": "^2.15.0",
     "tailwindcss": "4.3.5",
     "typescript": "5.9.3"
   }

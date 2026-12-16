@@ -41,7 +41,7 @@ export default async function AdminModelsPage({ searchParams }: { searchParams: 
           { key: "name", header: t("models.name"), cell: (row) => <span className="font-medium">{row.professionalName}</span> },
           { key: "place", header: t("models.place"), cell: (row) => [row.city, countryName(row.country)].filter(Boolean).join(", ") },
           { key: "visibility", header: t("models.visibility"), cell: (row) => <Badge tone={row.visibility === "members" ? "positive" : "neutral"}>{t(row.visibility === "members" ? "models.visible" : "models.hidden")}</Badge> },
-          { key: "account", header: t("models.account"), cell: (row) => <Link className="link break-all text-sm" href={`/admin/users/${row.userId}`}>{row.userId}</Link> },
+          { key: "account", header: t("models.account"), cell: (row) => <><Link className="link font-medium" href={`/admin/users/${row.userId}`}>{row.ownerName}</Link><span className="block break-all text-sm text-soft">{row.ownerEmail}</span></> },
           { key: "work", header: t("models.work"), cell: (row) => <Badge tone={row.verifiedWork ? "positive" : "neutral"}>{t(row.verifiedWork ? "models.verified" : "models.notVerified")}</Badge> },
           { key: "reviews", header: t("models.reviews"), cell: (row) => row.reviewCount },
           { key: "created", header: t("models.created"), cell: (row) => format.date(row.createdAt) },

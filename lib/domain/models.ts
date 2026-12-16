@@ -58,7 +58,7 @@ export interface VisibleModel {
 
 export interface StaffModel {
   id: string; slug: string; professionalName: string; country: string; city: string | null; showCity: boolean; visibility: "private" | "members";
-  userId: string; createdAt: Date; suspended: boolean; verifiedWork: boolean; reviewCount: number;
+  userId: string; ownerName: string; ownerEmail: string; createdAt: Date; suspended: boolean; verifiedWork: boolean; reviewCount: number;
 }
 
 export const MODELS_PER_PAGE = 24;
@@ -112,6 +112,7 @@ export async function searchModels(db: Db, actor: Actor, settings: Settings, fil
 const staffColumns = {
   id: modelProfiles.id, slug: modelProfiles.slug, professionalName: modelProfiles.professionalName, country: modelProfiles.country,
   city: modelProfiles.city, showCity: modelProfiles.showCity, visibility: modelProfiles.visibility, userId: modelProfiles.userId,
+  ownerName: users.name, ownerEmail: users.email,
   createdAt: modelProfiles.createdAt, suspended: sql<boolean>`users.suspended_at is not null`, verifiedWork,
   reviewCount: sql<number>`${reviewCount}`,
 };

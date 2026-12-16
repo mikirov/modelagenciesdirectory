@@ -4,7 +4,7 @@ const admin = {
     label: "Administration", home: "Overview", queues: "Queues", records: "Records", platform: "Platform", back: "Back to my account",
     applications: "Applications", verification: "Guardian checks", claims: "Agency claims", relationships: "Relationships", reviews: "Review moderation",
     cases: "Disputes and appeals", reports: "Financial reports", abuse: "Abuse reports", support: "Support", privacy: "Data requests",
-    agencies: "Agencies", users: "People", billing: "Billing", audit: "Audit log", policies: "Policies", settings: "Settings",
+    agencies: "Agencies", models: "Models", photographers: "Photographers", users: "People", billing: "Billing", audit: "Audit log", policies: "Policies", settings: "Settings",
   },
   common: {
     search: "Search", searchHelp: "Name or email", filter: "Apply", status: "Status", role: "Account type", all: "All", submitted: "Submitted", applicant: "Applicant",
@@ -32,6 +32,12 @@ const admin = {
     description: "Description", website: "Website", markets: "Markets", listed: "Show in the public directory", founder: "Belongs to VÈLISHE or one of its partners", founderHelp: "Adds the conflict-of-interest notice to the profile.",
     booking: "Booking arrangements have been checked", save: "Save listing", saved: "Listing saved", hidden: "Hidden", visible: "Listed", representatives: "Representatives", noRepresentatives: "Nobody has claimed this listing.",
     legal: "Private details", legalName: "Registered name", registration: "Registration number", email: "Business email", phone: "Business phone", reasonHelp: "Why this listing is added or changed.",
+  },
+  models: {
+    title: "Models", intro: "Every model profile, including hidden profiles and suspended owners. The stored city and review counts are always shown here.",
+    name: "Professional name", place: "Place", visibility: "Visibility", account: "Account", work: "Verified work", reviews: "Reviews", created: "Created",
+    suspended: "Suspended", active: "Active", visible: "Visible", hidden: "Hidden", verified: "Verified", notVerified: "Not verified",
+    private: "Private", members: "Members", yes: "Yes",
   },
   billing: {
     title: "Billing", intro: "Memberships as the payment provider reports them. This area has no access to reviews or moderation.", product: "Membership", period: "Period ends", sync: "Refresh", cancel: "Cancel at period end",

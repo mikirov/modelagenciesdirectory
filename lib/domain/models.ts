@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -119,7 +119,11 @@ const staffColumns = {
 
 export async function searchModelsForStaff(db: Db, settings: Settings, filter: z.input<typeof staffModelFilterSchema>): Promise<{ rows: StaffModel[]; total: number }> {
   const where = and(
-    filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
+    filter.q ? or(
+      ilike(modelProfiles.professionalName, like(filter.q)),
+      ilike(users.name, like(filter.q)),
+      ilike(users.email, like(filter.q)),
+    ) : undefined,
     filter.country ? eq(modelProfiles.country, filter.country) : undefined,
     filter.city ? ilike(modelProfiles.city, like(filter.city)) : undefined,
     filter.verifiedWork ? verifiedWork : undefined,
@@ -129,7 +133,7 @@ export async function searchModelsForStaff(db: Db, settings: Settings, filter: z
   const [rows, [total]] = await Promise.all([
     db.select(staffColumns).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where)
       .orderBy(...orderBy(filter, settings, true)).limit(MODELS_PER_PAGE).offset(pageOffset(filter)),
-    db.select({ n: count() }).from(modelProfiles).where(where),
+    db.select({ n: count() }).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where),
   ]);
   return { rows, total: total?.n ?? 0 };
 }

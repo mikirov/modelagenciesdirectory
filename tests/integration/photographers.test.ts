@@ -84,6 +84,15 @@ describe("staff search", () => {
     expect(onlyPrivate.rows.map((row) => row.userId)).toEqual([privateOne.userId]);
     expect(all.rows.some((row) => row.userId === listed.userId)).toBe(true);
   });
+
+  test("staff search matches a photographer by the owner's email", async () => {
+    const photographer = await makePhotographer();
+    await makePhotographer();
+    const [account] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, photographer.userId));
+    const found = await searchPhotographersForStaff(db, { q: account!.email, page: 1 });
+    expect(found.rows.map((row) => row.userId)).toEqual([photographer.userId]);
+    expect(found.total).toBe(1);
+  });
 });
 
 describe("country options", () => {

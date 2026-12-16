@@ -26,7 +26,7 @@ export default async function AdminModelsPage({ searchParams }: { searchParams: 
       <PageHeader title={t("models.title")} intro={`${t("models.intro")} ${common("results", { count: total })}.`} />
       <QueueFilters
         query={query}
-        searchLabel={t("models.name")}
+        searchLabel={common("search")}
         inputs={[{ name: "city", label: d("city") }]}
         selects={[
           { name: "country", label: d("country"), options: countryOptions },

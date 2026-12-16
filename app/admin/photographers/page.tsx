@@ -25,7 +25,7 @@ export default async function AdminPhotographersPage({ searchParams }: { searchP
       <PageHeader title={t("photographers.title")} intro={`${t("photographers.intro")} ${common("results", { count: total })}.`} />
       <QueueFilters
         query={query}
-        searchLabel={t("photographers.name")}
+        searchLabel={common("search")}
         inputs={[{ name: "city", label: d("city") }]}
         selects={[
           { name: "country", label: d("country"), options: countryOptions },

@@ -28,7 +28,7 @@ const profile = {
   },
   photographers: {
     title: "Photographers",
-    intro: "Professional profiles that members have chosen to show. Only photographers who have chosen to be listed appear here.",
+    intro: "Professional profiles of approved photographers, visible to members who can browse this list.",
     search: "Professional name",
     results: "{count, plural, =0 {No photographers} one {# photographer} other {# photographers}}",
     empty: "No photographer matches this search",

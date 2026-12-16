@@ -191,6 +191,17 @@ describe("model profiles", () => {
     expect(all.rows.some((row) => row.id === listed.id && row.suspended === false)).toBe(true);
   });
 
+  test("staff search matches a model by the owner's email", async () => {
+    const settings = await loadSettings(db);
+    const owner = await makeUser({ roles: ["represented_model"] });
+    const model = await makeModel(owner);
+    await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const [account] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, owner));
+    const found = await searchModelsForStaff(db, settings, { q: account!.email, page: 1 });
+    expect(found.rows.map((row) => row.id)).toEqual([model.id]);
+    expect(found.total).toBe(1);
+  });
+
   test("staff review filters and reputation ignore the member review-visibility setting", async () => {
     const reviewed = await makeModel(await makeUser({ roles: ["represented_model"] }));
     await db.update(schema.modelProfiles).set({ professionalName: "Zeta Model" }).where(eq(schema.modelProfiles.id, reviewed.id));

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, not, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
@@ -50,9 +50,10 @@ const columns = {
   hasVerifiedRelationship: sql<boolean>`${verifiedRelationship}`,
 };
 
-function filterConditions(filter: PhotographerFilter): Array<SQL | undefined> {
+function filterConditions(filter: PhotographerFilter, matchOwner = false): Array<SQL | undefined> {
+  const byName = filter.q ? ilike(photographerProfiles.professionalName, like(filter.q)) : undefined;
   return [
-    filter.q ? ilike(photographerProfiles.professionalName, like(filter.q)) : undefined,
+    filter.q && matchOwner ? or(byName, ilike(users.name, like(filter.q)), ilike(users.email, like(filter.q))) : byName,
     filter.country ? eq(photographerProfiles.country, filter.country) : undefined,
     filter.city ? ilike(photographerProfiles.city, like(filter.city)) : undefined,
     filter.relationship ? (filter.relationship === "verified" ? verifiedRelationship : not(verifiedRelationship)) : undefined,
@@ -80,7 +81,7 @@ export async function searchPhotographers(db: Db, actor: Actor, settings: Settin
 
 export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: StaffPhotographer[]; total: number }> {
   const current = typeof filter.page === "number" ? filter.page : 1;
-  const conditions = [...filterConditions(filter), filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined];
+  const conditions = [...filterConditions(filter, true), filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined];
   const where = and(...conditions);
   const staffColumns = {
     ...columns,
@@ -91,7 +92,7 @@ export async function searchPhotographersForStaff(db: Db, filter: PhotographerFi
   const [rows, [total]] = await Promise.all([
     db.select(staffColumns).from(photographerProfiles).innerJoin(users, eq(users.id, photographerProfiles.userId)).where(where)
       .orderBy(...orderBy(filter)).limit(PHOTOGRAPHERS_PER_PAGE).offset((current - 1) * PHOTOGRAPHERS_PER_PAGE),
-    db.select({ n: count() }).from(photographerProfiles).where(where),
+    db.select({ n: count() }).from(photographerProfiles).innerJoin(users, eq(users.id, photographerProfiles.userId)).where(where),
   ]);
   return { rows, total: total?.n ?? 0 };
 }

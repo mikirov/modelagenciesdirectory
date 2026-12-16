@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { actorFor, call, db, makeUser, outcome, reset, upload, uploadImage } from "./setup";
+import { actorFor, call, db, makeAgency, makeUser, outcome, reset, upload, uploadImage } from "./setup";
 
 const model = (overrides: Record<string, unknown> = {}) => ({
   role: "freelance_model", professionalName: "Synthetic Model", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
@@ -61,5 +61,66 @@ describe("application pictures", () => {
     const user = await makeUser();
     const { storeFile } = await import("@/lib/domain/files");
     expect(await outcome(storeFile(db, user, "profile_image", "synthetic.pdf", Buffer.from("%PDF-1.4 synthetic")))).toBe("file_type");
+  });
+});
+
+describe("picture on approval", () => {
+  test("model and photographer pictures land on their profiles", async () => {
+    const modelUser = await makeUser();
+    const modelImage = await uploadImage(modelUser, "profile_image");
+    const { id: modelId } = await call<{ id: string }>(modelUser, "POST", "/applications", { ...model(), profileImage: [modelImage] });
+    await approve(modelId);
+    const [modelProfile] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.userId, modelUser));
+    expect(modelProfile!.profileImageFileId).toBe(modelImage);
+
+    const photographer = await makeUser();
+    const photoImage = await uploadImage(photographer, "profile_image");
+    const { id: photoId } = await call<{ id: string }>(photographer, "POST", "/applications", {
+      role: "photographer", professionalName: "Synthetic Photographer", country: "BG", city: "Sofia", portfolioUrl: "https://photo.example.test",
+      experience: "Synthetic experience for an automated test.", profileImage: [photoImage],
+      identityFiles: [await upload(photographer, "identity")], proofFiles: [await upload(photographer, "professional_proof")],
+    });
+    await approve(photoId);
+    const [photoProfile] = await db.select().from(schema.photographerProfiles).where(eq(schema.photographerProfiles.userId, photographer));
+    expect(photoProfile!.profileImageFileId).toBe(photoImage);
+
+    const brand = await makeUser();
+    const brandImage = await uploadImage(brand, "profile_image");
+    const { id: brandId } = await call<{ id: string }>(brand, "POST", "/applications", {
+      role: "brand_client", companyName: "Synthetic Brand", legalName: "Synthetic Brand Ltd", registrationNumber: "SYN-4", country: "BG",
+      website: "https://brand.example.test", representativeName: "Synthetic Representative", position: "Director",
+      experience: "Synthetic experience for an automated test.", profileImage: [brandImage],
+      businessFiles: [await upload(brand, "business")], proofFiles: [await upload(brand, "professional_proof")],
+    });
+    await approve(brandId);
+    const [brandProfile] = await db.select().from(schema.brandClientProfiles).where(eq(schema.brandClientProfiles.userId, brand));
+    expect(brandProfile!.profileImageFileId).toBe(brandImage);
+  });
+
+  test("an agency logo fills an empty listing and never replaces an existing one", async () => {
+    const first = await makeUser();
+    const logo = await uploadImage(first, "agency_logo");
+    const { id } = await call<{ id: string }>(first, "POST", "/applications", {
+      role: "local_agency", agencyName: "New Agency", legalName: "New Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://new.example.test",
+      contactEmail: "office@new.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.",
+      businessFiles: [await upload(first, "business")], proofFiles: [await upload(first, "professional_proof")], logo: [logo],
+    });
+    await approve(id);
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.name, "New Agency"));
+    expect(agency!.logoFileId).toBe(logo);
+
+    const existingLogo = await uploadImage(await makeUser(), "agency_logo");
+    const listing = await makeAgency("local");
+    await db.update(schema.agencyProfiles).set({ logoFileId: existingLogo }).where(eq(schema.agencyProfiles.id, listing.id));
+    const second = await makeUser();
+    const secondLogo = await uploadImage(second, "agency_logo");
+    const { id: claimed } = await call<{ id: string }>(second, "POST", "/applications", {
+      role: "local_agency", agencyName: listing.name, legalName: "Claimed Ltd", registrationNumber: "SYN-3", country: "IT", city: "Milan", website: "https://claim.example.test",
+      contactEmail: "office@claim.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
+      businessFiles: [await upload(second, "business")], proofFiles: [await upload(second, "professional_proof")], logo: [secondLogo],
+    });
+    await approve(claimed);
+    const [kept] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(kept!.logoFileId).toBe(existingLogo);
   });
 });

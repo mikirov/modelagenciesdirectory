@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -222,17 +222,25 @@ async function createProfile(db: Db, application: typeof applications.$inferSele
     const [profile] = await db.insert(modelProfiles).values({
       userId, slug: uniqueSlug(a.professionalName!), professionalName: a.professionalName!, country: a.country!, city: a.city ?? null,
       experience: a.experience ?? "", portfolioUrl: a.portfolioUrl ?? null, instagramUrl: a.instagramUrl ?? null,
-    }).onConflictDoUpdate({ target: modelProfiles.userId, set: { updatedAt: new Date() } }).returning({ id: modelProfiles.id });
+      profileImageFileId: application.profileImageFileId,
+    }).onConflictDoUpdate({
+      target: modelProfiles.userId,
+      set: { updatedAt: new Date(), ...(application.profileImageFileId ? { profileImageFileId: application.profileImageFileId } : {}) },
+    }).returning({ id: modelProfiles.id });
     await db.insert(modelPrivate).values({ modelProfileId: profile!.id, dateOfBirth: application.dateOfBirth! }).onConflictDoNothing();
     return;
   }
   if (role === "photographer") {
-    await db.insert(photographerProfiles).values({ userId, professionalName: a.professionalName!, country: a.country!, city: a.city ?? null, portfolioUrl: a.portfolioUrl! }).onConflictDoNothing();
+    await db.insert(photographerProfiles).values({
+      userId, professionalName: a.professionalName!, country: a.country!, city: a.city ?? null, portfolioUrl: a.portfolioUrl!,
+      profileImageFileId: application.profileImageFileId,
+    }).onConflictDoNothing();
     return;
   }
   if (role === "brand_client") {
     await db.insert(brandClientProfiles).values({
       userId, companyName: a.companyName!, country: a.country!, website: a.website ?? null, representativeName: a.representativeName!, position: a.position!,
+      profileImageFileId: application.profileImageFileId,
     }).onConflictDoNothing();
     return;
   }
@@ -240,13 +248,16 @@ async function createProfile(db: Db, application: typeof applications.$inferSele
   let agencyId = existingAgencyId;
   const now = new Date();
   if (agencyId) {
-    const [claimed] = await db.update(agencyProfiles).set({ claimedAt: now, businessVerifiedAt: now, updatedAt: now })
-      .where(and(eq(agencyProfiles.id, agencyId), isNull(agencyProfiles.claimedAt))).returning({ id: agencyProfiles.id });
+    const [claimed] = await db.update(agencyProfiles).set({
+      claimedAt: now, businessVerifiedAt: now, updatedAt: now,
+      logoFileId: sql`coalesce(${agencyProfiles.logoFileId}, ${application.profileImageFileId})`,
+    }).where(and(eq(agencyProfiles.id, agencyId), isNull(agencyProfiles.claimedAt))).returning({ id: agencyProfiles.id });
     if (!claimed) throw new DomainError("conflict");
   } else {
     const [created] = await db.insert(agencyProfiles).values({
       slug: uniqueSlug(a.agencyName!), name: a.agencyName!, kind: role === "mother_agency" ? "mother" : "local", country: a.country!, city: a.city!,
       description: a.description ?? "", markets: a.markets ?? [], website: a.website ?? null, listed: true, claimedAt: now, businessVerifiedAt: now,
+      logoFileId: application.profileImageFileId,
     }).returning({ id: agencyProfiles.id });
     agencyId = created!.id;
   }

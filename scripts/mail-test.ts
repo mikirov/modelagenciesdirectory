@@ -5,6 +5,7 @@
  * bun run mail:test you@example.com
  */
 import { createTransport } from "nodemailer";
+import { senderFor, setting } from "../lib/mail/sender";
 import "./load-env";
 
 const to = process.argv[2];
@@ -12,13 +13,14 @@ if (!to) {
   console.error("Usage: bun run mail:test <to>");
   process.exit(1);
 }
-const host = process.env.SMTP_HOST;
-const port = Number(process.env.SMTP_PORT ?? 587);
-const user = process.env.SMTP_USER;
-const from = process.env.MAIL_FROM ?? user;
-console.log(`mail-test: host=${host}:${port} secure=${port === 465} user=${user ?? "(none)"} from=${from ?? "(none)"} password=${process.env.SMTP_PASSWORD ? "set" : "missing"}`);
-if (!host || !process.env.SMTP_PASSWORD) {
-  console.error("SMTP_HOST and SMTP_PASSWORD must both be set.");
+const host = setting("SMTP_HOST");
+const port = Number(setting("SMTP_PORT") ?? 587);
+const user = setting("SMTP_USER");
+const pass = setting("SMTP_PASSWORD");
+const from = user ? senderFor(user, setting("MAIL_FROM")) : undefined;
+console.log(`mail-test: host=${host}:${port} secure=${port === 465} user=${user ?? "(none)"} from=${from ? `"${from.name}" <${from.address}>` : "(none)"} password=${pass ? "set" : "missing"}`);
+if (!host || !user || !pass) {
+  console.error("SMTP_HOST, SMTP_USER and SMTP_PASSWORD must all be set.");
   process.exit(1);
 }
 
@@ -28,7 +30,7 @@ const explain = (error: unknown) => {
   return { name: detail.name, message: detail.message, code: detail.code, responseCode: detail.responseCode, response: detail.response, command: detail.command };
 };
 
-const transport = createTransport({ host, port, secure: port === 465, requireTLS: port !== 465, auth: { user, pass: process.env.SMTP_PASSWORD } });
+const transport = createTransport({ host, port, secure: port === 465, requireTLS: port !== 465, auth: { user, pass } });
 try {
   await transport.verify();
   console.log("verify: OK (connected and logged in)");

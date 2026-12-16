@@ -3,6 +3,9 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createTransport, type Transporter } from "nodemailer";
 import { siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
+import { senderFor, setting } from "./sender";
+
+export { senderFor, setting } from "./sender";
 
 export interface Mail {
   to: string;
@@ -42,8 +45,10 @@ export const isUndeliverable = (address: string): boolean => RESERVED.test(addre
  */
 export async function sendMail(mail: Mail): Promise<boolean> {
   const { text, html } = render(mail);
-  const host = process.env.SMTP_HOST;
-  if (host && (!process.env.SMTP_USER || !process.env.SMTP_PASSWORD)) {
+  const host = setting("SMTP_HOST");
+  const user = setting("SMTP_USER");
+  const pass = setting("SMTP_PASSWORD");
+  if (host && (!user || !pass)) {
     console.error("[mail] SMTP_HOST is set but SMTP_USER or SMTP_PASSWORD is missing, so no message was sent.");
     return false;
   }
@@ -63,16 +68,13 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     return true;
   }
   try {
-    const port = Number(process.env.SMTP_PORT ?? 587);
-    transport ??= createTransport({
-      host, port, secure: port === 465, requireTLS: port !== 465,
-      auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD },
-    });
-    await transport.sendMail({ from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to: mail.to, subject: mail.subject, text, html });
+    const port = Number(setting("SMTP_PORT") ?? 587);
+    transport ??= createTransport({ host, port, secure: port === 465, requireTLS: port !== 465, auth: { user, pass } });
+    await transport.sendMail({ from: senderFor(user as string, setting("MAIL_FROM")), to: mail.to, subject: mail.subject, text, html });
     return true;
   } catch (error) {
     // The address, credentials and content stay out of the logs.
-    console.error("[mail] Sending failed:", smtpDiagnostics(error, host, process.env.SMTP_PORT ?? "587"));
+    console.error("[mail] Sending failed:", smtpDiagnostics(error, host, setting("SMTP_PORT") ?? "587"));
     return false;
   }
 }

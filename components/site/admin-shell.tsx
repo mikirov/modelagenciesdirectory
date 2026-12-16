@@ -11,11 +11,11 @@ const AREAS: Record<Key, StaffArea> = {
   applications: "applications", verification: "verification", claims: "claims", relationships: "relationships", reviews: "moderation", cases: "cases",
   reports: "reports", abuse: "abuse", support: "support", privacy: "privacy", agencies: "claims", users: "users", billing: "billing", audit: "audit", policies: "policies", settings: "settings",
 };
-export const ADMIN_QUEUES: Key[] = ["applications", "verification", "claims", "relationships", "reviews", "cases", "reports", "abuse", "support", "privacy"];
+export const ADMIN_QUEUES = ["applications", "verification", "claims", "relationships", "reviews", "cases", "reports", "abuse", "support", "privacy"] satisfies Key[];
 const RECORDS: Key[] = ["agencies", "users", "billing"];
 const PLATFORM: Key[] = ["audit", "policies", "settings"];
 
-export const visibleAreas = (actor: Actor, keys: Key[]) => keys.filter((key) => canStaff(actor, AREAS[key]));
+export const visibleAreas = <K extends Key>(actor: Actor, keys: K[]): K[] => keys.filter((key) => canStaff(actor, AREAS[key]));
 
 export async function AdminShell({ actor, children }: { actor: Actor; children: ReactNode }) {
   const [t, site] = await Promise.all([getTranslations("admin"), getTranslations("site")]);

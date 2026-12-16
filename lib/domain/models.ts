@@ -1,14 +1,16 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
-import { auditLogs, brandAssociations, campaignRecords, files, modelProfiles } from "@/lib/db/schema";
+import {
+  auditLogs, brandAssociations, campaignRecords, files, modelProfiles, modelReviews, professionalRelationships, reviewScores, users,
+} from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { JOB_CATEGORIES } from "./constants";
+import { COUNTED_REVIEW_STATUSES, JOB_CATEGORIES } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { isGuardianOf } from "./guardians";
@@ -16,16 +18,47 @@ import { notify } from "./notify";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
 
+export const MODEL_SORTS = ["name", "newest", "reputation"] as const;
+
+export const modelFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  country: z.string().length(2).optional(),
+  city: z.string().trim().max(80).optional(),
+  verifiedWork: z.literal("1").optional(),
+  reviewed: z.literal("1").optional(),
+  workedWithMe: z.literal("1").optional(),
+  sort: z.enum(MODEL_SORTS).default("name"),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+export type ModelFilter = z.input<typeof modelFilterSchema>;
+
+export const staffModelFilterSchema = modelFilterSchema.omit({ workedWithMe: true }).extend({
+  visibility: z.enum(["private", "members"]).optional(),
+});
+
+const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
+
+const counted = sql.join(COUNTED_REVIEW_STATUSES.map((status) => sql`${status}`), sql`, `);
+const reviewCount = sql`(select count(*)::int from ${modelReviews} r where r.model_id = model_profiles.id and r.status in (${counted}))`;
+const reviewAverage = sql`(select avg(s.score) from ${modelReviews} r join ${reviewScores} s on s.model_review_id = r.id where r.model_id = model_profiles.id and r.status in (${counted}))`;
+const verifiedWork = sql<boolean>`exists (select 1 from ${campaignRecords} c where c.model_id = model_profiles.id and c.status = 'verified')`;
+
 /** What approved agencies, photographers and brands can see. No age, contact or account details. */
 const visibleColumns = {
   id: modelProfiles.id, slug: modelProfiles.slug, professionalName: modelProfiles.professionalName, country: modelProfiles.country,
   city: sql<string | null>`case when ${modelProfiles.showCity} then ${modelProfiles.city} end`,
   bio: modelProfiles.bio, experience: modelProfiles.experience, portfolioUrl: modelProfiles.portfolioUrl, instagramUrl: modelProfiles.instagramUrl,
-  profileImageFileId: modelProfiles.profileImageFileId, synthetic: modelProfiles.synthetic,
+  profileImageFileId: modelProfiles.profileImageFileId, synthetic: modelProfiles.synthetic, verifiedWork,
 };
 export interface VisibleModel {
   id: string; slug: string; professionalName: string; country: string; city: string | null; bio: string; experience: string;
-  portfolioUrl: string | null; instagramUrl: string | null; profileImageFileId: string | null; synthetic: boolean; reputation: Reputation | null;
+  portfolioUrl: string | null; instagramUrl: string | null; profileImageFileId: string | null; synthetic: boolean; verifiedWork: boolean;
+  reputation: Reputation | null;
+}
+
+export interface StaffModel {
+  id: string; slug: string; professionalName: string; country: string; city: string | null; showCity: boolean; visibility: "private" | "members";
+  userId: string; createdAt: Date; suspended: boolean; verifiedWork: boolean; reviewCount: number;
 }
 
 export const MODELS_PER_PAGE = 24;
@@ -41,14 +74,72 @@ async function attach(db: Db, rows: Array<Omit<VisibleModel, "reputation">>, set
   return rows.map((row) => ({ ...row, reputation: reputation.get(row.id) ?? emptyReputation("model") }));
 }
 
-export async function searchModels(db: Db, actor: Actor, settings: Settings, filter: { q?: string; country?: string; page: number }) {
+function orderBy(filter: ModelFilter, settings: Settings, reviewsVisible: boolean): SQL[] {
+  const name = [asc(modelProfiles.professionalName), asc(modelProfiles.id)];
+  if (filter.sort === "newest") return [desc(modelProfiles.createdAt), ...name];
+  if (filter.sort === "reputation" && reviewsVisible) {
+    return [sql`case when ${reviewCount} >= ${settings["reputation.minimum_reviews"]} then ${reviewAverage} end desc nulls last`, ...name];
+  }
+  return name;
+}
+
+function memberConditions(actor: Actor, settings: Settings, filter: ModelFilter): Array<SQL | undefined> {
+  return [
+    shown,
+    filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
+    filter.country ? eq(modelProfiles.country, filter.country) : undefined,
+    filter.city ? and(eq(modelProfiles.showCity, true), ilike(modelProfiles.city, like(filter.city))) : undefined,
+    filter.verifiedWork ? verifiedWork : undefined,
+    filter.reviewed && modelReviewsVisible(settings) ? sql`${reviewCount} > 0` : undefined,
+    filter.workedWithMe
+      ? sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${actor.userId} and r.role = 'photographer' and r.status = 'verified' and r.target_model_id = model_profiles.id)`
+      : undefined,
+  ];
+}
+
+const pageOffset = (filter: { page?: unknown }) => ((typeof filter.page === "number" ? filter.page : 1) - 1) * MODELS_PER_PAGE;
+
+export async function searchModels(db: Db, actor: Actor, settings: Settings, filter: ModelFilter) {
   authorize(actor, "browse_models", settings);
-  const where = and(shown, filter.q ? ilike(modelProfiles.professionalName, `%${filter.q.replace(/[\\%_]/g, "\\$&")}%`) : undefined, filter.country ? eq(modelProfiles.country, filter.country) : undefined);
+  const where = and(...memberConditions(actor, settings, filter));
   const [rows, [total]] = await Promise.all([
-    db.select(visibleColumns).from(modelProfiles).where(where).orderBy(asc(modelProfiles.professionalName), asc(modelProfiles.id)).limit(MODELS_PER_PAGE).offset((filter.page - 1) * MODELS_PER_PAGE),
+    db.select(visibleColumns).from(modelProfiles).where(where).orderBy(...orderBy(filter, settings, modelReviewsVisible(settings))).limit(MODELS_PER_PAGE).offset(pageOffset(filter)),
     db.select({ n: count() }).from(modelProfiles).where(where),
   ]);
   return { rows: await attach(db, rows, settings), total: total?.n ?? 0 };
+}
+
+const staffColumns = {
+  id: modelProfiles.id, slug: modelProfiles.slug, professionalName: modelProfiles.professionalName, country: modelProfiles.country,
+  city: modelProfiles.city, showCity: modelProfiles.showCity, visibility: modelProfiles.visibility, userId: modelProfiles.userId,
+  createdAt: modelProfiles.createdAt, suspended: sql<boolean>`users.suspended_at is not null`, verifiedWork,
+  reviewCount: sql<number>`${reviewCount}`,
+};
+
+/** Admin records: private profiles and suspended owners stay visible, and reviews are never hidden. */
+export async function searchModelsForStaff(db: Db, settings: Settings, filter: z.input<typeof staffModelFilterSchema>): Promise<{ rows: StaffModel[]; total: number }> {
+  const where = and(
+    filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
+    filter.country ? eq(modelProfiles.country, filter.country) : undefined,
+    filter.city ? ilike(modelProfiles.city, like(filter.city)) : undefined,
+    filter.verifiedWork ? verifiedWork : undefined,
+    filter.reviewed ? sql`${reviewCount} > 0` : undefined,
+    filter.visibility ? eq(modelProfiles.visibility, filter.visibility) : undefined,
+  );
+  const [rows, [total]] = await Promise.all([
+    db.select(staffColumns).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where)
+      .orderBy(...orderBy(filter, settings, true)).limit(MODELS_PER_PAGE).offset(pageOffset(filter)),
+    db.select({ n: count() }).from(modelProfiles).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
+}
+
+export async function listedModelCountries(db: Db): Promise<string[]> {
+  return (await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles).where(shown)).map((row) => row.country);
+}
+
+export async function modelCountriesForStaff(db: Db): Promise<string[]> {
+  return (await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles)).map((row) => row.country);
 }
 
 export async function modelBySlug(db: Db, actor: Actor, settings: Settings, slug: string): Promise<VisibleModel | null> {

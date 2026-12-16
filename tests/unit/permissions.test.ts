@@ -20,6 +20,7 @@ const EXPECTED: Record<Capability, string> = {
   read_agency_reviews: "Y Y Y Y C C",
   save_and_compare:    "Y Y Y Y C C",
   browse_models:       "N N Y Y Y Y",
+  browse_photographers: "N N Y Y Y Y",
   review_agency:       "N Y Y N N N",
   review_model:        "N N Y Y Y Y",
   submit_report:       "N Y C C N N",
@@ -49,6 +50,9 @@ describe("permission matrix (4.8)", () => {
       });
     });
   }
+  test("photographers are browsable by the same roles as models", () => {
+    expect(CAPABILITIES).toContain("browse_photographers");
+  });
 });
 
 describe("gates before the role check", () => {

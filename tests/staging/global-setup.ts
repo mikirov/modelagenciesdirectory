@@ -20,9 +20,12 @@ export default async function globalSetup() {
   writeFileSync(SETTINGS_BACKUP, "{}");
 
   // Behind Vercel every test shares this machine's address, so the sign-up limit (10 an hour) would stop the run.
-  // Only the auth counters are cleared, and only while the tests run.
+  // Only the sign-in and anonymous withdrawal counters are cleared, and only while the tests run.
   const sql = postgres(stagingDatabaseUrl(), { max: 1 });
-  const relax = () => sql`delete from auth_rate_limits where split_part(key, '|', 2) = any(${AUTH_PATHS})`.catch(() => undefined);
+  const relax = () => Promise.all([
+    sql`delete from auth_rate_limits where split_part(key, '|', 2) = any(${AUTH_PATHS})`,
+    sql`delete from rate_limits where key like 'POST /withdrawals %'`,
+  ]).catch(() => undefined);
   await relax();
   const timer = setInterval(relax, 3_000);
   return async () => {

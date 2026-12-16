@@ -67,7 +67,7 @@ test("sign-in never sends people to another site", async ({ browser }) => {
   const email = newEmail("redirect");
   await register(page, email);
   await page.goto("/sign-in?next=https://evil.example");
-  await expect(page).toHaveURL(/localhost:\d+\/app$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/app" && !url.hostname.includes("evil"));
   await page.goto("/sign-in?next=//evil.example");
-  await expect(page).toHaveURL(/localhost:\d+\/app$/);
+  await expect(page).toHaveURL((url) => url.pathname === "/app" && !url.hostname.includes("evil"));
 });

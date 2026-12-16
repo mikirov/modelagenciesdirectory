@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { today } from "../../lib/domain/dates";
 import { grantStaff, pdf, setSetting } from "./fixtures";
 import { mailLink, newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
+import { onStaging } from "../staging/target";
 
 async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Page> {
   const page = await (await newVisitor(browser)).newPage();
@@ -18,7 +20,7 @@ async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Pag
 
 test("freelance model: apply, answer a question, get approved", async ({ browser }) => {
   const page = await (await newVisitor(browser)).newPage();
-  const name = `Freelance ${newEmail("x").slice(2, 10)}`;
+  const name = `Freelance ${randomUUID().slice(0, 8)}`;
   await register(page, newEmail("freelance"), name, "/app/apply");
   await page.getByRole("link", { name: "Start application: Freelance model" }).click();
   await page.getByRole("button", { name: "Submit application" }).click();
@@ -65,9 +67,10 @@ test("freelance model: apply, answer a question, get approved", async ({ browser
 });
 
 test("under 18: blocked when closed, then the guardian decides", async ({ browser }) => {
+  test.skip(onStaging, "The guardian invitation link is only stored hashed, and it changes the minors settings of the shared staging site.");
   const year = Number(today().slice(0, 4));
   const page = await (await newVisitor(browser)).newPage();
-  const name = `Young ${newEmail("x").slice(2, 10)}`;
+  const name = `Young ${randomUUID().slice(0, 8)}`;
   await register(page, newEmail("minor"), name, "/app/apply/represented_model");
   const guardianEmail = newEmail("guardian");
   const fill = async () => {

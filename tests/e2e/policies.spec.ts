@@ -1,8 +1,11 @@
 import { expect, test, type BrowserContext } from "@playwright/test";
 import { newEmail, newVisitor, PASSWORD, register, signIn, totp, turnOnTwoFactor } from "./helpers";
 
+/** Vercel's deployment-protection cookie exists only on the protected staging site, never for visitors. */
+const VERCEL_PROTECTION = "_vercel_jwt";
+
 /** Name and lifetime in days, without the prefix that browsers require on the live site. */
-const stored = async (context: BrowserContext) => Object.fromEntries((await context.cookies()).map((cookie) => [cookie.name.replace(/^__Secure-/, ""), cookie.expires === -1 ? 0 : (cookie.expires - Date.now() / 1000) / 86_400]));
+const stored = async (context: BrowserContext) => Object.fromEntries((await context.cookies()).filter((cookie) => cookie.name !== VERCEL_PROTECTION).map((cookie) => [cookie.name.replace(/^__Secure-/, ""), cookie.expires === -1 ? 0 : (cookie.expires - Date.now() / 1000) / 86_400]));
 
 test("the cookie policy names every cookie the site sets, with its real lifetime", async ({ browser }) => {
   const context = await newVisitor(browser);

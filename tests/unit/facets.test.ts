@@ -24,6 +24,9 @@ describe("facet keys by viewer role", () => {
     expect(modelFacetKeys([agency])).not.toContain("workedWithMe");
     expect(modelFacetKeys([brand])).not.toContain("workedWithMe");
   });
+  test("a model role anywhere puts market and booking first on the agency list", () => {
+    expect(agencyFacetKeys([agency, model])).toEqual(["search", "market", "booking", "country", "city", "kind", "state", "reviewed", "sort"]);
+  });
   test("multi-role panels are a deduped union in first-seen order", () => {
     expect(agencyFacetKeys([model, agency])).toEqual(["search", "market", "booking", "country", "city", "kind", "state", "reviewed", "sort"]);
     expect(modelFacetKeys([photographer, agency])).toEqual(["search", "country", "city", "workedWithMe", "verifiedWork", "reviewed", "sort"]);

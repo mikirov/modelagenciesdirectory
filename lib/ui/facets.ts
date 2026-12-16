@@ -43,7 +43,7 @@ const unionKeys = (roles: readonly MemberRole[], keysFor: (role: MemberRole) => 
   [...new Set(roles.flatMap(keysFor))];
 
 export const agencyFacetKeys = (roles: readonly MemberRole[]): FacetKey[] =>
-  unionKeys(roles, (role) => (isModelRole(role) ? AGENCY_FACET_KEYS_FOR_MODEL : AGENCY_FACET_KEYS));
+  roles.some(isModelRole) ? [...AGENCY_FACET_KEYS_FOR_MODEL] : [...AGENCY_FACET_KEYS];
 
 export const modelFacetKeys = (roles: readonly MemberRole[]): FacetKey[] =>
   unionKeys(roles, (role) => {

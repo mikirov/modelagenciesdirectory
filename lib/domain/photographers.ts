@@ -25,6 +25,10 @@ export interface PublicPhotographer {
   visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
 }
 
+export interface StaffPhotographer extends PublicPhotographer {
+  ownerName: string; ownerEmail: string; suspended: boolean;
+}
+
 const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
 const verifiedRelationship = sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${photographerProfiles.userId} and r.role = 'photographer' and r.status = 'verified' and r.target_model_id is not null)`;
@@ -74,9 +78,22 @@ export async function searchPhotographers(db: Db, actor: Actor, settings: Settin
   return page(db, and(memberVisible, ...filterConditions(filter)), filter);
 }
 
-export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
+export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: StaffPhotographer[]; total: number }> {
+  const current = typeof filter.page === "number" ? filter.page : 1;
   const conditions = [...filterConditions(filter), filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined];
-  return page(db, and(...conditions), filter);
+  const where = and(...conditions);
+  const staffColumns = {
+    ...columns,
+    ownerName: users.name,
+    ownerEmail: users.email,
+    suspended: sql<boolean>`${users.suspendedAt} is not null`,
+  };
+  const [rows, [total]] = await Promise.all([
+    db.select(staffColumns).from(photographerProfiles).innerJoin(users, eq(users.id, photographerProfiles.userId)).where(where)
+      .orderBy(...orderBy(filter)).limit(PHOTOGRAPHERS_PER_PAGE).offset((current - 1) * PHOTOGRAPHERS_PER_PAGE),
+    db.select({ n: count() }).from(photographerProfiles).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
 }
 
 export async function listedPhotographerCountries(db: Db): Promise<string[]> {

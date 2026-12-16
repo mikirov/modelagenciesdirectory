@@ -39,6 +39,11 @@ const admin = {
     suspended: "Suspended", active: "Active", visible: "Visible", hidden: "Hidden", verified: "Verified", notVerified: "Not verified",
     private: "Private", members: "Members", yes: "Yes",
   },
+  photographers: {
+    title: "Photographers", intro: "Every photographer profile, including hidden profiles and suspended owners. The portfolio address and relationships are always shown here.",
+    name: "Professional name", place: "Place", portfolio: "Portfolio", visibility: "Visibility", account: "Account", relationship: "Relationship",
+    hasRelationship: "Has verified", noRelationship: "None", created: "Created", suspended: "Suspended",
+  },
   billing: {
     title: "Billing", intro: "Memberships as the payment provider reports them. This area has no access to reviews or moderation.", product: "Membership", period: "Period ends", sync: "Refresh", cancel: "Cancel at period end",
     cancelTitle: "Cancel at the end of the paid period?", cancelBody: "The member keeps access until then.", refund: "Refund and end", refundTitle: "Refund the latest payment in full?", refundBody: "The money goes back to the original card and access ends now. This cannot be undone.",

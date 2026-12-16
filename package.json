@@ -18,6 +18,7 @@
     "db:migrate": "bun run scripts/migrate.ts",
     "db:seed": "bun run scripts/seed.ts",
     "admin:grant": "bun run scripts/grant-staff.ts",
+    "mail:test": "bun run scripts/mail-test.ts",
     "stripe:setup": "bun run scripts/stripe-setup.ts"
   },
   "dependencies": {

@@ -1,25 +1,25 @@
+const STAR = "M12 2.5l2.9 6.4 7 .8-5.2 4.7 1.45 6.9L12 17.8l-6.15 3.5 1.45-6.9L2.1 9.7l7-.8z";
+
 /**
- * Ratings are drawn as a measured scale from 1 to 5, not as stars: MAD. is a
- * professional register, and stars read as a consumer review site.
+ * Five stars, Champagne on Stone, as on the brand sheet. Part of a star is filled
+ * for a part score, so 4.2 and 4.8 look different. The number is always written
+ * beside it: gold alone is too pale to carry the meaning.
  */
 export function RatingScale({ value, label, wide = false }: { value: number; label: string; wide?: boolean }) {
-  const width = 160;
-  const x = ((Math.min(5, Math.max(1, value)) - 1) / 4) * width;
+  const score = Math.min(5, Math.max(0, value));
   return (
-    <svg
-      role="img"
-      aria-label={label}
-      viewBox={`-3 0 ${width + 6} 12`}
-      className={wide ? "h-3 w-full max-w-64" : "h-3 w-24 shrink-0 sm:w-28"}
-      preserveAspectRatio={wide ? "none" : undefined}
-    >
-      <line x1="0" x2={width} y1="6" y2="6" className="stroke-line" strokeWidth="1.5" />
-      {[0, 1, 2, 3, 4].map((tick) => (
-        <line key={tick} x1={(tick * width) / 4} x2={(tick * width) / 4} y1="3" y2="9" className="stroke-control" strokeWidth="1" />
-      ))}
-      <line x1="0" x2={x} y1="6" y2="6" className="stroke-ink" strokeWidth="3" />
-      <rect x={x - 2} y="0.5" width="4" height="11" className="fill-gold" />
-    </svg>
+    <span role="img" aria-label={label} className={`inline-flex shrink-0 ${wide ? "gap-1.5" : "gap-0.5"}`}>
+      {[0, 1, 2, 3, 4].map((index) => {
+        const part = Math.min(1, Math.max(0, score - index));
+        return (
+          <svg key={index} aria-hidden viewBox="0 0 24 24" className={wide ? "size-7" : "size-[1.125rem]"}>
+            <path d={STAR} className="fill-line" />
+            {/* Cut from the right, so no id is needed for a clip path. */}
+            {part > 0 ? <path d={STAR} className="fill-gold" style={part < 1 ? { clipPath: `inset(0 ${(1 - part) * 100}% 0 0)` } : undefined} /> : null}
+          </svg>
+        );
+      })}
+    </span>
   );
 }
 

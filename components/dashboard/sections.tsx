@@ -60,8 +60,8 @@ export async function Steps({ actor, steps, quiet = false }: { actor: Actor; ste
   if (steps.length === 0) return quiet ? null : <p className="text-soft">{t("noSteps")}</p>;
   return (
     <section aria-labelledby="next-steps">
-      <h2 id="next-steps" className="heading mb-4 text-[1.375rem]">{t("steps")}</h2>
-      <ul className="divide-y divide-line rounded-[3px] bg-surface ring-1 ring-line">
+      <h2 id="next-steps" className="caps mb-4 text-[1.0625rem]">{t("steps")}</h2>
+      <ul className="divide-y divide-line rounded-card bg-surface ring-1 ring-line">
         {steps.map((step, index) => (
           <li key={index}>
             <Link href={step.href} className="group flex items-center justify-between gap-5 px-5 py-4 md:px-7">

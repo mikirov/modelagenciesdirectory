@@ -37,13 +37,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
         <div className="space-y-12">
           {totals.length > 0 ? (
             <section>
-              <h2 className="heading text-[1.5rem]">{t("totals")}</h2>
+              <h2 className="caps text-[1.0625rem]">{t("totals")}</h2>
               <p className="mt-1.5 max-w-[62ch] text-sm text-soft">{t("totalsIntro")}</p>
               <div className="mt-5 space-y-5">
                 {totals.map((sum) => {
                   const money = (value: string) => formatMoney(value, sum.currency, locale);
                   return (
-                    <section key={sum.currency} className="rounded-[3px] bg-surface p-5 ring-1 ring-line md:p-7">
+                    <section key={sum.currency} className="rounded-card bg-surface p-5 ring-1 ring-line md:p-7">
                       <h3 className="mb-5 flex flex-wrap items-baseline justify-between gap-3 font-semibold">{t("totalsIn", { currency: sum.currency })}<span className="figures text-sm font-normal text-soft">{t("reports", { count: sum.reports })}</span></h3>
                       <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
                         <Metric label={amounts("gross")} value={money(sum.grossAmount)} note={amounts("grossNote")} />
@@ -59,7 +59,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
             </section>
           ) : null}
           <section>
-            <h2 className="heading mb-4 text-[1.5rem]">{t("reportsTitle")}</h2>
+            <h2 className="caps mb-4 text-[1.0625rem]">{t("reportsTitle")}</h2>
             <DataTable
               caption={t("reportsTitle")} rows={rows} rowKey={(row) => row.id}
               columns={[

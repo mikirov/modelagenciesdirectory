@@ -19,13 +19,13 @@ function render(mail: Mail): { text: string; html: string } {
   const greeting = mail.name ? t("greeting", { name: mail.name }) : "";
   const text = [greeting, mail.body, mail.action ? `${mail.action.label}:\n${mail.action.url}` : "", t("signature"), t("footer")]
     .filter(Boolean).join("\n\n");
-  const p = 'style="margin:0 0 18px;font:16px/1.6 Inter,Helvetica,Arial,sans-serif;color:#11100f"';
-  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#f6f2eb;padding:40px 20px">
+  const p = 'style="margin:0 0 18px;font:16px/1.6 Inter,Helvetica,Arial,sans-serif;color:#0b0b0b"';
+  const html = `<!doctype html><html lang="en"><body style="margin:0;background:#f6f3ed;padding:40px 20px">
 <div style="max-width:520px;margin:0 auto">
-<img src="${siteUrl()}/brand/mark-ink.png" alt="MAD." width="98" height="28" style="display:block;margin:0 0 32px">
+<img src="${siteUrl()}/brand/mark-ink.png" alt="MAD." width="103" height="32" style="display:block;margin:0 0 32px">
 ${greeting ? `<p ${p}>${escapeHtml(greeting)}</p>` : ""}<p ${p}>${escapeHtml(mail.body)}</p>
-${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#11100f;color:#f6f2eb;text-decoration:none;padding:13px 22px;font:500 15px Inter,Helvetica,Arial,sans-serif">${escapeHtml(mail.action.label)}</a></p>` : ""}
-<p style="margin:36px 0 0;border-top:1px solid #b49a70;padding-top:18px;font:13px/1.6 Inter,Helvetica,Arial,sans-serif;color:#6b6257">${escapeHtml(t("signature"))}<br>${escapeHtml(t("footer"))}</p>
+${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#0b0b0b;color:#f6f3ed;text-decoration:none;border-radius:7px;padding:13px 22px;font:500 15px Inter,Helvetica,Arial,sans-serif">${escapeHtml(mail.action.label)}</a></p>` : ""}
+<p style="margin:36px 0 0;border-top:1px solid #b69a6a;padding-top:18px;font:13px/1.6 Inter,Helvetica,Arial,sans-serif;color:#6b6257">${escapeHtml(t("signature"))}<br>${escapeHtml(t("footer"))}</p>
 </div></body></html>`;
   return { text, html };
 }

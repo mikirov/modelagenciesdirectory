@@ -119,16 +119,16 @@ silhouettes, clothes-hanger symbols, and generic fashion icons.
 
   Token            Hex         Use
   ---------------- ----------- ----------------------------------
-  Obsidian Black   `#11100F`   Main text, dark surfaces
-  Warm Ivory       `#F6F2EB`   Default light background
-  Champagne Gold   `#B49A70`   Restrained accent
-  Muted Grey       `#8C8174`   Secondary text
-  Stone            `#D9D5CE`   Borders, dividers
+  Obsidian         `#0B0B0B`   Main text, dark surfaces
+  Ivory            `#F6F3ED`   Default light background
+  Champagne        `#B69A6A`   Restrained accent, rating stars
+  Taupe            `#8D8276`   Form borders, decoration
+  Stone            `#D9D3C9`   Borders, dividers
   White            `#FFFEFC`   Cards and high-contrast surfaces
 
-Use Warm Ivory as the default background. Support a complete dark theme
-based on Obsidian Black. Maintain accessible contrast; do not use
-Champagne Gold for long body text where contrast is insufficient.
+Use Ivory as the default background. Support a complete dark theme
+based on Obsidian. Maintain accessible contrast; do not use
+Champagne for long body text where contrast is insufficient.
 
 ### Typography
 

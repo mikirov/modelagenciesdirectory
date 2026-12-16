@@ -6,14 +6,14 @@ export async function MoneyExample() {
   const gross = 4200;
   const items = [
     { label: labels("agency_commission"), amount: 840, fill: "fill-[#6b6257]", dot: "bg-[#6b6257]" },
-    { label: labels("partner_commission"), amount: 420, fill: "fill-[#8c8174]", dot: "bg-[#8c8174]" },
-    { label: labels("accommodation"), amount: 610, fill: "fill-[#b49a70]", dot: "bg-[#b49a70]" },
+    { label: labels("partner_commission"), amount: 420, fill: "fill-[#8d8276]", dot: "bg-[#8d8276]" },
+    { label: labels("accommodation"), amount: 610, fill: "fill-[#b69a6a]", dot: "bg-[#b69a6a]" },
     { label: labels("transport"), amount: 45.5, fill: "fill-[#d9c9a8]", dot: "bg-[#d9c9a8]" },
   ];
   const money = (value: number) => `EUR ${value.toLocaleString("en", { minimumFractionDigits: 2 })}`;
   const offsets = items.map((_, index) => 2284.5 + items.slice(0, index).reduce((sum, item) => sum + item.amount, 0));
   return (
-    <figure className="bg-surface p-6 ring-1 ring-line md:p-10">
+    <figure className="rounded-card bg-surface p-6 ring-1 ring-line md:p-10">
       <div className="figures flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
         <span>{t("gross")}</span><span className="text-[1.5rem] font-medium md:text-[1.75rem]">{money(gross)}</span>
       </div>

@@ -2,7 +2,7 @@
 
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { Button, type ButtonVariant } from "@/components/ui/button";
 import { callApi } from "./api";
 import { Field } from "./field";
@@ -15,6 +15,7 @@ export function OpButton({
   method = "POST",
   body,
   label,
+  icon,
   variant = "secondary",
   confirm,
   redirectTo,
@@ -26,6 +27,7 @@ export function OpButton({
   method?: string;
   body?: Record<string, unknown>;
   label: string;
+  icon?: ReactNode;
   variant?: ButtonVariant;
   confirm?: { title: string; body?: string; confirmLabel: string; fields?: FieldSpec[] };
   redirectTo?: string;
@@ -82,7 +84,7 @@ export function OpButton({
     return (
       <span className="inline-flex flex-col items-start gap-1">
         <Button type="button" variant={variant} className={className} aria-label={ariaLabel} loading={busy} loadingLabel={t("working")} onClick={() => void run()}>
-          {label}
+          {icon}{label}
         </Button>
         {problem}
       </span>
@@ -92,12 +94,12 @@ export function OpButton({
   return (
     <>
       <Button type="button" variant={variant} className={className} aria-label={ariaLabel} onClick={() => dialog.current?.showModal()}>
-        {label}
+        {icon}{label}
       </Button>
       <dialog
         ref={dialog}
         aria-labelledby={titleId}
-        className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-[3px] bg-surface p-6 text-left text-ink md:p-8"
+        className="m-auto w-[min(34rem,calc(100vw-2rem))] rounded-card bg-surface p-6 text-left text-ink md:p-8"
       >
         <form
           noValidate

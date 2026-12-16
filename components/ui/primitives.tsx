@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { VerifiedIcon } from "./icons";
 
 export type Tone = "neutral" | "positive" | "caution" | "negative";
 
@@ -10,10 +11,10 @@ const DOT: Record<Tone, string> = {
 };
 
 /** Status label. Meaning is always in the words; the dot only supports them. */
-export function Badge({ tone = "neutral", children }: { tone?: Tone; children: ReactNode }) {
+export function Badge({ tone = "neutral", verified = false, children }: { tone?: Tone; /** Shows the brand's seal in place of the dot. */ verified?: boolean; children: ReactNode }) {
   return (
     <span className="inline-flex items-center gap-2 whitespace-nowrap text-[0.8125rem] font-medium text-ink">
-      <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[tone]}`} />
+      {verified ? <VerifiedIcon className="size-[1.125rem] text-gold-text" /> : <span aria-hidden className={`size-2 shrink-0 rounded-full ${DOT[tone]}`} />}
       {children}
     </span>
   );
@@ -21,7 +22,7 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 
 export function Chip({ children }: { children: ReactNode }) {
   return (
-    <span className="inline-block rounded-[2px] bg-sunken px-2 py-0.5 text-[0.8125rem] text-ink">
+    <span className="inline-block rounded-control bg-sunken px-2 py-0.5 text-[0.8125rem] text-ink">
       {children}
     </span>
   );
@@ -68,11 +69,11 @@ export function Panel({
   id?: string;
 }) {
   return (
-    <section id={id} className={`rounded-[3px] bg-surface p-5 ring-1 ring-line md:p-7 ${className}`}>
+    <section id={id} className={`rounded-card bg-surface p-5 ring-1 ring-line md:p-7 ${className}`}>
       {title ? (
-        <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3">
+        <div className="mb-6 flex flex-wrap items-baseline justify-between gap-3 border-b border-line pb-4">
           <div className="max-w-[62ch]">
-            <h2 className="heading text-[1.375rem]">{title}</h2>
+            <h2 className="caps text-[1.0625rem]">{title}</h2>
             {intro ? <p className="mt-1.5 text-sm text-soft">{intro}</p> : null}
           </div>
           {actions}
@@ -104,7 +105,7 @@ export function Notice({
   actions?: ReactNode;
 }) {
   return (
-    <div role={role} className={`border-l-[3px] bg-sunken px-5 py-4 ${NOTICE[tone]}`}>
+    <div role={role} className={`rounded-r-control border-l-[3px] bg-sunken px-5 py-4 ${NOTICE[tone]}`}>
       {title ? <p className="font-semibold">{title}</p> : null}
       {children ? <div className={`max-w-[70ch] ${title ? "mt-1" : ""}`}>{children}</div> : null}
       {actions ? <div className="mt-3 flex flex-wrap gap-3">{actions}</div> : null}
@@ -122,7 +123,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="rounded-[3px] bg-sunken px-6 py-12 md:px-10">
+    <div className="rounded-card bg-sunken px-6 py-12 md:px-10">
       <p className="heading text-[1.375rem]">{title}</p>
       {children ? <p className="mt-2 max-w-[56ch] text-soft">{children}</p> : null}
       {action ? <div className="mt-6">{action}</div> : null}
@@ -137,6 +138,7 @@ export function Skeleton({ className = "h-4 w-full" }: { className?: string }) {
 export function PageSkeleton({ label }: { label: string }) {
   return (
     <div role="status" aria-label={label} className="space-y-4">
+      <div aria-hidden className="load-bar mb-8 w-48" />
       <Skeleton className="h-10 w-2/5" />
       <Skeleton className="h-4 w-3/5" />
       <Skeleton className="mt-8 h-40 w-full" />

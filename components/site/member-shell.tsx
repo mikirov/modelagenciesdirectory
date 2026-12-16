@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { SignOutButton } from "@/components/auth/security-panels";
+import { BellIcon } from "@/components/ui/icons";
 import { getSettings } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { can, type Actor } from "@/lib/permissions/check";
@@ -87,12 +88,13 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
       <OfflineNotice text={m("offline")} />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
-          <Link href="/app" className="block py-1"><Mark className="h-6" alt={site("metaTitle")} /></Link>
+          <Link href="/app" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
           {/* Below lg the tab bar has both of these. */}
           <div className="flex items-center gap-6">
             <Link href="/app/notifications" className="hidden min-h-11 items-center gap-2 lg:flex" aria-label={unreadCount > 0 ? t("unread", { count: unreadCount }) : t("notifications")}>
+              <BellIcon dot={unreadCount > 0} className="size-6" />
               <span>{t("notifications")}</span>
-              {unreadCount > 0 ? <span className="figures min-w-6 rounded-full bg-ink px-1.5 text-center text-sm font-medium text-on-ink">{unreadCount}</span> : null}
+              {unreadCount > 0 ? <span className="figures font-medium">{unreadCount}</span> : null}
             </Link>
             <NavDrawer
               id={MENU} trigger={false} groups={groups} labels={{ open: site("nav.menu"), close: site("nav.close"), nav: t("label") }}

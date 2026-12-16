@@ -5,6 +5,7 @@ import { AgencyProfileView } from "@/components/directory/agency-profile";
 import { ReportButton } from "@/components/directory/report-button";
 import { OpButton } from "@/components/form/op-button";
 import { ButtonLink } from "@/components/ui/button";
+import { BookmarkIcon } from "@/components/ui/icons";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { agencyBySlug, recordView, savedAgencyIds } from "@/lib/domain/agencies";
@@ -37,7 +38,7 @@ export default async function MemberAgencyPage({ params }: Props) {
       claimHref={can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
       actions={
         <>
-          <OpButton action={`/api/v1/agencies/${agency.id}/save`} method={isSaved ? "DELETE" : "POST"} label={isSaved ? t("saved") : t("save")} />
+          <OpButton action={`/api/v1/agencies/${agency.id}/save`} method={isSaved ? "DELETE" : "POST"} label={isSaved ? t("saved") : t("save")} icon={<BookmarkIcon filled={isSaved} className="size-4" />} />
           {mayReview ? <ButtonLink href={`/app/relationships/new?agency=${agency.id}`}>{t("review")}</ButtonLink> : null}
           <ReportButton subjectType="agency" subjectId={agency.id} />
         </>

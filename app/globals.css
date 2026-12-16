@@ -1,22 +1,23 @@
 @import "tailwindcss";
 
 /*
- * MAD. tokens. Brand colours come from the specification (section 3).
- * Deep Grey and Deep Gold are added because Muted Grey (3.4:1) and Champagne
- * Gold (2.4:1) miss the 4.5:1 contrast minimum for small text on Warm Ivory.
+ * MAD. tokens. Brand colours come from the brand sheet: Obsidian, Ivory,
+ * Champagne, Stone and Taupe.
+ * Deep Grey and Deep Gold are added because Taupe (3.4:1) and Champagne
+ * (2.4:1) miss the 4.5:1 contrast minimum for small text on Ivory.
  */
 :root {
   color-scheme: light;
-  --ground: #f6f2eb;
+  --ground: #f6f3ed;
   --surface: #fffefc;
-  --sunken: #efeae1;
-  --ink: #11100f;
+  --sunken: #efeae2;
+  --ink: #0b0b0b;
   --ink-soft: #6b6257;
-  --line: #d9d5ce;
-  --control: #8c8174;
-  --gold: #b49a70;
+  --line: #d9d3c9;
+  --control: #8d8276;
+  --gold: #b69a6a;
   --gold-text: #7d6740;
-  --on-ink: #f6f2eb;
+  --on-ink: #f6f3ed;
   --positive: #35573f;
   --caution: #76530f;
   --negative: #8c2f23;
@@ -24,16 +25,16 @@
 
 [data-theme="dark"] {
   color-scheme: dark;
-  --ground: #11100f;
-  --surface: #1a1816;
-  --sunken: #0b0a0a;
-  --ink: #f6f2eb;
+  --ground: #0b0b0b;
+  --surface: #171615;
+  --sunken: #121110;
+  --ink: #f6f3ed;
   --ink-soft: #a0968a;
-  --line: #35312c;
-  --control: #8c8174;
-  --gold: #b49a70;
+  --line: #332f2a;
+  --control: #8d8276;
+  --gold: #b69a6a;
   --gold-text: #c4ac84;
-  --on-ink: #11100f;
+  --on-ink: #0b0b0b;
   --positive: #9cc3a6;
   --caution: #dcb766;
   --negative: #e79a8d;
@@ -42,14 +43,14 @@
 @media (prefers-color-scheme: dark) {
   [data-theme="system"] {
     color-scheme: dark;
-    --ground: #11100f;
-    --surface: #1a1816;
-    --sunken: #0b0a0a;
-    --ink: #f6f2eb;
+    --ground: #0b0b0b;
+    --surface: #171615;
+    --sunken: #121110;
+    --ink: #f6f3ed;
     --ink-soft: #a0968a;
-    --line: #35312c;
+    --line: #332f2a;
     --gold-text: #c4ac84;
-    --on-ink: #11100f;
+    --on-ink: #0b0b0b;
     --positive: #9cc3a6;
     --caution: #dcb766;
     --negative: #e79a8d;
@@ -57,6 +58,8 @@
 }
 
 @theme inline {
+  --radius-control: 0.4375rem;
+  --radius-card: 0.625rem;
   --color-ground: var(--ground);
   --color-surface: var(--surface);
   --color-sunken: var(--sunken);
@@ -95,7 +98,7 @@
   }
   button, [role="button"], summary, label[for], select { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
-  ::selection { background: var(--gold); color: #11100f; }
+  ::selection { background: var(--gold); color: #0b0b0b; }
 }
 
 @layer components {
@@ -115,6 +118,15 @@
     /* The low optical size keeps Bodoni's thin strokes visible at small sizes. */
     font-variation-settings: "opsz" 11;
   }
+  /* Section titles on the brand sheet: spaced serif capitals. */
+  .caps {
+    font-family: var(--font-display);
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    line-height: 1.35;
+    text-transform: uppercase;
+    font-variation-settings: "opsz" 11;
+  }
   .figures { font-variant-numeric: tabular-nums lining-nums; }
   .prose-mad { max-width: 66ch; font-size: 1.0625rem; line-height: 1.7; }
   .prose-mad > * + * { margin-top: 1.1em; }
@@ -132,7 +144,7 @@
     background: var(--surface);
     color: var(--ink);
     border: 1px solid var(--control);
-    border-radius: 2px;
+    border-radius: var(--radius-control);
     font-size: 1rem;
     line-height: 1.4;
   }
@@ -141,9 +153,10 @@
   .control[aria-invalid="true"] { border-color: var(--negative); box-shadow: inset 0 0 0 1px var(--negative); }
   .control:disabled { background: var(--sunken); color: var(--ink-soft); }
 
-  /* The artwork's own device: a gold rule broken by a word. */
+  /* The brand's own device: a gold rule broken by a word. Its outer ends fade to Stone. */
   .broken-rule { display: flex; align-items: center; gap: 1.5rem; }
-  .broken-rule::before, .broken-rule::after { content: ""; flex: 1; min-width: 1.75rem; height: 1px; background: var(--gold); }
+  .broken-rule::before, .broken-rule::after { content: ""; flex: 1; min-width: 1.75rem; height: 2px; background: linear-gradient(to right, var(--line) 22%, var(--gold) 22%); }
+  .broken-rule::after { transform: scaleX(-1); }
 
   .for-dark { display: none; }
   [data-theme="dark"] .for-dark { display: block; }
@@ -155,9 +168,14 @@
 }
 
 @keyframes pulse-soft { 50% { opacity: 0.45; } }
-.skeleton { background: var(--line); animation: pulse-soft 1.6s ease-in-out infinite; border-radius: 2px; }
+.skeleton { background: var(--line); animation: pulse-soft 1.6s ease-in-out infinite; border-radius: var(--radius-control); }
 
-dialog::backdrop { background: rgb(17 16 15 / 0.55); }
+/* The gold bar from the brand sheet's loading screen. */
+@keyframes load-along { from { transform: translateX(-100%); } to { transform: translateX(200%); } }
+.load-bar { height: 4px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.load-bar::after { content: ""; display: block; width: 50%; height: 100%; border-radius: inherit; background: var(--gold); animation: load-along 1.5s ease-in-out infinite; }
+
+dialog::backdrop { background: rgb(11 11 11 / 0.55); }
 dialog.drawer { transition: transform 0.22s ease-out, overlay 0.22s allow-discrete, display 0.22s allow-discrete; transform: translateX(100%); }
 dialog.drawer[open] { transform: none; }
 @starting-style { dialog.drawer[open] { transform: translateX(100%); } }

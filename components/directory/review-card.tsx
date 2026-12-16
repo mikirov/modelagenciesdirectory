@@ -23,11 +23,11 @@ export async function ReviewCard({ review, actions }: { review: PublishedReview;
             <p className="mt-1.5 max-w-[66ch] whitespace-pre-line break-words">{review.response}</p>
           </div>
         ) : null}
-        <p className="mt-5 flex flex-wrap items-center gap-x-5 text-sm text-soft">
+        <div className="mt-5 flex flex-wrap items-center gap-x-5 text-sm text-soft">
           {review.publishedAt ? <span>{t("published", { date: format.date(review.publishedAt) })}</span> : null}
           {review.version > 1 ? <span>{t("amended")}</span> : null}
           {actions}
-        </p>
+        </div>
       </div>
       <ul aria-label={t("scores")} className="space-y-2">
         {review.scores.map((item) => {

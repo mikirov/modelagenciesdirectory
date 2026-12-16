@@ -3,7 +3,8 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
-import { Mark } from "./logo";
+import { UserIcon } from "@/components/ui/icons";
+import { Mark, WideMark } from "./logo";
 import { NavDrawer } from "./nav-drawer";
 import { ThemeSwitch, type Theme } from "./theme-switch";
 
@@ -27,7 +28,8 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
     <header className="sticky top-0 z-30 border-b border-line bg-ground lg:static">
       <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-8 px-5 py-2.5 md:px-10 lg:py-4">
         <Link href="/" className="block shrink-0 py-2">
-          <Mark className="h-6 md:h-7" alt={t("metaTitle")} />
+          <span className="block xl:hidden"><Mark className="h-7 md:h-8" alt={t("metaTitle")} /></span>
+          <span className="hidden xl:block"><WideMark className="h-12" alt={t("metaTitle")} /></span>
         </Link>
         <nav aria-label={t("nav.label")} className="hidden lg:block">
           <ul className="flex gap-8">
@@ -43,7 +45,7 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
             <ButtonLink href="/app">{t("nav.member")}</ButtonLink>
           ) : (
             <>
-              <Link href="/sign-in" className="py-2 decoration-gold underline-offset-8 hover:underline">{t("nav.signIn")}</Link>
+              <Link href="/sign-in" className="flex items-center gap-2 py-2 decoration-gold underline-offset-8 hover:underline"><UserIcon />{t("nav.signIn")}</Link>
               <ButtonLink href="/sign-up">{t("nav.apply")}</ButtonLink>
             </>
           )}
@@ -80,13 +82,13 @@ export async function SiteFooter() {
       <div className="mx-auto max-w-[84rem] px-5 py-14 md:px-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.4fr_1fr_1.6fr] md:gap-12">
           <div className="col-span-2 md:col-span-1">
-            <Mark className="h-9" />
+            <WideMark className="h-auto w-full max-w-80" alt="MAD." />
             <p className="heading mt-5 text-[1.1875rem]">{t("tagline")}</p>
             <p className="mt-6 text-sm">{t("footer.founder")}</p>
             <p className="mt-2 max-w-[38ch] text-sm text-soft">{t("footer.independence")}</p>
           </div>
           <nav aria-labelledby="footer-explore">
-            <p id="footer-explore" className="text-sm text-soft">{t("footer.explore")}</p>
+            <p id="footer-explore" className="caps text-[0.8125rem]">{t("footer.explore")}</p>
             <ul className="mt-3 space-y-1">
               {explore.map((link) => (
                 <li key={link.href}><Link className="inline-block py-1.5 hover:underline" href={link.href}>{link.label}</Link></li>
@@ -94,7 +96,7 @@ export async function SiteFooter() {
             </ul>
           </nav>
           <nav aria-labelledby="footer-rules">
-            <p id="footer-rules" className="text-sm text-soft">{t("footer.rules")}</p>
+            <p id="footer-rules" className="caps text-[0.8125rem]">{t("footer.rules")}</p>
             <ul className="mt-3 gap-x-8 space-y-1 sm:columns-2">
               {policies.map((slug) => (
                 <li key={slug}><Link className="inline-block py-1.5 hover:underline" href={`/legal/${slug}`}>{legal(`titles.${slug}`)}</Link></li>

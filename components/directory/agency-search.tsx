@@ -1,77 +1,66 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import { Button } from "@/components/ui/button";
-import { SearchIcon } from "@/components/ui/icons";
+import { FilterPanel } from "@/components/directory/filter-panel";
 import { Badge, Chip, EmptyState, Pagination } from "@/components/ui/primitives";
 import { RatingScale } from "@/components/ui/rating";
 import { getSettings } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { AGENCIES_PER_PAGE, agencyFilterSchema, AGENCY_SORTS, LISTING_STATES, listedCountries, searchAgencies, type PublicAgency } from "@/lib/domain/agencies";
-import { MARKETS } from "@/lib/domain/constants";
+import { MARKETS, type MemberRole } from "@/lib/domain/constants";
 import { countryName } from "@/lib/domain/countries";
+import { activeFacets, agencyFacetKeys, facetSpec, facetValue, type FacetKey, type FacetOption } from "@/lib/ui/facets";
+import { readFilter } from "@/lib/ui/filter";
 import { withQuery, type Query } from "@/lib/ui/query";
 
-/** Unusable values in the address are ignored one by one, so an old link still shows results. */
-function readFilter(query: Query) {
-  const clean = Object.fromEntries(Object.entries(query).filter(([, value]) => typeof value === "string" && value !== ""));
-  const result = agencyFilterSchema.safeParse(clean);
-  if (result.success) return result.data;
-  for (const issue of result.error.issues) delete clean[String(issue.path[0])];
-  return agencyFilterSchema.parse(clean);
-}
+const facetLabels = {
+  country: "country",
+  city: "city",
+  kind: "kind",
+  market: "market",
+  booking: "booking",
+  state: "state",
+  reviewed: "reviewed",
+  sort: "sort",
+} as const;
 
-export async function AgencySearch({ query, path }: { query: Query; path: string }) {
-  const filter = readFilter(query);
+type ListedFacetKey = keyof typeof facetLabels;
+
+const isListedFacet = (key: FacetKey): key is ListedFacetKey => key in facetLabels;
+
+export async function AgencySearch({ query, path, roles = [] }: { query: Query; path: string; roles?: MemberRole[] }) {
+  const filter = readFilter(agencyFilterSchema, query);
   const db = getDb();
   const settings = await getSettings();
   const [t, labels, { rows, total }, countries] = await Promise.all([getTranslations("directory"), getTranslations("labels"), searchAgencies(db, filter, settings), listedCountries(db)]);
   const pageCount = Math.max(1, Math.ceil(total / AGENCIES_PER_PAGE));
   const minimum = settings["reputation.minimum_reviews"];
-  const advanced = Boolean(filter.city || filter.market || filter.booking || filter.state || filter.reviewed);
-  const filtered = advanced || Boolean(filter.q || filter.country || filter.kind);
+  const keys = agencyFacetKeys(roles);
+  const open = activeFacets(filter, keys, "name");
+  const filtered = Boolean(filter.q) || open;
 
-  const select = (name: string, label: string, value: string | undefined, options: Array<{ value: string; label: string }>, any = true) => (
-    <label className="space-y-1.5">
-      <span className="block text-sm">{label}</span>
-      <select name={name} defaultValue={value ?? ""} className="control">
-        {any ? <option value="">{t("any")}</option> : null}
-        {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-      </select>
-    </label>
-  );
+  const facetOptions: Partial<Record<ListedFacetKey, FacetOption[]>> = {
+    country: countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)),
+    kind: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })),
+    market: MARKETS.map((value) => ({ value, label: labels(`job.${value}`) })),
+    state: LISTING_STATES.map((value) => ({ value, label: t(`states.${value}`) })),
+    booking: [{ value: "on_stay", label: t("onStay") }, { value: "direct", label: t("direct") }],
+    sort: AGENCY_SORTS.map((value) => ({ value, label: t(`sorts.${value}`) })),
+  };
+  const facets = keys.filter(isListedFacet).map((key) => facetSpec(key, t(facetLabels[key]), facetOptions[key], facetValue(filter, key)));
 
   return (
     <>
-      <form method="get" action={path} role="search" aria-label={t("title")} className="mb-10">
-        <div className="flex items-end gap-3">
-          <label className="min-w-0 flex-1 space-y-1.5">
-            <span className="block text-sm">{t("search")}</span>
-            <input type="search" name="q" defaultValue={filter.q} maxLength={100} className="control" />
-          </label>
-          <Button type="submit"><SearchIcon className="size-4" />{t("apply")}</Button>
-        </div>
-        {/* Folded on phones, so results start on the first screen. Always open on wide screens. */}
-        <details className="filters mt-3" open={advanced || Boolean(filter.country || filter.kind) || filter.sort !== "name"}>
-          <summary className="inline-flex min-h-11 items-center underline decoration-gold decoration-1 underline-offset-[0.3em]">{t("moreFilters")}</summary>
-          <div className="mt-2 grid grid-cols-2 items-end gap-x-3 gap-y-4 lg:grid-cols-4 lg:gap-x-4">
-            {select("country", t("country"), filter.country, countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)))}
-            <label className="space-y-1.5">
-              <span className="block text-sm">{t("city")}</span>
-              <input name="city" defaultValue={filter.city} maxLength={80} className="control" />
-            </label>
-            {select("kind", t("kind"), filter.kind, (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })))}
-            {select("market", t("market"), filter.market, MARKETS.map((value) => ({ value, label: labels(`job.${value}`) })))}
-            {select("state", t("state"), filter.state, LISTING_STATES.map((value) => ({ value, label: t(`states.${value}`) })))}
-            {select("booking", t("booking"), filter.booking, [{ value: "on_stay", label: t("onStay") }, { value: "direct", label: t("direct") }])}
-            {select("sort", t("sort"), filter.sort, AGENCY_SORTS.map((value) => ({ value, label: t(`sorts.${value}`) })), false)}
-            <label className="flex min-h-11 items-center gap-3">
-              <input type="checkbox" name="reviewed" value="1" defaultChecked={filter.reviewed === "1"} className="size-5 shrink-0 accent-ink" />
-              {t("reviewed")}
-            </label>
-          </div>
-          <p className="mt-3 text-sm text-soft">{t("bookingHelp")}</p>
-        </details>
-      </form>
+      <FilterPanel
+        action={path}
+        ariaLabel={t("title")}
+        search={{ name: "q", label: t("search"), value: filter.q }}
+        facets={facets}
+        summary={t("moreFilters")}
+        applyLabel={t("apply")}
+        anyLabel={t("any")}
+        note={t("bookingHelp")}
+        open={open}
+      />
 
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-4">
         <p role="status" className="figures font-medium">{t("results", { count: total })}</p>

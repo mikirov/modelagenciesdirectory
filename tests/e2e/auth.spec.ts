@@ -32,7 +32,7 @@ test("an unconfirmed address cannot sign in, and a wrong password says so", asyn
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("Accept the terms")).toBeVisible();
+  await expect(page.getByText("Accept the terms and the privacy notice")).toBeVisible();
   await page.getByLabel(/I have read and accept/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();

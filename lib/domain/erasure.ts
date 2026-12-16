@@ -166,7 +166,7 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
     for (const application of await tx.select().from(applications).where(and(eq(applications.userId, userId), inArray(applications.status, ["draft", "awaiting_guardian", "submitted", "under_review", "info_requested"])))) {
       await moveApplication(tx, application, "withdrawn", by);
     }
-    const mine = await tx.update(applications).set({ answers: {}, dateOfBirth: null, decisionReason: null, updatedAt: now }).where(eq(applications.userId, userId)).returning({ id: applications.id });
+    const mine = await tx.update(applications).set({ answers: {}, dateOfBirth: null, profileImageFileId: null, decisionReason: null, updatedAt: now }).where(eq(applications.userId, userId)).returning({ id: applications.id });
     if (mine.length) await tx.update(applicationEvents).set({ message: null, internalNote: null }).where(inArray(applicationEvents.applicationId, mine.map((item) => item.id)));
     await tx.update(verificationRecords).set({ reason: null }).where(eq(verificationRecords.userId, userId));
 

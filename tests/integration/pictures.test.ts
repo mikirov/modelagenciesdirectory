@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
+import { buildExport } from "@/lib/domain/data-export";
 import { openImage } from "@/lib/domain/files";
 import { personDetail, searchPeople } from "@/lib/domain/people";
 import { loadSettings } from "@/lib/domain/settings";
@@ -178,5 +179,20 @@ describe("account photo", () => {
     await db.insert(schema.photographerProfiles).values({ userId: user, professionalName: "P", country: "BG", portfolioUrl: "https://p.example.test" });
     const document = await upload(user, "identity");
     expect(await outcome(call(user, "PATCH", "/account/photo", { image: [document] }))).toBe("invalid:image=bad_file");
+  });
+});
+
+describe("the export of picture data", () => {
+  test("the export carries picture ids", async () => {
+    const user = await makeUser();
+    const image = await uploadImage(user, "profile_image");
+    await call(user, "POST", "/applications", { ...model(), profileImage: [image] });
+    await db.insert(schema.photographerProfiles).values({ userId: user, profileImageFileId: image, professionalName: "Synthetic Photographer", country: "BG", portfolioUrl: "https://photo.example.test" });
+    await db.insert(schema.brandClientProfiles).values({ userId: user, profileImageFileId: image, companyName: "Synthetic Brand", country: "BG", representativeName: "Synthetic Representative", position: "Director" });
+    const data = await buildExport(db, user, { forGuardian: false });
+    const application = data.applications.find((row) => row.role === "freelance_model")!;
+    expect(application).toMatchObject({ profileImageFileId: image });
+    expect(data.profile.photographer).toMatchObject({ profileImageFileId: image });
+    expect(data.profile.brandOrClient).toMatchObject({ profileImageFileId: image });
   });
 });

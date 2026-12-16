@@ -10,7 +10,7 @@ import { notify } from "@/lib/domain/notify";
 import { dataSubjects } from "@/lib/domain/privacy";
 import { loadSettings } from "@/lib/domain/settings";
 import { getStorage } from "@/lib/files/storage";
-import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload } from "./setup";
+import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload, uploadImage } from "./setup";
 
 let admin: string, helper: string, verifier: string, moderator: string;
 beforeEach(async () => {
@@ -249,7 +249,8 @@ describe("deleting an account", () => {
     await db.insert(schema.sessions).values({ id: "s3", token: "t3", userId: user, expiresAt: new Date(Date.now() + 1e6) });
     await db.insert(schema.twoFactors).values({ id: "tf", secret: "x", backupCodes: "y", userId: user });
     await db.insert(schema.verifications).values({ id: "v1", identifier: "reset-password:abc", value: user, expiresAt: new Date(Date.now() + 1e6) });
-    const [application] = await db.insert(schema.applications).values({ userId: user, role: "represented_model", status: "approved", dateOfBirth: "1999-05-05", answers: { city: "Erasable City" } }).returning();
+    const picture = await uploadImage(user, "profile_image");
+    const [application] = await db.insert(schema.applications).values({ userId: user, role: "represented_model", status: "approved", dateOfBirth: "1999-05-05", answers: { city: "Erasable City" }, profileImageFileId: picture }).returning();
     const identity = await upload(user, "identity");
     await db.insert(schema.verificationDocuments).values({ fileId: identity, applicationId: application!.id });
     await db.insert(schema.applicationEvents).values({ applicationId: application!.id, toStatus: "approved", message: "Erasable Synthetic Person, welcome." });
@@ -271,7 +272,7 @@ describe("deleting an account", () => {
     expect(await outcome(erase(id))).toBe("erase_subscription");
     await db.update(schema.memberships).set({ status: "cancelled" }).where(eq(schema.memberships.userId, user));
     const keys = (await db.select().from(schema.files).where(eq(schema.files.ownerId, user))).map((file) => file.storageKey);
-    expect(await erase(id)).toEqual({ filesDeleted: 3, filesHeld: 0 });
+    expect(await erase(id)).toEqual({ filesDeleted: 4, filesHeld: 0 });
 
     const after = await userOf(user);
     expect(after).toMatchObject({ name: "Former member", emailVerified: false, twoFactorEnabled: false, image: null });
@@ -287,6 +288,10 @@ describe("deleting an account", () => {
     for (const table of [schema.sessions, schema.accounts, schema.twoFactors, schema.savedAgencies, schema.notifications, schema.supportCases]) expect(await db.$count(table, eq(table.userId, user))).toBe(0);
     expect(await db.$count(schema.verifications)).toBe(0);
     expect(await db.$count(schema.modelPrivate)).toBe(0);
+    const [erasedApplication] = await db.select().from(schema.applications).where(eq(schema.applications.id, application!.id));
+    expect(erasedApplication!.profileImageFileId).toBeNull();
+    const [erasedPicture] = await db.select().from(schema.files).where(eq(schema.files.id, picture));
+    expect(erasedPicture!.deletedAt).not.toBeNull();
     for (const key of keys) expect(await getStorage().get(key).then(() => "there", () => "gone")).toBe("gone");
 
     const statusOf = async (reviewId: string) => (await db.select().from(schema.agencyReviews).where(eq(schema.agencyReviews.id, reviewId)))[0]!.status;

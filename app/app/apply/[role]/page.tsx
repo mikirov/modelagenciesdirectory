@@ -39,7 +39,7 @@ export default async function ApplyRolePage({ params, searchParams }: Props) {
     application ? applicationEventsFor(db, application.id) : [],
   ]);
   const chosen = listings.find((item) => item.slug === agency)?.id ?? application?.existingAgencyId ?? null;
-  const fields = await applicationFields(role, { answers: application?.answers ?? {}, dateOfBirth: application?.dateOfBirth ?? null, existingAgencyId: chosen }, attached, listings);
+  const fields = await applicationFields(role, { answers: application?.answers ?? {}, dateOfBirth: application?.dateOfBirth ?? null, existingAgencyId: chosen, profileImageFileId: application?.profileImageFileId ?? null }, attached, listings);
   const request = application?.status === "info_requested" ? events.filter((event) => event.toStatus === "info_requested").at(-1) : undefined;
   const minorsClosed = MODEL_ROLES.includes(role) && (!settings["minors.registration_open"] || settings["minors.minimum_age"] === null);
 

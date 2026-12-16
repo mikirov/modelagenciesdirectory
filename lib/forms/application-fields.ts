@@ -6,7 +6,7 @@ import { countryOptions } from "@/lib/domain/countries";
 
 export async function applicationFields(
   role: MemberRole,
-  saved: { answers: Record<string, unknown>; dateOfBirth: string | null; existingAgencyId: string | null },
+  saved: { answers: Record<string, unknown>; dateOfBirth: string | null; existingAgencyId: string | null; profileImageFileId: string | null },
   attached: Array<UploadedFile & { purpose: string }>,
   listings: Array<{ id: string; name: string; city: string }>,
 ): Promise<FieldSpec[]> {
@@ -20,6 +20,17 @@ export async function applicationFields(
   const proof = (label: string, help: string): FieldSpec => ({ name: "proofFiles", label, help, type: "files", purpose: "professional_proof", required: true, defaultValue: files("professional_proof") });
   const evidence = { title: t("evidence"), intro: t("evidenceIntro") };
   const url = (name: "portfolioUrl" | "instagramUrl" | "website", required: boolean, help?: string): FieldSpec => ({ name, label: t(name), type: "url", required, help });
+  const draft = (name: string): string | null => {
+    const value = saved.answers[name];
+    return Array.isArray(value) && typeof value[0] === "string" ? value[0] : null;
+  };
+  const picture = (name: string, purpose: "profile_image" | "agency_logo", label: string, help: string): FieldSpec => {
+    const id = saved.profileImageFileId ?? draft(name);
+    return {
+      name, label, help, type: "files", purpose, maxFiles: 1, accept: ".jpg,.jpeg,.png,.webp",
+      defaultValue: id ? [{ id, name: label, size: 0 }] : [],
+    };
+  };
 
   const isModel = role === "freelance_model" || role === "represented_model";
   let fields: FieldSpec[];
@@ -27,6 +38,7 @@ export async function applicationFields(
     const minor = { field: "dateOfBirth", under: ADULT_AGE };
     fields = [
       { name: "professionalName", label: t("professionalName"), help: t("professionalNameHelp"), required: true, maxLength: 120, section: { title: t("you") } },
+      picture("profileImage", "profile_image", t("profileImage"), t("profileImageHelp")),
       { name: "dateOfBirth", label: t("dateOfBirth"), help: t("dateOfBirthHelp"), type: "date", required: true },
       { name: "country", label: t("country"), type: "select", options: countries, required: true, half: true },
       { name: "city", label: t("city"), required: true, half: true, maxLength: 80 },
@@ -49,6 +61,7 @@ export async function applicationFields(
   } else if (role === "photographer") {
     fields = [
       { name: "professionalName", label: t("professionalName"), help: t("professionalNameHelp"), required: true, maxLength: 120, section: { title: t("you") } },
+      picture("profileImage", "profile_image", t("profileImage"), t("profileImageHelp")),
       { name: "country", label: t("country"), type: "select", options: countries, required: true, half: true },
       { name: "city", label: t("city"), required: true, half: true, maxLength: 80 },
       { ...url("portfolioUrl", true, t("portfolioHelp")), section: { title: t("work") } },
@@ -60,6 +73,7 @@ export async function applicationFields(
   } else if (role === "brand_client") {
     fields = [
       { name: "companyName", label: t("companyName"), required: true, maxLength: 120, section: { title: t("company") } },
+      picture("profileImage", "profile_image", t("profileImage"), t("profileImageHelp")),
       { name: "legalName", label: t("legalName"), required: true, half: true, maxLength: 160 },
       { name: "registrationNumber", label: t("registrationNumber"), required: true, half: true, maxLength: 60 },
       { name: "country", label: t("businessCountry"), type: "select", options: countries, required: true, half: true },
@@ -76,6 +90,7 @@ export async function applicationFields(
         ? [{ name: "existingAgencyId", label: t("existingAgency"), help: t("existingAgencyHelp"), type: "select", section: { title: t("agency") }, options: listings.map((item) => ({ value: item.id, label: `${item.name}, ${item.city}` })), defaultValue: saved.existingAgencyId ?? "" } satisfies FieldSpec]
         : []),
       { name: "agencyName", label: t("agencyName"), help: t("agencyNameHelp"), required: true, maxLength: 120, ...(listings.length > 0 ? {} : { section: { title: t("agency") } }) },
+      picture("logo", "agency_logo", t("logo"), t("logoHelp")),
       { name: "legalName", label: t("legalName"), required: true, half: true, maxLength: 160 },
       { name: "registrationNumber", label: t("registrationNumber"), required: true, half: true, maxLength: 60 },
       { name: "country", label: t("businessCountry"), type: "select", options: countries, required: true, half: true },

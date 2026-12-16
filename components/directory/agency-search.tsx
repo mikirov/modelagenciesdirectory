@@ -97,9 +97,9 @@ export async function AgencyRow({ agency, href, trailing }: { agency: PublicAgen
   return (
     <li className="relative grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-3 border-b border-line py-5 hover:bg-surface md:grid-cols-[1fr_13rem_14rem] md:gap-x-10 md:py-6 md:px-3">
       <div className="col-span-2 md:col-span-1">
-        <h3 className="heading text-[1.5rem]">
+        <h2 className="heading text-[1.5rem]">
           <Link href={href} className="decoration-gold decoration-1 underline-offset-[0.2em] after:absolute after:inset-0 hover:underline">{agency.name}</Link>
-        </h3>
+        </h2>
         <p className="mt-1 text-soft">{labels(`agencyKind.${agency.kind}`)}, {agency.city}, {countryName(agency.country)}</p>
         {agency.synthetic ? <p className="mt-2"><Chip>{t("synthetic")}</Chip></p> : null}
       </div>

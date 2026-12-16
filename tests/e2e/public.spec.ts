@@ -1,0 +1,67 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+import { sampleAgency } from "./fixtures";
+import { newVisitor } from "./helpers";
+
+const PAGES = ["/", "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency", "/legal/privacy", "/sign-in", "/sign-up", "/forgot-password", "/no-such-page"];
+
+async function problems(page: Page) {
+  const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).analyze();
+  return violations.map((item) => `${item.id}: ${item.nodes.map((node) => node.target.join(" ")).slice(0, 4).join(" | ")}`);
+}
+
+for (const theme of ["light", "dark"]) {
+  test(`public pages are accessible and fit a phone (${theme})`, async ({ browser, baseURL }) => {
+    const agency = await sampleAgency();
+    const context = await newVisitor(browser, { viewport: { width: 360, height: 740 } });
+    await context.addCookies([{ name: "mad-theme", value: theme, url: baseURL! }]);
+    const page = await context.newPage();
+    for (const path of [...PAGES, `/agencies/${agency.slug}`, "/agencies/in/italy"]) {
+      await page.goto(path);
+      expect.soft(await problems(page), path).toEqual([]);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), `${path} scrolls sideways`).toBeLessThanOrEqual(360);
+      expect.soft(await page.locator("h1").count(), `${path} needs one main heading`).toBe(1);
+    }
+  });
+}
+
+test("the phone menu works with the keyboard", async ({ browser }) => {
+  const page = await (await newVisitor(browser, { viewport: { width: 360, height: 740 } })).newPage();
+  await page.goto("/");
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
+  const menu = page.getByRole("button", { name: "Menu" });
+  await menu.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("link", { name: "Directory" })).toBeVisible();
+  expect(await problems(page)).toEqual([]);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(menu).toBeFocused();
+});
+
+test("phone filters are folded, and searching keeps them", async ({ browser }) => {
+  const agency = await sampleAgency();
+  const page = await (await newVisitor(browser, { viewport: { width: 360, height: 740 } })).newPage();
+  await page.goto("/agencies");
+  await expect(page.getByLabel("Country")).toBeHidden();
+  await page.getByText("Filters and order").click();
+  await page.getByLabel("Country").selectOption("IT");
+  await page.getByLabel("Agency or city").fill(agency.name);
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByRole("status")).toHaveText("1 agency");
+  await expect(page.getByLabel("Country")).toHaveValue("IT");
+});
+
+test("a local address stays out of search engines, and private areas send their own refusal", async ({ request }) => {
+  expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
+  const agency = await sampleAgency();
+  const map = await (await request.get("/sitemap.xml")).text();
+  expect(map).toContain("/guides/how-to-check-a-modelling-agency");
+  expect(map, "invented listings are never offered to search engines").not.toContain(agency.slug);
+  const page = await (await request.get(`/agencies/${agency.slug}`)).text();
+  const picture = /property="og:image" content="([^"]+)"/.exec(page)?.[1];
+  expect((await request.get(picture!)).headers()["content-type"]).toBe("image/png");
+  expect((await request.get("/app", { maxRedirects: 0 })).headers()["x-robots-tag"]).toContain("noindex");
+});

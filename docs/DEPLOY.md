@@ -41,10 +41,12 @@ Check `/api/health` afterwards. It should say `ok`.
 ## 4. Stripe
 
 ```sh
-STRIPE_SECRET_KEY=... bun run stripe:setup --webhook https://YOUR-DOMAIN/api/stripe/webhook
+bun run stripe:setup --webhook https://YOUR-DOMAIN
 ```
 
-It creates the products, prices, billing portal and webhook, and prints the webhook secret once. Running it again changes nothing. For live keys add `--live`. Photographer and brand memberships stay closed until their prices are confirmed in **Admin > Settings**.
+It reads `STRIPE_SECRET_KEY` from `.env.local`, creates the products, prices and webhook, and adds the webhook secret to `.env.local`. Copy that secret to Vercel. Running it again changes nothing. For a live key add `--live`.
+
+Then open **Settings > Billing > Customer portal** in Stripe once and save it, so that members can cancel and change their card. Photographer and brand memberships stay closed until their prices are confirmed in **Admin > Settings**.
 
 To test on your computer: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 

@@ -27,7 +27,12 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
       ]} />
       {rows.length === 0 ? <EmptyState title={common("none")}>{common("noneBody")}</EmptyState> : (
         <DataTable caption={t("title")} rows={rows} rowKey={(row) => row.id} columns={[
-          { key: "name", header: t("name"), cell: (row) => <><Link className="link font-medium" href={`/admin/users/${row.id}`}>{row.name}</Link><span className="block break-all text-sm text-soft">{row.email}</span></> },
+          { key: "name", header: t("name"), cell: (row) => (
+            <span className="inline-flex items-center gap-3">
+              {row.photoFileId ? <img src={`/api/media/${row.photoFileId}`} alt={row.name} width={40} height={40} loading="lazy" className="size-10 shrink-0 rounded-control bg-sunken object-cover ring-1 ring-line" /> : null}
+              <span><Link className="link font-medium" href={`/admin/users/${row.id}`}>{row.name}</Link><span className="block break-all text-sm text-soft">{row.email}</span></span>
+            </span>
+          ) },
           { key: "access", header: t("access"), cell: (row) => (
             <span className="inline-flex flex-col items-end gap-1 md:items-start">
               <Badge tone={row.suspendedAt ? "negative" : row.emailVerified ? "positive" : "caution"}>{row.suspendedAt ? t("statuses.suspended") : row.emailVerified ? t("active") : t("statuses.unconfirmed")}</Badge>

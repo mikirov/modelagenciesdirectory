@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
+import { openImage } from "@/lib/domain/files";
+import { personDetail, searchPeople } from "@/lib/domain/people";
+import { loadSettings } from "@/lib/domain/settings";
 import { actorFor, call, db, makeAgency, makeUser, outcome, reset, upload, uploadImage } from "./setup";
 
 const model = (overrides: Record<string, unknown> = {}) => ({
@@ -122,5 +125,28 @@ describe("picture on approval", () => {
     await approve(claimed);
     const [kept] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, listing.id));
     expect(kept!.logoFileId).toBe(existingLogo);
+  });
+});
+
+describe("staff access to pictures", () => {
+  test("applications and people staff can open a pending picture; another member cannot", async () => {
+    const applicant = await makeUser();
+    const image = await uploadImage(applicant, "profile_image");
+    const settings = await loadSettings(db);
+    const applicationsStaff = await actorFor(await makeUser({ staff: ["membership_reviewer"] }));
+    const peopleStaff = await actorFor(await makeUser({ staff: ["membership_reviewer"] }));
+    const stranger = await actorFor(await makeUser());
+    expect(await openImage(db, applicationsStaff, settings, image)).not.toBeNull();
+    expect(await openImage(db, peopleStaff, settings, image)).not.toBeNull();
+    expect(await openImage(db, stranger, settings, image)).toBeNull();
+  });
+
+  test("people rows and detail carry the picture id", async () => {
+    const user = await makeUser({ name: "Picture Person" });
+    const image = await uploadImage(user, "profile_image");
+    await db.insert(schema.photographerProfiles).values({ userId: user, profileImageFileId: image, professionalName: "Picture Person", country: "BG", portfolioUrl: "https://p.example.test" });
+    const { rows } = await searchPeople(db, { q: "Picture Person", page: 1 });
+    expect(rows[0]!.photoFileId).toBe(image);
+    expect((await personDetail(db, user))!.photoFileId).toBe(image);
   });
 });

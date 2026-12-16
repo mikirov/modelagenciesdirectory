@@ -34,7 +34,7 @@ const STAFF_ACCESS: Record<FilePurpose, StaffArea[]> = {
   financial: ["reports"],
   campaign: ["relationships"],
   agency_logo: ["claims", "applications"],
-  profile_image: ["applications", "moderation"],
+  profile_image: ["applications", "moderation", "users"],
 };
 
 export async function storeFile(db: Db, ownerId: string, purpose: FilePurpose, name: string, raw: Buffer) {

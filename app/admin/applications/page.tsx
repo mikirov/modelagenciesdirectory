@@ -38,6 +38,7 @@ export default async function ApplicationsPage({ searchParams }: { searchParams:
           columns={[
             { key: "name", header: t("common.applicant"), cell: (row) => (
               <span className="inline-flex flex-wrap items-center gap-3">
+                {row.profileImageFileId ? <img src={`/api/media/${row.profileImageFileId}`} alt={row.name} width={32} height={32} loading="lazy" className="size-8 shrink-0 rounded-control bg-sunken object-cover ring-1 ring-line" /> : null}
                 <Link className="link font-medium" href={`/admin/applications/${row.id}`}>{row.name}</Link>
                 {row.dateOfBirth && ageOn(row.dateOfBirth, today()) < ADULT_AGE ? <Chip>{t("applications.under18")}</Chip> : null}
                 {row.assignedTo === actor.userId ? <span className="text-sm text-soft">{t("common.assigned")}</span> : null}

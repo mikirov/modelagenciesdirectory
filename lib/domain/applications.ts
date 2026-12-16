@@ -291,7 +291,7 @@ export async function applicationQueue(db: Db, filter: { status?: ApplicationSta
     filter.q ? or(ilike(users.name, `%${filter.q}%`), ilike(users.email, `%${filter.q}%`)) : undefined,
   );
   const [rows, [total]] = await Promise.all([
-    db.select({ id: applications.id, role: applications.role, status: applications.status, submittedAt: applications.submittedAt, name: users.name, email: users.email, dateOfBirth: applications.dateOfBirth, assignedTo: applications.assignedTo })
+    db.select({ id: applications.id, role: applications.role, status: applications.status, submittedAt: applications.submittedAt, name: users.name, email: users.email, dateOfBirth: applications.dateOfBirth, assignedTo: applications.assignedTo, profileImageFileId: applications.profileImageFileId })
       .from(applications).innerJoin(users, eq(users.id, applications.userId)).where(where)
       .orderBy(asc(applications.submittedAt)).limit(PAGE_SIZE).offset((filter.page - 1) * PAGE_SIZE),
     db.select({ n: count() }).from(applications).innerJoin(users, eq(users.id, applications.userId)).where(where),

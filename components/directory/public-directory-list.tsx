@@ -19,19 +19,20 @@ const COPY_NAMESPACE = {
   brand: "directory.public.brands",
 } as const;
 
-export async function PublicDirectoryList({ type, query }: { type: PublicMemberType; query: Query }) {
-  const filter = readFilter(publicSummaryFilterSchema, query);
+export async function PublicDirectoryList({ type, query, country, path: listPath }: { type: PublicMemberType; query: Query; country?: string; path?: string }) {
+  const read = readFilter(publicSummaryFilterSchema, query);
+  const filter = country ? { ...read, country } : read;
   const db = getDb();
-  const path = publicDirectoryPath(type);
+  const path = listPath ?? publicDirectoryPath(type);
   const [shared, copy, pages, { rows, total }, countries] = await Promise.all([
     getTranslations("directory.public.shared"),
     getTranslations(COPY_NAMESPACE[type]),
     getTranslations("directory.pages"),
     searchPublicDirectory(db, type, filter),
-    publicDirectoryCountries(db, type),
+    country ? Promise.resolve<string[]>([]) : publicDirectoryCountries(db, type),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / PUBLIC_DIRECTORY_PAGE_SIZE));
-  const filtered = Boolean(filter.q) || Boolean(filter.country);
+  const filtered = Boolean(read.q) || (!country && Boolean(read.country));
   const countryOptions = countries
     .map((value) => ({ value, label: countryName(value) }))
     .sort((a, b) => a.label.localeCompare(b.label));
@@ -39,18 +40,20 @@ export async function PublicDirectoryList({ type, query }: { type: PublicMemberT
   return (
     <>
       <form method="get" action={path} role="search" aria-label={copy("title")} className="mb-10">
-        <div className="grid items-end gap-4 md:grid-cols-[minmax(0,1fr)_16rem_auto]">
+        <div className={`grid items-end gap-4 ${country ? "md:grid-cols-[minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_16rem_auto]"}`}>
           <label className="space-y-1.5">
             <span className="block text-sm">{shared("name")}</span>
             <input type="search" name="q" defaultValue={filter.q} placeholder={copy("searchPlaceholder")} maxLength={100} enterKeyHint="search" className="control" />
           </label>
-          <label className="space-y-1.5">
-            <span className="block text-sm">{shared("country")}</span>
-            <select name="country" defaultValue={filter.country ?? ""} className="control">
-              <option value="">{shared("any")}</option>
-              {countryOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-            </select>
-          </label>
+          {country ? null : (
+            <label className="space-y-1.5">
+              <span className="block text-sm">{shared("country")}</span>
+              <select name="country" defaultValue={filter.country ?? ""} className="control">
+                <option value="">{shared("any")}</option>
+                {countryOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+              </select>
+            </label>
+          )}
           <Button type="submit"><SearchIcon className="size-4" />{shared("search")}</Button>
         </div>
       </form>
@@ -88,7 +91,7 @@ export async function PublicDirectoryList({ type, query }: { type: PublicMemberT
       <Pagination
         page={filter.page}
         pageCount={pageCount}
-        hrefFor={(page) => withQuery(path, query, { page })}
+        hrefFor={(page) => withQuery(path, country ? { ...query, country: undefined } : query, { page })}
         labels={{ nav: pages("nav"), previous: pages("previous"), next: pages("next"), position: pages("position", { page: filter.page, total: pageCount }) }}
       />
     </>

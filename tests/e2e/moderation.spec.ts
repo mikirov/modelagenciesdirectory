@@ -34,10 +34,14 @@ test("a review goes from evidence to publication, then through a dispute", async
   await register(staff, staffEmail, "Synthetic Reviewer");
   for (const role of ["verification_reviewer", "content_moderator", "case_reviewer"] as const) await grantStaff(staffEmail, role);
   await turnOnTwoFactor(staff);
-  const isPublic = async (shown: boolean) => {
+  const reviewVisible = async (shown: boolean) => {
     await visitor.goto(`/agencies/${agency.slug}`);
     await expect(visitor.getByRole("heading", { level: 1 })).toContainText(agency.name);
-    await expect(visitor.getByText(title)).toHaveCount(shown ? 1 : 0);
+    await expect(visitor.getByText("Full profile for members", { exact: true })).toBeVisible();
+    await expect(visitor.getByText(title)).toHaveCount(0);
+    await model.goto(`/app/agencies/${agency.slug}`);
+    await expect(model.getByRole("heading", { level: 1 })).toContainText(agency.name);
+    await expect(model.getByText(title)).toHaveCount(shown ? 1 : 0);
   };
 
   // The relationship, with evidence.
@@ -75,7 +79,7 @@ test("a review goes from evidence to publication, then through a dispute", async
   await decide(staff, "Approve", (dialog) => dialog.getByLabel("Internal note").fill("Synthetic internal note."));
   await expect(staff.getByText("Right of reply open").first()).toBeVisible();
   await expect(staff.getByText("Synthetic internal note.")).toBeVisible();
-  await isPublic(false);
+  await reviewVisible(false);
 
   // The reply publishes both together.
   await owner.goto("/app/reviews?view=about");
@@ -86,8 +90,8 @@ test("a review goes from evidence to publication, then through a dispute", async
   await staff.reload();
   await decide(staff, "Publish reply");
   await expect(staff.getByText("From “Right of reply open” to “Published”")).toBeVisible();
-  await isPublic(true);
-  await expect(visitor.getByText("Synthetic reply from the agency.")).toBeVisible();
+  await reviewVisible(true);
+  await expect(model.getByText("Synthetic reply from the agency.")).toBeVisible();
 
   // The dispute does not hide the review. The decision does.
   await owner.reload();
@@ -96,7 +100,7 @@ test("a review goes from evidence to publication, then through a dispute", async
   await owner.getByLabel("Your statement").fill("Synthetic statement explaining what is wrong.");
   await owner.getByRole("button", { name: "Open dispute" }).click();
   await expect(owner).toHaveURL(/\/app\/cases\//);
-  await isPublic(true);
+  await reviewVisible(true);
 
   await staff.goto("/admin/cases");
   await staff.getByRole("link", { name: title }).click();
@@ -107,7 +111,7 @@ test("a review goes from evidence to publication, then through a dispute", async
   await staff.getByLabel("Rationale").fill("Synthetic rationale for the decision.");
   await staff.getByRole("button", { name: "Decide", exact: true }).click();
   await expect(staff.getByRole("heading", { name: "Decision" })).toBeVisible();
-  await isPublic(false);
+  await reviewVisible(false);
 
   // The member appeals, and the same reviewer is told why they cannot take it.
   await model.goto(new URL(owner.url()).pathname);

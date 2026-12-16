@@ -59,8 +59,14 @@ test("a local address stays out of search engines, and private areas send their 
   expect(await (await request.get("/robots.txt")).text()).toContain("Disallow: /");
   const agency = await sampleAgency();
   const map = await (await request.get("/sitemap.xml")).text();
-  expect(map).toContain("/guides/how-to-check-a-modelling-agency");
+  expect(map, "the local build publishes no sitemap addresses").not.toContain("<loc>");
   expect(map, "invented listings are never offered to search engines").not.toContain(agency.slug);
+  const country = await request.get("/agencies/in/italy");
+  expect(country.status()).toBe(200);
+  const countryHtml = await country.text();
+  expect(countryHtml).toContain(agency.name);
+  expect(countryHtml).not.toContain("Synthetic listing used by automated tests.");
+  expect((await request.get("/agencies/in/italy/milan")).status(), "city place page").toBe(404);
   const page = await (await request.get(`/agencies/${agency.slug}`)).text();
   const picture = /property="og:image" content="([^"]+)"/.exec(page)?.[1];
   expect((await request.get(picture!)).headers()["content-type"]).toBe("image/png");

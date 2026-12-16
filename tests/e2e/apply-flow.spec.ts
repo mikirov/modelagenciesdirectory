@@ -72,3 +72,14 @@ test("header and membership apply links point at the role-first flow", async ({ 
   await expect(page.getByRole("link", { name: "Apply as freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
   await expect(page.getByRole("banner").getByRole("link", { name: "Apply", exact: true })).toHaveAttribute("href", "/apply");
 });
+
+test("the in-app chooser groups roles by application type", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  await register(page, newEmail("chooser"), "Synthetic Chooser");
+  await page.goto("/app/apply");
+  for (const name of ["Model", "Agency", "Photographer", "Brand or client"]) {
+    await expect(page.getByRole("heading", { level: 2, name, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole("link", { name: "Start application: Freelance model", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start application: Photographer", exact: true })).toBeVisible();
+});

@@ -67,6 +67,10 @@ test("share pictures exist only for real pages, and addresses that do not exist 
   for (const path of ["/og/page/nothing", "/og/page/apply/nothing", "/og/page/apply/freelance_model/extra", "/og/guide/nothing", "/og/agency/nothing", "/og/place/nowhere", "/og/place/italy/milan/extra", "/og/other/about", "/og/page/constructor"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere", "/apply/nothing"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/manifest.webmanifest", "/llms.txt", "/brand/share.png", "/brand/icon-512.png"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
+  const llms = await (await request.get("/llms.txt")).text();
+  expect(llms).toContain("/apply)");
+  expect(llms).toContain("/apply/freelance_model");
+  expect(llms).toContain("/apply/brand_client");
   for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
 });
 

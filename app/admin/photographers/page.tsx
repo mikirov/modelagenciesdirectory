@@ -43,7 +43,7 @@ export default async function AdminPhotographersPage({ searchParams }: { searchP
           { key: "account", header: t("photographers.account"), cell: (row) => <><Link className="link font-medium" href={`/admin/users/${row.userId}`}>{row.ownerName}</Link><span className="block break-all text-sm text-soft">{row.ownerEmail}</span></> },
           { key: "relationship", header: t("photographers.relationship"), cell: (row) => <Badge tone={row.hasVerifiedRelationship ? "positive" : "neutral"}>{t(row.hasVerifiedRelationship ? "photographers.hasRelationship" : "photographers.noRelationship")}</Badge> },
           { key: "created", header: t("photographers.created"), cell: (row) => format.date(row.createdAt) },
-          { key: "suspension", header: common("status"), cell: (row) => row.suspended ? <Badge tone="negative">{t("photographers.suspended")}</Badge> : null },
+          { key: "suspension", header: common("status"), cell: (row) => <Badge tone={row.suspended ? "negative" : "positive"}>{t(row.suspended ? "photographers.suspended" : "photographers.active")}</Badge> },
         ]} />
       )}
       <QueuePages path="/admin/photographers" query={query} page={filter.page} total={total} size={PHOTOGRAPHERS_PER_PAGE} />

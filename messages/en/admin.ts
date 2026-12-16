@@ -42,7 +42,7 @@ const admin = {
   photographers: {
     title: "Photographers", intro: "Every photographer profile, including hidden profiles and suspended owners. The portfolio address and relationships are always shown here.",
     name: "Professional name", place: "Place", portfolio: "Portfolio", visibility: "Visibility", account: "Account", relationship: "Relationship",
-    hasRelationship: "Has verified", noRelationship: "None", created: "Created", suspended: "Suspended",
+    hasRelationship: "Has verified", noRelationship: "None", created: "Created", suspended: "Suspended", active: "Active",
   },
   billing: {
     title: "Billing", intro: "Memberships as the payment provider reports them. This area has no access to reviews or moderation.", product: "Membership", period: "Period ends", sync: "Refresh", cancel: "Cancel at period end",

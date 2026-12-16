@@ -25,7 +25,7 @@ export function ThemeSwitch({
       <select
         value={theme}
         onChange={(event) => choose(event.target.value as Theme)}
-        className="control !w-auto !min-h-9 !py-1 !text-sm"
+        className="control !w-auto !py-1 !text-sm"
       >
         <option value="light">{labels.light}</option>
         <option value="dark">{labels.dark}</option>

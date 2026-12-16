@@ -6,3 +6,4 @@ export const errorText = createTranslator({ locale: "en", messages, namespace: "
 export const mailText = createTranslator({ locale: "en", messages, namespace: "mail" });
 export const notificationText = createTranslator({ locale: "en", messages, namespace: "notifications" });
 export const adminText = createTranslator({ locale: "en", messages, namespace: "admin" });
+export const memberText = createTranslator({ locale: "en", messages, namespace: "member" });

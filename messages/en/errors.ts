@@ -71,6 +71,12 @@ const errors = {
   same_reviewer: "An appeal has to be decided by someone other than the person who decided the dispute.",
   conflict_of_interest: "You are connected to this case, so another reviewer has to handle it.",
 
+  // Data requests
+  erase_staff: "This person has a staff role. Remove it before deleting the account.",
+  erase_guardian: "This person is the guardian of a member under 18. Handle that account first.",
+  erase_subscription: "A membership is still running, or a payment was started in the last 24 hours. It has to end first.",
+  erase_case: "A dispute, an appeal or a disputed report is still open. It has to be decided first.",
+
   // Finance
   outstanding_mismatch: "Outstanding has to equal the invoiced amount minus the received amount.",
   net_mismatch: "Net has to equal the gross booking value minus all deductions.",

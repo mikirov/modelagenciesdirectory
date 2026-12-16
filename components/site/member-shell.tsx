@@ -8,11 +8,15 @@ import { getDb, schema } from "@/lib/db";
 import { can, type Actor } from "@/lib/permissions/check";
 import { Mark } from "./logo";
 import { NavDrawer, type NavItem } from "./nav-drawer";
+import { OfflineNotice } from "./offline-notice";
 import { SideNav } from "./side-nav";
+import { TabBar, type TabItem } from "./tab-bar";
+
+const MENU = "member-menu";
 
 export async function MemberShell({ actor, children }: { actor: Actor; children: ReactNode }) {
   const t = await getTranslations("app.nav");
-  const site = await getTranslations("site");
+  const [site, m] = await Promise.all([getTranslations("site"), getTranslations("member")]);
   const settings = await getSettings();
   const db = getDb();
   const [[unread], [ward]] = await Promise.all([
@@ -23,6 +27,8 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
   const isGuardian = (ward?.n ?? 0) > 0;
   const member = actor.roles.length > 0;
   const canReview = actor.roles.some((role) => role !== "freelance_model");
+  // Freelance models write no reviews, but always keep their right to reply to one.
+  const reviewsItem = canReview ? { href: "/app/reviews", label: t("reviews") } : { href: "/app/reviews?view=about", label: m("tabs.aboutMe") };
   const isAgency = actor.roles.some((role) => role === "mother_agency" || role === "local_agency");
 
   const item = (href: string, label: string, show = true): NavItem[] => (show ? [{ href, label }] : []);
@@ -43,7 +49,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
         ...item("/app/profile", t("modelProfile"), actor.modelProfileId !== null),
         ...item("/app/organisation", t("organisation"), isAgency),
         ...item("/app/relationships", t("relationships"), member && canReview),
-        ...item("/app/reviews", t("reviews"), member && (canReview || actor.modelProfileId !== null)),
+        ...item(reviewsItem.href, reviewsItem.label, member && (canReview || actor.modelProfileId !== null)),
         ...item("/app/reports", t("reports"), can(actor, "submit_report", settings)),
         ...item("/app/cases", t("cases"), member && canReview),
       ],
@@ -60,17 +66,38 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     },
   ].filter((group) => group.items.length > 0);
 
+  // Home, then at most two places that matter most to this person, then notifications and the menu.
+  const tab = (href: string, label: string, icon: TabItem["icon"], show: boolean): TabItem[] => (show ? [{ href, label, icon }] : []);
+  const places = [
+    ...tab("/app/guardian", m("tabs.guardian"), "shield", isGuardian),
+    ...tab("/app/application", m("tabs.application"), "document", !member && !isGuardian),
+    ...tab("/app/membership", m("tabs.membership"), "card", member && actor.activeRoles.length === 0),
+    ...tab("/app/agencies", m("tabs.directory"), "search", can(actor, "browse_directory", settings)),
+    ...tab("/app/models", m("tabs.models"), "people", can(actor, "browse_models", settings) && !isAgency),
+    ...tab("/app/reviews", m("tabs.reviews"), "review", member && canReview),
+    ...tab("/app/saved", m("tabs.saved"), "bookmark", can(actor, "save_and_compare", settings)),
+  ].slice(0, 2);
+  const tabs: TabItem[] = [
+    { href: "/app", label: m("tabs.home"), icon: "home" }, ...places,
+    { href: "/app/notifications", label: m("tabs.notifications"), icon: "bell", ...(unreadCount > 0 ? { badge: { count: unreadCount, label: m("tabs.unread", { count: unreadCount }) } } : {}) },
+  ];
+
   return (
-    <div className="min-h-dvh">
+    <div className="has-tabbar min-h-dvh">
+      <OfflineNotice text={m("offline")} />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
           <Link href="/app" className="block py-1"><Mark className="h-6" alt={site("metaTitle")} /></Link>
+          {/* Below lg the tab bar has both of these. */}
           <div className="flex items-center gap-6">
-            <Link href="/app/notifications" className="flex min-h-11 items-center gap-2" aria-label={unreadCount > 0 ? t("unread", { count: unreadCount }) : t("notifications")}>
-              <span className="hidden sm:inline">{t("notifications")}</span>
+            <Link href="/app/notifications" className="hidden min-h-11 items-center gap-2 lg:flex" aria-label={unreadCount > 0 ? t("unread", { count: unreadCount }) : t("notifications")}>
+              <span>{t("notifications")}</span>
               {unreadCount > 0 ? <span className="figures min-w-6 rounded-full bg-ink px-1.5 text-center text-sm font-medium text-on-ink">{unreadCount}</span> : null}
             </Link>
-            <NavDrawer groups={groups} labels={{ open: site("nav.menu"), close: site("nav.close"), nav: t("label") }} />
+            <NavDrawer
+              id={MENU} trigger={false} groups={groups} labels={{ open: site("nav.menu"), close: site("nav.close"), nav: t("label") }}
+              footer={<div className="text-sm"><p className="break-all text-soft">{actor.email}</p><SignOutButton className="mt-1 min-h-11" /></div>}
+            />
           </div>
         </div>
       </header>
@@ -86,12 +113,9 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
         </aside>
         <main id="content" tabIndex={-1} className="min-w-0 px-5 py-9 outline-none md:px-10 md:py-12">
           {children}
-          <div className="mt-16 border-t border-line pt-5 text-sm lg:hidden">
-            <p className="text-soft">{actor.email}</p>
-            <SignOutButton className="mt-1 min-h-9" />
-          </div>
         </main>
       </div>
+      <TabBar items={tabs} label={m("tabs.label")} menu={{ label: m("tabs.menu"), dialogId: MENU }} />
     </div>
   );
 }

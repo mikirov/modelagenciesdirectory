@@ -122,3 +122,15 @@ export type ConsentType = (typeof CONSENT_TYPES)[number];
 export const REQUIRED_CONSENTS: readonly ConsentType[] = ["account", "data_processing"];
 
 export const ADULT_AGE = 18;
+
+/**
+ * Accounts that were deleted on request keep a neutral address under this name.
+ * ".invalid" is reserved, so no message can ever be delivered there.
+ */
+export const ERASED_DOMAIN = "erased.invalid";
+export const isErased = (email: string) => email.endsWith(`@${ERASED_DOMAIN}`);
+
+export const DATA_REQUEST_KINDS = ["correction", "deletion", "restriction"] as const;
+export const SUPPORT_TOPICS = ["account", "application", "membership", "reviews", "reports", "privacy", "safety", "other"] as const;
+export type SupportTopic = (typeof SUPPORT_TOPICS)[number];
+export const QUEUE_STATUSES = ["open", "in_progress", "closed"] as const;

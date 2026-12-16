@@ -19,3 +19,6 @@ export function withQuery(path: string, query: Query, changes: Record<string, st
   const text = next.toString();
   return text ? `${path}?${text}` : path;
 }
+
+/** Ids in an address are typed by anyone. A malformed one is a missing page, not a fault. */
+export const isUuid = (value: string): boolean => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(value);

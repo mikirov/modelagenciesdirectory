@@ -6,7 +6,10 @@ import type { NavItem } from "./nav-drawer";
 
 export function SideNav({ groups, label }: { groups: Array<{ title?: string; items: NavItem[] }>; label: string }) {
   const pathname = usePathname();
-  const isCurrent = (href: string) => (href === "/app" || href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`));
+  const isCurrent = (address: string) => {
+    const href = address.split("?")[0]!;
+    return href === "/app" || href === "/admin" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  };
   return (
     <nav aria-label={label} className="space-y-7">
       {groups.map((group, index) => (

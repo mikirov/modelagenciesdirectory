@@ -20,6 +20,7 @@ export function OpButton({
   redirectTo,
   followUrl = false,
   className,
+  ariaLabel,
 }: {
   action: string;
   method?: string;
@@ -30,6 +31,8 @@ export function OpButton({
   redirectTo?: string;
   followUrl?: boolean;
   className?: string;
+  /** Says more than the label when several buttons share it. Has to start with the label. */
+  ariaLabel?: string;
 }) {
   const t = useTranslations("ui");
   const router = useRouter();
@@ -38,9 +41,13 @@ export function OpButton({
   const fields = confirm?.fields ?? [];
   const [values, setValues] = useState<Record<string, unknown>>(() => initialValues(fields));
   const [busy, setBusy] = useState(false);
+  // State changes only after the next render. This stops a second press before that.
+  const sending = useRef(false);
   const [error, setError] = useState<ApiError | null>(null);
 
   async function run() {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
     const result = await callApi<{ id?: string; url?: string }>(action, {
@@ -50,6 +57,7 @@ export function OpButton({
       unexpected: t("unexpected"),
     });
     if (!result.ok) {
+      sending.current = false;
       setBusy(false);
       setError(result.error);
       return;
@@ -59,6 +67,7 @@ export function OpButton({
       return;
     }
     dialog.current?.close();
+    sending.current = false;
     setBusy(false);
     setValues(initialValues(fields));
     if (redirectTo) router.push(redirectTo.replace("{id}", String(result.data.id ?? "")));
@@ -72,7 +81,7 @@ export function OpButton({
   if (!confirm) {
     return (
       <span className="inline-flex flex-col items-start gap-1">
-        <Button type="button" variant={variant} className={className} loading={busy} loadingLabel={t("working")} onClick={() => void run()}>
+        <Button type="button" variant={variant} className={className} aria-label={ariaLabel} loading={busy} loadingLabel={t("working")} onClick={() => void run()}>
           {label}
         </Button>
         {problem}
@@ -82,7 +91,7 @@ export function OpButton({
 
   return (
     <>
-      <Button type="button" variant={variant} className={className} onClick={() => dialog.current?.showModal()}>
+      <Button type="button" variant={variant} className={className} aria-label={ariaLabel} onClick={() => dialog.current?.showModal()}>
         {label}
       </Button>
       <dialog

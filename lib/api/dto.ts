@@ -46,18 +46,8 @@ export const fileLinkDto = named("FileLink", z.object({ url: text }));
 
 // --- Directory --------------------------------------------------------------
 
-export const reputationDto = named("Reputation", z.object({
-  count: z.number().int(),
-  /** null below the minimum number of reviews. */
-  average: n(z.number()), categories: z.array(z.object({ dimension: text, average: n(z.number()) })),
-}));
-export const agencyDto = named("Agency", z.object({
-  id, slug: text, name: text, kind: z.enum(["mother", "local"]), country: text, city: text, description: text, markets: z.array(text),
-  website: n(text), instagram: n(text), logoFileId: n(id), claimed: z.boolean(), businessVerified: z.boolean(),
-  /** null until MAD. has checked it. */
-  offersOnStay: n(z.boolean()), offersDirectBooking: n(z.boolean()), founderAffiliated: z.boolean(), synthetic: z.boolean(), updatedAt: timestamp, reputation: reputationDto,
-}));
-export const agencyPageDto = named("AgencyPage", z.object({ rows: z.array(agencyDto), total: z.number().int() }));
+export const publicAgencySummaryDto = named("PublicAgency", z.object({ id, slug: text, name: text, country: text, logoFileId: n(id) }));
+export const publicAgencyPageDto = named("PublicAgencyPage", z.object({ rows: z.array(publicAgencySummaryDto), total: z.number().int() }));
 
 // --- Applications and reviews -----------------------------------------------
 
@@ -182,5 +172,5 @@ export type CreatedDto = z.output<typeof createdDto>;
 export type RedirectDto = z.output<typeof redirectDto>;
 export type ProblemDto = z.output<typeof errorDto>;
 export type FileDto = z.output<typeof fileDto>;
-export type AgencyDto = z.output<typeof agencyDto>;
+export type PublicAgencyDto = z.output<typeof publicAgencySummaryDto>;
 export type HealthDto = z.output<typeof healthDto>;

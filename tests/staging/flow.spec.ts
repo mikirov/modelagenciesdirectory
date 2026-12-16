@@ -179,7 +179,7 @@ test("member journey on staging", async ({ browser, baseURL }) => {
     await page.getByRole("button", { name: "Sign out" }).click();
     await expect(page).not.toHaveURL(/\/app/);
     await page.goto("/app/membership");
-    await expect(page).toHaveURL(/\/sign-in/);
+    await expect(page).toHaveURL(/\/auth\?mode=sign-in/);
     await signInThroughUi(page, member.email);
     await expect(page).toHaveURL(/\/app/);
     await page.goto("/app/membership");

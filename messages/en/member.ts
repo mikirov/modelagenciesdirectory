@@ -2,7 +2,7 @@
 const member = {
   tabs: {
     label: "Quick navigation",
-    home: "Home", directory: "Directory", models: "Models", photographers: "Photographers", saved: "Saved", reviews: "Reviews", notifications: "Notifications", guardian: "Guardian", application: "Application",
+    home: "Home", directory: "Directory", models: "Models", photographers: "Photographers", brands: "Brands", saved: "Saved", reviews: "Reviews", notifications: "Notifications", guardian: "Guardian", application: "Application",
     membership: "Membership", menu: "Menu",
     unread: "{count} unread",
     aboutMe: "Reviews about me",
@@ -13,6 +13,7 @@ const member = {
     title: "Home",
     hello: "Welcome, {name}",
     roles: "{roles}",
+    applyMore: "Apply for another account type",
     steps: "Next",
     noSteps: "Nothing is waiting for you.",
     suspendedTitle: "This account is suspended",

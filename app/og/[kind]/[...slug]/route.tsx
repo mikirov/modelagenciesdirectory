@@ -1,22 +1,21 @@
 import { getTranslations } from "next-intl/server";
 import { guideBySlug } from "@/content/guides";
 import { getDb } from "@/lib/db";
-import { agencyBySlug } from "@/lib/domain/agencies";
 import { MEMBER_ROLES, POLICY_SLUGS, type MemberRole, type PolicySlug } from "@/lib/domain/constants";
 import { countryName } from "@/lib/domain/countries";
 import { findPlace } from "@/lib/domain/places";
-import { defaultSettings } from "@/lib/domain/settings";
+import { publicSummary } from "@/lib/domain/public-directory";
 import { isConfigured } from "@/lib/env";
 import { shareImage } from "@/lib/og";
 import type { ShareCard } from "@/lib/seo";
 
-const PAGES = { agencies: "directory", "how-it-works": "public.how", membership: "public.membership", trust: "public.trust", about: "public.about", guides: "public.guides", withdraw: "public.withdraw", apply: "apply" } as const;
+const PAGES = { agencies: "directory.public.agencies", models: "directory.public.models", photographers: "directory.public.photographers", brands: "directory.public.brands", "how-it-works": "public.how", membership: "public.membership", trust: "public.trust", about: "public.about", guides: "public.guides", withdraw: "public.withdraw", apply: "apply" } as const;
 const SITE = "MAD. Model Agencies Directory";
 
 /** Title and line for a card, or null when there is no such page. Shows no score: a shared picture is copied, and would go out of date. */
 async function words(kind: ShareCard["kind"], slug: string[]): Promise<[title: string, line: string] | null> {
   const [first, second] = slug;
-  const limit = kind === "place" ? 2 : kind === "page" && first === "apply" ? 2 : 1;
+  const limit = kind === "page" && first === "apply" ? 2 : 1;
   if (!first || slug.length > limit) return null;
   switch (kind) {
     case "page": {
@@ -29,12 +28,15 @@ async function words(kind: ShareCard["kind"], slug: string[]): Promise<[title: s
     }
     case "guide": { const guide = guideBySlug(first); return guide ? [guide.title, SITE] : null; }
     case "policy": return POLICY_SLUGS.includes(first as PolicySlug) ? [(await getTranslations("legal.titles"))(first as PolicySlug), SITE] : null;
-    case "agency": {
-      const agency = isConfigured() ? await agencyBySlug(getDb(), first, defaultSettings()) : null;
-      return agency ? [agency.name, `${(await getTranslations("labels.agencyKind"))(agency.kind)}, ${agency.city}, ${countryName(agency.country)}`] : null;
+    case "agency":
+    case "model":
+    case "photographer":
+    case "brand": {
+      const summary = isConfigured() ? await publicSummary(getDb(), kind, first) : null;
+      return summary ? [summary.name, countryName(summary.country)] : null;
     }
     case "place": {
-      const place = isConfigured() ? await findPlace(getDb(), first, second) : null;
+      const place = isConfigured() ? await findPlace(getDb(), first, undefined) : null;
       return place ? [(await getTranslations("public.places"))("title", { place: place.name }), SITE] : null;
     }
     default: return null;

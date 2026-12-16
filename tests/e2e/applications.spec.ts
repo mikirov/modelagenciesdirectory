@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { today } from "../../lib/domain/dates";
-import { grantStaff, pdf, setSetting } from "./fixtures";
+import { grantStaff, pdf, setSetting, sql } from "./fixtures";
 import { mailLink, newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 import { onStaging } from "../staging/target";
 
@@ -69,6 +69,49 @@ test("freelance model: apply, answer a question, get approved", async ({ browser
   await expect(admin.getByText("Approved").first()).toBeVisible();
   await page.reload();
   await expect(page.getByText("You are approved. Your membership starts once you activate it.")).toBeVisible();
+});
+
+test("a member can start an application for another account type and the first stays unchanged", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("multi-role");
+  await register(page, email, "Synthetic Multi Role");
+  await expect(page).toHaveURL(/\/app\/apply$/);
+  await page.getByRole("link", { name: "Start application: Freelance model" }).click();
+  await page.getByLabel("Professional name").fill("Synthetic First Role");
+  await page.getByLabel("Date of birth").fill("1999-05-05");
+  await page.getByLabel("Country of residence").selectOption("BG");
+  await page.getByLabel("City of residence").fill("Sofia");
+  await page.getByLabel("Portfolio website").fill("https://portfolio.example.test");
+  await page.getByLabel("Your professional experience").fill("Synthetic first application used by an automated test.");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved")).toBeVisible();
+
+  const [first] = await sql`select a.id, a.role, a.status, a.answers, a.date_of_birth as "dateOfBirth", a.updated_at as "updatedAt"
+    from applications a join users u on u.id = a.user_id where u.email = ${email}`;
+  if (!first) throw new Error("Expected the first application to be saved");
+  expect(first).toMatchObject({ role: "freelance_model", status: "draft" });
+
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app$/);
+  await page.getByRole("link", { name: "Apply for another account type" }).click();
+  await expect(page).toHaveURL(/\/app\/apply$/);
+  await page.getByRole("link", { name: "Start application: Photographer" }).click();
+  await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
+  await page.getByLabel("Professional name").fill("Synthetic Second Role");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Draft saved")).toBeVisible();
+
+  await page.goto("/app/application");
+  await expect(page).toHaveURL(/\/app\/application$/);
+  await expect(page.getByRole("heading", { name: "Freelance model", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Photographer", exact: true })).toBeVisible();
+  await expect(page.getByText("Draft", { exact: true })).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Apply for another account type" })).toHaveAttribute("href", "/app/apply");
+
+  const rows = await sql`select a.id, a.role, a.status, a.answers, a.date_of_birth as "dateOfBirth", a.updated_at as "updatedAt"
+    from applications a join users u on u.id = a.user_id where u.email = ${email}`;
+  expect(rows.map((row) => row.role).sort()).toEqual(["freelance_model", "photographer"]);
+  expect(rows.find((row) => row.id === first.id)).toEqual(first);
 });
 
 test("under 18: blocked when closed, then the guardian decides", async ({ browser }) => {

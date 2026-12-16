@@ -11,7 +11,7 @@ export function shorten(text: string, max = 155): string {
 }
 
 /** Which share picture a page uses. Its words are looked up on the server, so nobody can put their own into it. */
-export interface ShareCard { kind: "page" | "guide" | "policy" | "agency" | "place"; slug: string; title: string }
+export interface ShareCard { kind: "page" | "guide" | "policy" | "agency" | "model" | "photographer" | "brand" | "place"; slug: string; title: string }
 
 const CARD = { width: 1200, height: 630 };
 const card = (share?: ShareCard) => share

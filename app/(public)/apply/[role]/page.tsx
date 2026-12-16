@@ -51,7 +51,7 @@ export default async function PublicApplyRolePage({ params }: Props) {
   const application = actor ? (await myApplications(getDb(), actor.userId)).find((item) => item.role === role) : undefined;
   const editable = !application || EDITABLE_STATUSES.includes(application.status);
   const primary = !actor
-    ? { href: `/sign-up?next=${encodeURIComponent(nextPath)}`, label: apply("start") }
+    ? { href: `/auth?mode=sign-up&next=${encodeURIComponent(nextPath)}`, label: apply("start") }
     : editable
       ? { href: nextPath, label: application ? apply("continue") : apply("start") }
       : { href: "/app/application", label: t("viewApplication") };
@@ -74,7 +74,7 @@ export default async function PublicApplyRolePage({ params }: Props) {
             <Link className="link" href={`/membership#${role}`}>{site("membership")}</Link>
           ) : (
             <p className="text-soft">
-              {t("signInPrompt")} <Link className="link" href={`/sign-in?next=${encodeURIComponent(nextPath)}`}>{t("signIn")}</Link>
+              {t("signInPrompt")} <Link className="link" href={`/auth?mode=sign-in&next=${encodeURIComponent(nextPath)}`}>{t("signIn")}</Link>
             </p>
           )}
         </div>

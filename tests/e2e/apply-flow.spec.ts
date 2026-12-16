@@ -32,11 +32,11 @@ test("role landing pages explain the role and send signed-out visitors to sign-u
   await expect(page.getByRole("heading", { level: 1, name: "Apply as a photographer", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start application", exact: true })).toHaveAttribute(
     "href",
-    `/sign-up?next=${encodeURIComponent("/app/apply/photographer")}`,
+    `/auth?mode=sign-up&next=${encodeURIComponent("/app/apply/photographer")}`,
   );
   await expect(page.getByRole("link", { name: "Sign in to continue your application", exact: true })).toHaveAttribute(
     "href",
-    `/sign-in?next=${encodeURIComponent("/app/apply/photographer")}`,
+    `/auth?mode=sign-in&next=${encodeURIComponent("/app/apply/photographer")}`,
   );
   await expect(page.getByText(MINORS_NOTICE)).toHaveCount(0);
   await page.goto("/apply/freelance_model");
@@ -71,7 +71,7 @@ test("header and membership apply links point at the role-first flow", async ({ 
   const page = await (await newVisitor(browser)).newPage();
   await page.goto("/membership");
   await expect(page.getByRole("link", { name: "Apply as freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
-  await expect(page.getByRole("banner").getByRole("link", { name: "Apply", exact: true })).toHaveAttribute("href", "/apply");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in or apply", exact: true })).toHaveAttribute("href", "/auth");
 });
 
 test("the in-app chooser groups roles by application type", async ({ browser }) => {
@@ -89,10 +89,10 @@ test("a role landing page carries the chosen role through sign-up to its form", 
   const page = await (await newVisitor(browser)).newPage();
   await page.goto("/apply/photographer");
   await page.getByRole("link", { name: "Start application", exact: true }).click();
-  await expect(page).toHaveURL(/\/sign-up\?next=%2Fapp%2Fapply%2Fphotographer/);
+  await expect(page).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("mode") === "sign-up" && url.searchParams.get("next") === "/app/apply/photographer");
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
     "href",
-    `/sign-in?next=${encodeURIComponent("/app/apply/photographer")}`,
+    `/auth?mode=sign-in&next=${encodeURIComponent("/app/apply/photographer")}`,
   );
   await register(page, newEmail("role-flow"), "Synthetic Photographer", "/app/apply/photographer");
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);

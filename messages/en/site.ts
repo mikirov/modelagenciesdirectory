@@ -20,6 +20,7 @@ const site = {
     home: "Home",
     signIn: "Sign in",
     apply: "Apply",
+    auth: "Sign in or apply",
     member: "My MAD.",
   },
   footer: {

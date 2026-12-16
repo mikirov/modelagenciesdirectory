@@ -22,7 +22,7 @@ export type PhotographerFilter = z.input<typeof photographerFilterSchema>;
 
 export interface PublicPhotographer {
   userId: string; professionalName: string; country: string; city: string | null; portfolioUrl: string;
-  visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
+  profileImageFileId: string | null; visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
 }
 
 export interface StaffPhotographer extends PublicPhotographer {
@@ -45,6 +45,7 @@ const columns = {
   country: photographerProfiles.country,
   city: photographerProfiles.city,
   portfolioUrl: photographerProfiles.portfolioUrl,
+  profileImageFileId: photographerProfiles.profileImageFileId,
   visibility: photographerProfiles.visibility,
   createdAt: photographerProfiles.createdAt,
   hasVerifiedRelationship: sql<boolean>`${verifiedRelationship}`,
@@ -77,6 +78,12 @@ async function page(db: Db, where: SQL | undefined, filter: PhotographerFilter):
 export async function searchPhotographers(db: Db, actor: Actor, settings: Settings, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
   authorize(actor, "browse_photographers", settings);
   return page(db, and(memberVisible, ...filterConditions(filter)), filter);
+}
+
+export async function photographerByUserId(db: Db, actor: Actor, settings: Settings, userId: string): Promise<PublicPhotographer | null> {
+  authorize(actor, "browse_photographers", settings);
+  const [row] = await db.select(columns).from(photographerProfiles).where(and(eq(photographerProfiles.userId, userId), memberVisible)).limit(1);
+  return row ?? null;
 }
 
 export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: StaffPhotographer[]; total: number }> {

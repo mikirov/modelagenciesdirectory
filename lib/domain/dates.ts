@@ -15,5 +15,11 @@ export function ageOn(dateOfBirth: string, on: string): number {
   return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
 }
 
+/** The latest date of birth that counts as an adult on the given date, matching ageOn. */
+export function adultCutoff(on = today()): string {
+  const cutoff = `${Number(on.slice(0, 4)) - 18}${on.slice(4)}`;
+  return isIsoDate(cutoff) ? cutoff : `${Number(on.slice(0, 4)) - 18}-02-28`;
+}
+
 export const daysBetween = (from: string, to: string): number =>
   Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);

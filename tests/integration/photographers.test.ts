@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { searchPhotographers, listedPhotographerCountries, searchPhotographersForStaff } from "@/lib/domain/photographers";
+import { photographerByUserId, searchPhotographers, listedPhotographerCountries, searchPhotographersForStaff } from "@/lib/domain/photographers";
 import { loadSettings } from "@/lib/domain/settings";
-import { actorFor, db, makeModel, makeUser, outcome, reset } from "./setup";
+import { actorFor, db, makeModel, makeUser, outcome, reset, uploadImage } from "./setup";
 
 beforeEach(reset);
 
@@ -65,10 +65,58 @@ describe("member search", () => {
     expect(withoutVerified.every((row) => !row.hasVerifiedRelationship)).toBe(true);
   });
 
-  test("model roles are refused", async () => {
+  test("model roles can browse photographers", async () => {
+    const visible = await makePhotographer();
     const settings = await loadSettings(db);
     const modelActor = await actorFor(await makeUser({ roles: ["represented_model"] }));
-    expect(await outcome(searchPhotographers(db, modelActor, settings, { page: 1 }))).toBe("role_not_allowed");
+    const result = await searchPhotographers(db, modelActor, settings, { page: 1 });
+    expect(result.rows.map((row) => row.userId)).toEqual([visible.userId]);
+  });
+
+  test("an unpaid photographer cannot browse", async () => {
+    const settings = await loadSettings(db);
+    const unpaid = await actorFor(await makeUser({ roles: ["photographer"], paid: false }));
+    expect(await outcome(searchPhotographers(db, unpaid, settings, { page: 1 }))).toBe("membership_inactive");
+  });
+});
+
+describe("member detail", () => {
+  test("returns the visible photographer with full profile fields", async () => {
+    const listed = await makePhotographer();
+    const image = await uploadImage(listed.userId, "profile_image");
+    await db.update(schema.photographerProfiles).set({ profileImageFileId: image }).where(eq(schema.photographerProfiles.userId, listed.userId));
+    const settings = await loadSettings(db);
+    const actor = await actorFor(await makeUser({ roles: ["brand_client"] }));
+    const found = await photographerByUserId(db, actor, settings, listed.userId);
+    expect(found).toMatchObject({
+      userId: listed.userId, professionalName: listed.professionalName, country: listed.country,
+      city: listed.city, portfolioUrl: listed.portfolioUrl, visibility: listed.visibility, createdAt: listed.createdAt,
+      profileImageFileId: image,
+    });
+    expect(Object.keys(found!).sort()).toEqual([
+      "city", "country", "createdAt", "hasVerifiedRelationship", "portfolioUrl", "professionalName", "profileImageFileId", "userId", "visibility",
+    ]);
+  });
+
+  test("hidden photographers are missing rather than shown", async () => {
+    const hidden = await makePhotographer({ visibility: "private" });
+    const suspended = await makePhotographer({ suspended: true });
+    const revoked = await makePhotographer({ revoked: true });
+    const settings = await loadSettings(db);
+    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    expect(await photographerByUserId(db, actor, settings, hidden.userId)).toBeNull();
+    expect(await photographerByUserId(db, actor, settings, suspended.userId)).toBeNull();
+    expect(await photographerByUserId(db, actor, settings, revoked.userId)).toBeNull();
+    expect(await photographerByUserId(db, actor, settings, "no-such-user")).toBeNull();
+  });
+
+  test("unpaid and unapproved accounts cannot open a photographer profile", async () => {
+    const listed = await makePhotographer();
+    const settings = await loadSettings(db);
+    const unpaid = await actorFor(await makeUser({ roles: ["photographer"], paid: false }));
+    const unapproved = await actorFor(await makeUser());
+    expect(await outcome(photographerByUserId(db, unpaid, settings, listed.userId))).toBe("membership_inactive");
+    expect(await outcome(photographerByUserId(db, unapproved, settings, listed.userId))).toBe("not_approved");
   });
 });
 

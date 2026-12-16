@@ -109,6 +109,7 @@ const apply = {
   },
   status: {
     title: "Your application",
+    applyMore: "Apply for another account type",
     none: "You have not applied yet",
     noneBody: "Choose your account type to start.",
     history: "History",

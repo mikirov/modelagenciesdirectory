@@ -29,7 +29,7 @@ export default async function ApplicationPage() {
   }
   return (
     <>
-      <PageHeader title={t("status.title")} />
+      <PageHeader title={t("status.title")} actions={<ButtonLink variant="secondary" href="/app/apply">{t("status.applyMore")}</ButtonLink>} />
       <div className="max-w-4xl space-y-6">
         {withEvents.map((row) => {
           const last = row.events.at(-1);

@@ -42,6 +42,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
         ...item("/app/saved", t("saved"), can(actor, "save_and_compare", settings)),
         ...item("/app/models", t("models"), can(actor, "browse_models", settings)),
         ...item("/app/photographers", t("photographers"), can(actor, "browse_photographers", settings)),
+        ...item("/app/brands", t("brands"), can(actor, "browse_brands", settings)),
         ...item("/app/insights", t("insights"), can(actor, "view_insights", settings)),
       ],
     },
@@ -77,6 +78,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     ...tab("/app/agencies", m("tabs.directory"), "search", can(actor, "browse_directory", settings)),
     ...tab("/app/models", m("tabs.models"), "people", can(actor, "browse_models", settings) && !isAgency),
     ...tab("/app/photographers", m("tabs.photographers"), "people", can(actor, "browse_photographers", settings)),
+    ...tab("/app/brands", m("tabs.brands"), "people", can(actor, "browse_brands", settings)),
     ...tab("/app/reviews", m("tabs.reviews"), "review", member && canReview),
     ...tab("/app/saved", m("tabs.saved"), "bookmark", can(actor, "save_and_compare", settings)),
   ].slice(0, 2);
@@ -90,7 +92,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
       <OfflineNotice text={m("offline")} />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
-          <Link href="/app" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
+          <Link href="/agencies" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
           {/* Below lg the tab bar has both of these. */}
           <div className="flex items-center gap-6">
             <Link href="/app/notifications" className="hidden min-h-11 items-center gap-2 lg:flex" aria-label={unreadCount > 0 ? t("unread", { count: unreadCount }) : t("notifications")}>

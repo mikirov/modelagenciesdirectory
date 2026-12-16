@@ -1,15 +1,32 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { POLICY_SLUGS } from "../../lib/domain/constants";
-import { sampleAgency, sql } from "./fixtures";
-import { newVisitor } from "./helpers";
+import { grantRole, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sql } from "./fixtures";
+import { newEmail, newVisitor } from "./helpers";
+
+async function person(label: string) {
+  const id = randomUUID();
+  const email = newEmail(label);
+  await sql`insert into users (id, name, email, email_verified) values (${id}, ${`Synthetic ${label}`}, ${email}, true)`;
+  return { id, email };
+}
 
 /** What a search engine and a link preview need from each public page, read from the HTML as it arrives. */
 test("every public page has its title, description, address, share picture and structured data", async ({ browser, baseURL }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(180_000);
   const agency = await sampleAgency();
+  const modelOwner = await person("model");
+  const model = await sampleModelProfile(modelOwner.email);
+  const photographerOwner = await person("photographer");
+  await grantRole(photographerOwner.email, "photographer");
+  const photographer = await samplePhotographerProfile(photographerOwner.email);
+  const brandOwner = await person("brand");
+  await grantRole(brandOwner.email, "brand_client");
+  const brand = await sampleBrandProfile(brandOwner.email);
   const PAGES = [
     "/", "/apply", "/apply/freelance_model", "/apply/represented_model", "/apply/mother_agency", "/apply/local_agency", "/apply/photographer", "/apply/brand_client",
-    "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency", `/agencies/${agency.slug}`, "/agencies/in/italy", "/agencies/in/italy/milan",
+    "/agencies", "/models", "/photographers", "/brands", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency",
+    `/agencies/${agency.slug}`, `/models/${model.slug}`, `/photographers/${photographer.userId}`, `/brands/${brand.userId}`, "/agencies/in/italy",
     ...POLICY_SLUGS.map((slug) => `/legal/${slug}`),
   ];
   const context = await newVisitor(browser, { javaScriptEnabled: false });
@@ -64,20 +81,22 @@ test("every public page has its title, description, address, share picture and s
 const checked = new Set<string>();
 
 test("share pictures exist only for real pages, and addresses that do not exist say so", async ({ request }) => {
+  await sampleAgency();
   for (const path of ["/og/page/nothing", "/og/page/apply/nothing", "/og/page/apply/freelance_model/extra", "/og/guide/nothing", "/og/agency/nothing", "/og/place/nowhere", "/og/place/italy/milan/extra", "/og/other/about", "/og/page/constructor"]) expect((await request.get(path)).status(), path).toBe(404);
-  for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere", "/apply/nothing"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere", "/agencies/in/italy/milan", "/apply/nothing"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/manifest.webmanifest", "/llms.txt", "/brand/share.png", "/brand/icon-512.png"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   const llms = await (await request.get("/llms.txt")).text();
   expect(llms).toContain("/apply)");
   expect(llms).toContain("/apply/freelance_model");
   expect(llms).toContain("/apply/brand_client");
-  for (const path of ["/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
+  for (const path of ["/agencies", "/models", "/photographers", "/brands"]) expect(llms, path).toContain(`${path})`);
+  for (const path of ["/auth", "/sign-in", "/sign-up", "/forgot-password"]) expect(await (await request.get(path)).text(), path).toMatch(/name="robots" content="noindex/);
 });
 
 test("page two of a place is its own address", async ({ request, baseURL }) => {
   const city = `Testville ${Math.random().toString(36).slice(2, 8)}`;
-  await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic) select 'page-' || ${city.slice(-6)} || '-' || n, 'Sample ' || n, 'local', 'PT', ${city}, true, true from generate_series(1, 21) n`;
-  const slug = city.toLowerCase().replace(" ", "-");
-  const html = await (await request.get(`/agencies/in/portugal/${slug}?page=2`)).text();
-  expect(html).toContain(`<link rel="canonical" href="${baseURL}/agencies/in/portugal/${slug}?page=2"`);
+  await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic) select 'page-' || ${city.slice(-6)} || '-' || n, 'Sample ' || n, 'local', 'PT', ${city}, true, true from generate_series(1, 25) n`;
+  expect((await request.get(`/agencies/in/portugal/${city.toLowerCase().replace(" ", "-")}`)).status(), "city place page").toBe(404);
+  const html = await (await request.get("/agencies/in/portugal?page=2")).text();
+  expect(html).toContain(`<link rel="canonical" href="${baseURL}/agencies/in/portugal?page=2"`);
 });

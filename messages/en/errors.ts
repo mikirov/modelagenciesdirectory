@@ -102,7 +102,7 @@ const errors = {
 
   // Billing
   price_unconfirmed: "The price for this account type is not confirmed yet, so membership cannot be activated.",
-  price_mismatch: "Checkout is paused because the price at our payment provider does not match the published price.",
+  price_mismatch: "Checkout is paused because the price at our payment provider is not a monthly price in euros.",
   billing_unavailable: "Payments are not available right now. Try again later.",
   already_active: "This membership is already active.",
   no_subscription: "There is no subscription to manage.",

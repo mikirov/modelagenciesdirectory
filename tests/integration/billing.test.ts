@@ -4,7 +4,8 @@ import Stripe from "stripe";
 import { schema } from "@/lib/db";
 import { DEFAULT_PRICES, lookupKey, PRODUCTS } from "@/lib/domain/constants";
 import { handleWebhook, statusFrom } from "@/lib/domain/billing";
-import { setStripe } from "@/lib/stripe";
+import { loadSettings } from "@/lib/domain/settings";
+import { livePrice, setStripe } from "@/lib/stripe";
 import { FakeStripe } from "../fake-stripe";
 import { actorFor, call, db, makeUser, outcome, reset, setSetting } from "./setup";
 
@@ -44,14 +45,35 @@ describe("checkout", () => {
   test("is closed while a price is unconfirmed", async () => {
     expect(await outcome(call(await makeUser({ roles: ["photographer"], paid: false }), "POST", "/billing/checkout", { product: "photographer" }))).toBe("price_unconfirmed");
   });
-  test("is closed when Stripe would charge something else", async () => {
+  test("the price comes from Stripe, and only a monthly price in euros can be sold", async () => {
     const user = await makeUser({ roles: ["represented_model"], paid: false });
-    fake.prices = [];
-    fake.addPrice(lookupKey("represented_model"), 699);
-    expect(await outcome(call(user, "POST", "/billing/checkout", { product: "represented_model" }))).toBe("price_mismatch");
-    fake.prices = [];
-    fake.addPrice(lookupKey("represented_model"), 599, { recurring: { interval: "year", interval_count: 1 } });
-    expect(await outcome(call(user, "POST", "/billing/checkout", { product: "represented_model" }))).toBe("price_mismatch");
+    const settings = await loadSettings(db);
+    const withPrice = async (overrides: Record<string, unknown>, amount = 699) => {
+      fake.prices = [];
+      fake.addPrice(lookupKey("represented_model"), amount, overrides);
+      setStripe(new Stripe("sk_test_synthetic", { host: "localhost", port: PORT, protocol: "http" })); // Forgets the price it read.
+    };
+    await withPrice({});
+    expect(await livePrice(settings, "represented_model")).toBe(699);
+    expect(await outcome(call(user, "POST", "/billing/checkout", { product: "represented_model" }))).toBe("ok");
+    for (const overrides of [{ recurring: { interval: "year", interval_count: 1 } }, { currency: "usd" }]) {
+      await withPrice(overrides);
+      expect(await livePrice(settings, "represented_model"), JSON.stringify(overrides)).toBeNull();
+      expect(await outcome(call(user, "POST", "/billing/checkout", { product: "represented_model" })), JSON.stringify(overrides)).toBe("price_mismatch");
+    }
+    // An archived price, or none at all.
+    await withPrice({ active: false });
+    expect(await livePrice(settings, "represented_model")).toBeNull();
+    expect(await outcome(call(user, "POST", "/billing/checkout", { product: "represented_model" }))).toBe("billing_unavailable");
+  });
+  test("free and closed memberships show no Stripe price", async () => {
+    await setSetting("pricing.represented_model", "free");
+    await setSetting("pricing.freelance_model", "closed");
+    const settings = await loadSettings(db);
+    expect(await livePrice(settings, "represented_model")).toBe(0);
+    expect(await livePrice(settings, "freelance_model")).toBeNull();
+    expect(await livePrice(settings, "mother_agency")).toBe(599);
+    expect(await outcome(call(await makeUser({ roles: ["freelance_model"], paid: false }), "POST", "/billing/checkout", { product: "freelance_model" }))).toBe("price_unconfirmed");
   });
   test("opening checkout, or coming back from it, gives no access", async () => {
     const user = await makeUser({ roles: ["local_agency"], paid: false });
@@ -63,7 +85,7 @@ describe("checkout", () => {
   test("a free account type needs no payment once the price is set to zero", async () => {
     const user = await makeUser({ roles: ["photographer"], paid: false });
     expect((await actorFor(user)).activeRoles).toEqual([]);
-    await setSetting("pricing.photographer", 0);
+    await setSetting("pricing.photographer", "free");
     expect((await actorFor(user)).activeRoles).toEqual(["photographer"]);
   });
 });

@@ -11,6 +11,8 @@ import { emailTemplate, isDecisionOpen, SETTING_GROUPS, SETTING_INPUTS, settings
 import { dateFormat } from "@/lib/i18n/format";
 import { formatPrice } from "@/lib/i18n/money";
 import { mailText } from "@/lib/i18n/translate";
+import type { Product } from "@/lib/domain/constants";
+import { livePrices } from "@/lib/stripe";
 
 /** The messages are nested like the keys, and not every entry has every text. */
 type Item = "items.visibility.model_reviews.title";
@@ -21,6 +23,7 @@ export default async function SettingsPage() {
   const [t, common, format, settings, stored, template] = await Promise.all([
     getTranslations("platform.settings"), getTranslations("admin.common"), dateFormat(actor), getSettings(), storedSettings(db), emailTemplate(db),
   ]);
+  const prices = await livePrices(settings);
   const text = (key: SettingKey, part: string) => t(`items.${key}.${part}` as Item);
   const rowOf = (key: SettingKey) => stored.find((row) => row.key === key);
   const openCount = SETTING_GROUPS.flatMap((group) => settingsIn(group)).filter((key) => isDecisionOpen(key, rowOf(key))).length;
@@ -32,7 +35,10 @@ export default async function SettingsPage() {
     if (value === null) return text(key, "empty");
     if (typeof value === "boolean") return value ? t("on") : t("off");
     if (Array.isArray(value)) return value.map((code) => countryName(code)).join(", ");
-    if (input.kind === "price") return value === 0 ? t("free") : t("perMonth", { price: formatPrice(Number(value)) });
+    if (key.startsWith("pricing.") && value === "stripe") {
+      const amount = prices[key.slice("pricing.".length) as Product];
+      return `${text(key, "options.stripe")}: ${amount ? t("perMonth", { price: formatPrice(amount) }) : t("noStripePrice")}`;
+    }
     if (input.kind === "integer") return t(`units.${input.unit}`, { count: Number(value) });
     return text(key, `options.${value}`);
   };
@@ -46,7 +52,6 @@ export default async function SettingsPage() {
     }
     if (input.kind === "countries") return [{ name: "value", label: t("newValue"), help: t("countriesHelp"), type: "multiselect", options: countryOptions(), defaultValue: value ?? [] }, reason];
     if (input.kind === "choice") return [{ name: "value", label: t("newValue"), type: "radio", required: true, defaultValue: value, options: input.values.map((option) => ({ value: option, label: text(key, `options.${option}`) })) }, reason];
-    if (input.kind === "price") return [{ name: "value", label: t("price"), help: t("priceHelp"), type: "money", suffix: "EUR", defaultValue: value === null ? "" : (Number(value) / 100).toFixed(2) }, reason];
     const { min, max, unit, optional } = input;
     return [{ name: "value", label: t("newValue"), help: t(optional ? "rangeEmpty" : "range", { min, max }), type: "number", required: !optional, min: String(min), max: String(max), defaultValue: value === null ? "" : String(value) }, reason].map((field) => (field.name === "value" ? { ...field, label: unit === "records" ? t("newValue") : `${t("newValue")} (${t(`suffix.${unit}`)})` } : field)) as FieldSpec[];
   };

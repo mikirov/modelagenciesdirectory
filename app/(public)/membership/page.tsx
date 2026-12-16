@@ -6,7 +6,7 @@ import { PublicTitle, Split, WRAP } from "@/components/site/public-page";
 import { ButtonLink } from "@/components/ui/button";
 import { getSettings } from "@/lib/auth/session";
 import { MEMBER_ROLES, ROLE_PRODUCT } from "@/lib/domain/constants";
-import { priceOf } from "@/lib/domain/settings";
+import { livePrices } from "@/lib/stripe";
 import { formatPrice } from "@/lib/i18n/money";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
@@ -19,14 +19,14 @@ export default async function PublicMembershipPage() {
   const [t, labels, choose, member, legal, site, settings] = await Promise.all([
     getTranslations("public.membership"), getTranslations("labels.role"), getTranslations("apply.choose"), getTranslations("membership"), getTranslations("legal.titles"), getTranslations("site.nav"), getSettings(),
   ]);
-  const withdraw = await getTranslations("public.withdraw");
+  const [withdraw, prices] = await Promise.all([getTranslations("public.withdraw"), livePrices(settings)]);
   return (
     <div className={`${WRAP} pb-20`}>
       <JsonLd data={breadcrumbs([{ name: site("home"), path: "/" }, { name: t("title"), path: "/membership" }])} />
       <PublicTitle title={t("title")} intro={t("intro")} />
       <ul className="border-t border-ink">
         {MEMBER_ROLES.map((role) => {
-          const price = priceOf(settings, ROLE_PRODUCT[role]);
+          const price = prices[ROLE_PRODUCT[role]];
           return (
             <li key={role} id={role} className="grid scroll-mt-20 gap-x-12 gap-y-5 border-b border-line py-9 lg:grid-cols-[20rem_1fr_13rem] lg:py-11">
               <div>

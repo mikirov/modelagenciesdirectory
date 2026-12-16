@@ -2,7 +2,7 @@ import "server-only";
 import Stripe from "stripe";
 import { lookupKey, PRODUCTS, type Product } from "@/lib/domain/constants";
 import { DomainError } from "@/lib/domain/errors";
-import { priceOf, type Settings } from "@/lib/domain/settings";
+import { saleOf, type Settings } from "@/lib/domain/settings";
 
 let client: Stripe | null = null;
 
@@ -21,7 +21,7 @@ export function getStripe(): Stripe {
   return client;
 }
 
-/** For integration tests only. */
+/** For tests only. Also forgets the prices it had read. */
 export const setStripe = (next: Stripe | null) => {
   client = next;
   cache.clear();
@@ -34,7 +34,8 @@ const OVERRIDES: Partial<Record<Product, string>> = {
   verified_agency: "STRIPE_PRICE_VERIFIED_AGENCY",
 };
 
-const cache = new Map<string, { price: Stripe.Price; until: number }>();
+const cache = new Map<Product, { price: Stripe.Price | null; until: number }>();
+const FRESH_FOR = 5 * 60_000;
 
 async function findPrice(product: Product): Promise<Stripe.Price | null> {
   const stripe = getStripe();
@@ -47,19 +48,48 @@ async function findPrice(product: Product): Promise<Stripe.Price | null> {
   return (await stripe.prices.list({ lookup_keys: [lookupKey(product)], active: true, limit: 1 })).data[0] ?? null;
 }
 
-/**
- * The Stripe price for a product, only if it charges exactly what the website
- * says. A difference in amount, currency or interval closes checkout.
- */
-export async function checkedPrice(product: Product, settings: Settings): Promise<Stripe.Price> {
-  const published = priceOf(settings, product);
-  if (published === null || published === 0) throw new DomainError("price_unconfirmed");
+/** Stripe is asked at most once every five minutes per product, so pages stay fast. */
+async function currentPrice(product: Product): Promise<Stripe.Price | null> {
   const cached = cache.get(product);
-  const price = cached && cached.until > Date.now() ? cached.price : await findPrice(product);
+  if (cached && cached.until > Date.now()) return cached.price;
+  const price = await findPrice(product);
+  cache.set(product, { price, until: Date.now() + FRESH_FOR });
+  return price;
+}
+
+/** Only an active monthly price in euros can be sold: that is what the pages and the terms promise. */
+const sellable = (price: Stripe.Price | null): price is Stripe.Price & { unit_amount: number } =>
+  Boolean(price?.active && price.unit_amount && price.unit_amount > 0 && price.currency === "eur" && price.recurring?.interval === "month" && price.recurring.interval_count === 1);
+
+/**
+ * What a membership costs, in euro cents, read from Stripe. 0 means free after approval.
+ * null means not for sale: closed in the settings, no price in Stripe, or Stripe not reachable.
+ * Pages show the same amount that checkout then charges, because both read this one price.
+ */
+export async function livePrice(settings: Settings, product: Product): Promise<number | null> {
+  const mode = saleOf(settings, product);
+  if (mode === "free") return 0;
+  if (mode === "closed" || !process.env.STRIPE_SECRET_KEY) return null;
+  try {
+    const price = await currentPrice(product);
+    return sellable(price) ? price.unit_amount : null;
+  } catch {
+    return null; // Shown as "price not confirmed". The rest of the page still works.
+  }
+}
+
+/** Every product's price at once, for pages that list them all. */
+export async function livePrices(settings: Settings): Promise<Record<Product, number | null>> {
+  const amounts = await Promise.all(PRODUCTS.map((product) => livePrice(settings, product)));
+  return Object.fromEntries(PRODUCTS.map((product, index) => [product, amounts[index]!])) as Record<Product, number | null>;
+}
+
+/** The Stripe price to charge. Closed and free memberships have no checkout. */
+export async function checkedPrice(product: Product, settings: Settings): Promise<Stripe.Price> {
+  if (saleOf(settings, product) !== "stripe") throw new DomainError("price_unconfirmed");
+  const price = await currentPrice(product);
   if (!price) throw new DomainError("billing_unavailable");
-  const matches = price.active && price.unit_amount === published && price.currency === "eur" && price.recurring?.interval === "month" && price.recurring.interval_count === 1;
-  if (!matches) throw new DomainError("price_mismatch");
-  cache.set(product, { price, until: Date.now() + 5 * 60_000 });
+  if (!sellable(price)) throw new DomainError("price_mismatch");
   return price;
 }
 

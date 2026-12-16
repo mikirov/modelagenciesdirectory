@@ -1,5 +1,4 @@
 import "server-only";
-import { Decimal } from "decimal.js";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
@@ -10,10 +9,10 @@ import { notificationTemplates, platformSettings, users } from "@/lib/db/schema"
 import { audit } from "./audit";
 import { isCountry } from "./countries";
 import { DomainError, invalidField } from "./errors";
-import { saveSetting, SETTINGS, type SettingKey, type Settings } from "./settings";
+import { SALE_MODES, saveSetting, SETTINGS, type SettingKey, type Settings } from "./settings";
 
 export type SettingInput =
-  | { kind: "price" } | { kind: "boolean" } | { kind: "countries" }
+  | { kind: "boolean" } | { kind: "countries" }
   | { kind: "integer"; min: number; max: number; unit: "years" | "days" | "reviews" | "records"; optional?: boolean }
   | { kind: "choice"; values: readonly string[] };
 
@@ -21,12 +20,12 @@ export type SettingInput =
 export const SETTING_INPUTS: Record<SettingKey, SettingInput> = {
   "minors.registration_open": { kind: "boolean" },
   "minors.minimum_age": { kind: "integer", min: 13, max: 17, unit: "years", optional: true },
-  "pricing.freelance_model": { kind: "price" },
-  "pricing.represented_model": { kind: "price" },
-  "pricing.mother_agency": { kind: "price" },
-  "pricing.verified_agency": { kind: "price" },
-  "pricing.photographer": { kind: "price" },
-  "pricing.brand_client": { kind: "price" },
+  "pricing.freelance_model": { kind: "choice", values: SALE_MODES },
+  "pricing.represented_model": { kind: "choice", values: SALE_MODES },
+  "pricing.mother_agency": { kind: "choice", values: SALE_MODES },
+  "pricing.verified_agency": { kind: "choice", values: SALE_MODES },
+  "pricing.photographer": { kind: "choice", values: SALE_MODES },
+  "pricing.brand_client": { kind: "choice", values: SALE_MODES },
   "billing.grace_days": { kind: "integer", min: 0, max: 30, unit: "days", optional: true },
   "billing.automatic_tax": { kind: "boolean" },
   "entitlements.photographer.browse": { kind: "boolean" },
@@ -42,7 +41,7 @@ export const SETTING_INPUTS: Record<SettingKey, SettingInput> = {
   "retention.evidence_days": { kind: "integer", min: 30, max: 3650, unit: "days", optional: true },
 };
 
-/** Turns a form answer into the stored value. Prices arrive in euros and are stored as cents. */
+/** Turns a form answer into the stored value. */
 export function parseSettingValue(key: SettingKey, raw: unknown): unknown {
   const input = SETTING_INPUTS[key];
   const empty = raw === undefined || raw === null || raw === "";
@@ -59,15 +58,6 @@ export function parseSettingValue(key: SettingKey, raw: unknown): unknown {
   if (input.kind === "choice") {
     if (!input.values.includes(raw as string)) throw invalidField("value", "bad_choice");
     return raw;
-  }
-  if (input.kind === "price") {
-    if (empty) return null;
-    // Text only: a bare number could be read as cents or as euros.
-    if (typeof raw !== "string" || !/^\d{1,4}(?:[.,]\d+)?$/.test(raw.trim())) throw invalidField("value", "bad_amount");
-    const cents = new Decimal(raw.trim().replace(",", ".")).times(100);
-    if (!cents.isInteger()) throw invalidField("value", "bad_precision");
-    if (cents.gt(100_000)) throw invalidField("value", "bad_amount");
-    return cents.toNumber();
   }
   if (empty) {
     if (input.optional) return null;

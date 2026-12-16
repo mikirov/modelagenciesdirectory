@@ -48,7 +48,9 @@ bun run stripe:setup --webhook https://YOUR-DOMAIN
 
 It reads `STRIPE_SECRET_KEY` from `.env.local`, creates the products, prices and webhook, and adds the webhook secret to `.env.local`. Copy that secret to Vercel. Running it again changes nothing. For a live key add `--live`.
 
-Then open **Settings > Billing > Customer portal** in Stripe once and save it, so that members can cancel and change their card. Photographer and brand memberships stay closed until their prices are confirmed in **Admin > Settings**.
+Then open **Settings > Billing > Customer portal** in Stripe once and save it, so that members can cancel and change their card.
+
+**Prices live only in Stripe.** Every page and checkout read the active monthly euro price whose lookup key is `mad_<membership>_monthly`, for example `mad_represented_model_monthly`. To change a price, add a new price to the product in Stripe and tick *Transfer lookup key* (or move the key in the API). The site picks it up within five minutes. Existing subscribers keep their old price until you move them in Stripe. **Admin > Settings > Pricing** only decides whether each membership is sold through Stripe, free after approval, or not sold. Photographer and brand memberships stay not sold until you decide there. Without an active monthly euro price, a membership shows "price not confirmed" and checkout stays closed.
 
 To test on your computer: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 

@@ -4,10 +4,11 @@ import { OpButton } from "@/components/form/op-button";
 import { Badge, Notice, Panel } from "@/components/ui/primitives";
 import type { memberships } from "@/lib/db/schema";
 import { ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
-import { priceOf, type Settings } from "@/lib/domain/settings";
+import type { Settings } from "@/lib/domain/settings";
 import { dateFormat } from "@/lib/i18n/format";
 import { formatPrice } from "@/lib/i18n/money";
 import type { Actor } from "@/lib/permissions/check";
+import { livePrice } from "@/lib/stripe";
 import { toneOf } from "@/lib/ui/tones";
 
 export async function MembershipCard({
@@ -18,8 +19,7 @@ export async function MembershipCard({
   forWard?: { userId: string; name: string };
 }) {
   const product = ROLE_PRODUCT[role];
-  const price = priceOf(settings, product);
-  const [t, labels, format] = await Promise.all([getTranslations("membership"), getTranslations("labels"), dateFormat(actor)]);
+  const [t, labels, format, price] = await Promise.all([getTranslations("membership"), getTranslations("labels"), dateFormat(actor), livePrice(settings, product)]);
   const status = price === 0 ? "active" : (membership?.status ?? "none");
   const confirming = returned === "done" && (status === "pending" || status === "none");
   const open = status === "none" || status === "pending" || ["cancelled", "expired", "refunded"].includes(status);

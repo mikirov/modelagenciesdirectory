@@ -8,11 +8,11 @@ import { STAFF_ROLES, type StaffRole } from "@/lib/domain/constants";
 import { campaignQueue } from "@/lib/domain/models";
 import { personDetail, searchPeople } from "@/lib/domain/people";
 import { policyOverview } from "@/lib/domain/policies";
-import { isDecisionOpen, isNeutralSubject, parseSettingValue, SETTING_INPUTS, storedSettings } from "@/lib/domain/setting-forms";
+import { isDecisionOpen, isNeutralSubject, SETTING_INPUTS, storedSettings } from "@/lib/domain/setting-forms";
 import { loadSettings, SETTINGS, type SettingKey } from "@/lib/domain/settings";
 import { waitingWork, type Queue } from "@/lib/domain/waiting";
 import { canStaff } from "@/lib/permissions/check";
-import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, upload } from "./setup";
+import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload } from "./setup";
 
 const reason = "Synthetic reason for an automated test.";
 let admin: string, member: string;
@@ -199,19 +199,24 @@ describe("settings", () => {
       const fits = (value: unknown) => rule.safeParse(value).success;
       if (input.kind === "integer") expect([fits(input.min - 1), fits(input.min), fits(input.max), fits(input.max + 1), fits(null)], key).toEqual([false, true, true, false, input.optional === true]);
       if (input.kind === "choice") expect(input.values.every(fits), key).toBe(true);
-      if (input.kind === "price") expect([fits(100_000), fits(100_001), fits(null)], key).toEqual([true, false, true]);
       if (input.kind === "boolean") expect(fits(true), key).toBe(true);
       if (input.kind === "countries") expect(fits(["BG"]) && fits(null), key).toBe(true);
     }
   });
 
-  test("prices are entered in euros and stored in cents", async () => {
+  test("how a membership is sold is a choice, and the amount stays in Stripe", async () => {
     const key = "pricing.photographer";
-    for (const [entered, cents] of [["5.99", 599], ["5,99", 599], ["7", 700], ["0.29", 29], ["19.9", 1990], ["1000", 100_000], ["0", 0], ["", null], [undefined, null]] as const) expect(parseSettingValue(key, entered), String(entered)).toBe(cents);
-    for (const [entered, problem] of [["5.999", "bad_precision"], ["-1", "bad_amount"], ["1000.01", "bad_amount"], ["abc", "bad_amount"], [599, "bad_amount"], ["1e3", "bad_amount"]] as const) expect(await outcome(set(key, entered)), String(entered)).toBe(`invalid:value=${problem}`);
-    await set(key, "12.50");
-    expect((await loadSettings(db))[key]).toBe(1250);
+    for (const value of ["5.99", "0", 599, "everything"]) expect(await outcome(set(key, value)), String(value)).toBe("invalid:value=bad_choice");
+    await set(key, "free");
+    expect((await loadSettings(db))[key]).toBe("free");
     expect((await audits("settings.update"))[0]).toMatchObject({ actorId: admin, asStaff: true, entityId: key, reason });
+  });
+
+  test("amounts stored by earlier versions still mean the same", async () => {
+    for (const [stored, read] of [[599, "stripe"], [0, "free"]] as const) {
+      await setSetting("pricing.freelance_model", stored);
+      expect((await loadSettings(db))["pricing.freelance_model"]).toBe(read);
+    }
   });
 
   test("registration under 18 needs the legal confirmation to open, not to close", async () => {
@@ -245,11 +250,13 @@ describe("settings", () => {
     const open = async (key: SettingKey) => isDecisionOpen(key, (await storedSettings(db)).find((row) => row.key === key));
     expect(await open("pricing.photographer")).toBe(true);
     expect(await open("pricing.freelance_model")).toBe(false);
-    await set("pricing.photographer", "9.95");
+    await set("pricing.photographer", "stripe");
     expect(await open("pricing.photographer")).toBe(false);
+    await set("minors.minimum_age", "16");
+    expect(await open("minors.minimum_age")).toBe(false);
     // The way the form sends an empty answer: without the field.
-    await call(admin, "POST", "/admin/settings/pricing.photographer", { reason });
-    expect(await open("pricing.photographer")).toBe(true);
+    await call(admin, "POST", "/admin/settings/minors.minimum_age", { reason });
+    expect(await open("minors.minimum_age")).toBe(true);
   });
 });
 

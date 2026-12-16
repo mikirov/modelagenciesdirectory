@@ -6,7 +6,7 @@ import { getSettings, requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { myApplications } from "@/lib/domain/applications";
 import { MEMBER_ROLES, ROLE_PRODUCT } from "@/lib/domain/constants";
-import { priceOf } from "@/lib/domain/settings";
+import { livePrices } from "@/lib/stripe";
 import { formatPrice } from "@/lib/i18n/money";
 import { toneOf } from "@/lib/ui/tones";
 
@@ -18,13 +18,14 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const actor = await requireActor();
   const { agency } = await searchParams;
   const [t, labels, settings, mine] = await Promise.all([getTranslations("apply"), getTranslations("labels"), getSettings(), myApplications(getDb(), actor.userId)]);
+  const prices = await livePrices(settings);
   return (
     <>
       <PageHeader title={t("title")} intro={t("intro")} />
       <ul className="divide-y divide-line border-y border-line">
         {MEMBER_ROLES.map((role) => {
           const application = mine.find((item) => item.role === role);
-          const price = priceOf(settings, ROLE_PRODUCT[role]);
+          const price = prices[ROLE_PRODUCT[role]];
           const editable = !application || ["draft", "info_requested"].includes(application.status);
           return (
             <li key={role} className="grid items-center gap-x-10 gap-y-4 py-6 md:grid-cols-[1fr_14rem_auto]">

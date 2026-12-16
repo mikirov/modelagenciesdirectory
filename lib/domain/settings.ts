@@ -4,10 +4,18 @@ import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { platformSettings } from "@/lib/db/schema";
 import { audit } from "./audit";
-import { DEFAULT_PRICES, MEMBER_ROLES, PRODUCTS, type Product } from "./constants";
+import { MEMBER_ROLES, PRODUCTS, type Product } from "./constants";
 import { DomainError, invalidField } from "./errors";
 
-const price = z.number().int().min(0).max(100_000).nullable();
+/**
+ * How a membership is sold. The amount itself lives only in Stripe.
+ * stripe: the active monthly price in Stripe, found by its lookup key. free: no payment after approval.
+ * closed: not sold. null: not decided yet, which also keeps it closed.
+ */
+export const SALE_MODES = ["stripe", "free", "closed"] as const;
+export type SaleMode = (typeof SALE_MODES)[number];
+// Earlier versions stored an amount in cents here: 0 meant free, any other amount meant paid.
+const sale = z.preprocess((value) => (typeof value === "number" ? (value === 0 ? "free" : "stripe") : value), z.enum(SALE_MODES).nullable());
 
 /**
  * Everything the product owner can change. `pending` marks decisions listed as
@@ -17,12 +25,12 @@ const price = z.number().int().min(0).max(100_000).nullable();
 export const SETTINGS = {
   "minors.registration_open": { schema: z.boolean(), fallback: false, group: "minors", pending: true },
   "minors.minimum_age": { schema: z.number().int().min(13).max(17).nullable(), fallback: null, group: "minors", pending: true },
-  "pricing.freelance_model": { schema: price, fallback: DEFAULT_PRICES.freelance_model, group: "pricing", pending: false },
-  "pricing.represented_model": { schema: price, fallback: DEFAULT_PRICES.represented_model, group: "pricing", pending: false },
-  "pricing.mother_agency": { schema: price, fallback: DEFAULT_PRICES.mother_agency, group: "pricing", pending: false },
-  "pricing.verified_agency": { schema: price, fallback: DEFAULT_PRICES.verified_agency, group: "pricing", pending: false },
-  "pricing.photographer": { schema: price, fallback: DEFAULT_PRICES.photographer, group: "pricing", pending: true },
-  "pricing.brand_client": { schema: price, fallback: DEFAULT_PRICES.brand_client, group: "pricing", pending: true },
+  "pricing.freelance_model": { schema: sale, fallback: "stripe" as SaleMode | null, group: "pricing", pending: false },
+  "pricing.represented_model": { schema: sale, fallback: "stripe" as SaleMode | null, group: "pricing", pending: false },
+  "pricing.mother_agency": { schema: sale, fallback: "stripe" as SaleMode | null, group: "pricing", pending: false },
+  "pricing.verified_agency": { schema: sale, fallback: "stripe" as SaleMode | null, group: "pricing", pending: false },
+  "pricing.photographer": { schema: sale, fallback: null as SaleMode | null, group: "pricing", pending: true },
+  "pricing.brand_client": { schema: sale, fallback: null as SaleMode | null, group: "pricing", pending: true },
   "billing.grace_days": { schema: z.number().int().min(0).max(30).nullable(), fallback: null, group: "pricing", pending: true },
   "billing.automatic_tax": { schema: z.boolean(), fallback: false, group: "pricing", pending: true },
   "entitlements.photographer.browse": { schema: z.boolean(), fallback: false, group: "entitlements", pending: true },
@@ -69,6 +77,8 @@ export async function saveSetting(db: Db, staffId: string, key: string, value: u
   await audit(db, { actorId: staffId, asStaff: true, action: "settings.update", entityType: "setting", entityId: key, reason, details: { value: parsed.data, ...details } });
 }
 
-export const priceOf = (settings: Settings, product: Product): number | null => settings[`pricing.${product}`];
+export const saleOf = (settings: Settings, product: Product): SaleMode => settings[`pricing.${product}`] ?? "closed";
+/** Free account types are active as soon as they are approved. */
+export const isFree = (settings: Settings, product: Product) => saleOf(settings, product) === "free";
 
 export { MEMBER_ROLES, PRODUCTS };

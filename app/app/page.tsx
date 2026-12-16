@@ -11,7 +11,7 @@ import { membershipsOf } from "@/lib/domain/billing";
 import { ROLE_PRODUCT } from "@/lib/domain/constants";
 import { layoutFor, nextSteps, type Section } from "@/lib/domain/dashboard";
 import { wardsOf } from "@/lib/domain/guardians";
-import { priceOf, type Settings } from "@/lib/domain/settings";
+import { saleOf, type Settings } from "@/lib/domain/settings";
 import type { Actor } from "@/lib/permissions/check";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -82,7 +82,7 @@ async function GuardianPart({ names, waiting }: { names: string[]; waiting: bool
 async function Activate({ actor, settings }: { actor: Actor; settings: Settings }) {
   const [t, rows] = await Promise.all([getTranslations("member.home.activate"), membershipsOf(getDb(), actor.userId)]);
   const ended = rows.some((row) => ["cancelled", "expired", "refunded"].includes(row.status));
-  const open = actor.roles.some((role) => priceOf(settings, ROLE_PRODUCT[role]) !== null);
+  const open = actor.roles.some((role) => saleOf(settings, ROLE_PRODUCT[role]) !== "closed");
   const runsAgency = actor.roles.some((role) => role === "mother_agency" || role === "local_agency");
   return (
     <Panel title={t("title")}>

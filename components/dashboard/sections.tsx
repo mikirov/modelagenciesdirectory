@@ -14,7 +14,7 @@ import { countryName } from "@/lib/domain/countries";
 import { reportTotals, type Section, type Step } from "@/lib/domain/dashboard";
 import { myRelationships } from "@/lib/domain/relationships";
 import { myReviews, targetName } from "@/lib/domain/reviews";
-import { priceOf, type Settings } from "@/lib/domain/settings";
+import { isFree, type Settings } from "@/lib/domain/settings";
 import { dateFormat } from "@/lib/i18n/format";
 import { can, type Actor } from "@/lib/permissions/check";
 import { toneOf } from "@/lib/ui/tones";
@@ -184,7 +184,7 @@ async function Membership({ actor, settings }: Props) {
         {actor.roles.map((role) => {
           const product = ROLE_PRODUCT[role];
           const row = rows.find((item) => item.product === product);
-          const free = priceOf(settings, product) === 0;
+          const free = isFree(settings, product);
           const status = free ? "active" : row && row.status !== "pending" ? row.status : "none";
           const until = !free && row?.currentPeriodEnd && ["active", "past_due"].includes(row.status) ? t(row.cancelAtPeriodEnd ? "ends" : "renews", { date: format.date(row.currentPeriodEnd) }) : free ? t("free") : null;
           return <Row key={role} href="/app/membership" title={labels(`product.${product}`)} note={until} aside={<Badge tone={toneOf(status)}>{labels(`membership.${status}`)}</Badge>} />;

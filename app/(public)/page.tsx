@@ -9,7 +9,7 @@ import { SearchIcon } from "@/components/ui/icons";
 import { guides } from "@/content/guides";
 import { getSettings } from "@/lib/auth/session";
 import { MEMBER_ROLES, ROLE_PRODUCT } from "@/lib/domain/constants";
-import { priceOf } from "@/lib/domain/settings";
+import { livePrices } from "@/lib/stripe";
 import { formatPrice } from "@/lib/i18n/money";
 import { pageMetadata, siteGraph } from "@/lib/seo";
 
@@ -22,6 +22,7 @@ const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
 
 export default async function HomePage() {
   const [t, site, labels, apply, settings] = await Promise.all([getTranslations("public.home"), getTranslations("site"), getTranslations("labels.role"), getTranslations("apply.choose"), getSettings()]);
+  const prices = await livePrices(settings);
   const steps = t.raw("path.steps") as Array<{ title: string; body: string }>;
   const promises = t.raw("promises.items") as Array<{ title: string; body: string }>;
   return (
@@ -80,7 +81,7 @@ export default async function HomePage() {
         </div>
         <ul className="mt-12 border-t border-ink">
           {MEMBER_ROLES.map((role) => {
-            const price = priceOf(settings, ROLE_PRODUCT[role]);
+            const price = prices[ROLE_PRODUCT[role]];
             return (
               <li key={role} className="grid items-baseline gap-x-10 gap-y-1.5 border-b border-line py-6 md:grid-cols-[17rem_1fr_11rem]">
                 <h3 className="heading text-[1.5rem]">{labels(role)}</h3>

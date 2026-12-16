@@ -6,7 +6,7 @@ import {
 } from "@/lib/db/schema";
 import { ADULT_AGE, ROLE_PRODUCT } from "@/lib/domain/constants";
 import { ageOn, today } from "@/lib/domain/dates";
-import { priceOf, type Settings } from "@/lib/domain/settings";
+import { isFree, type Settings } from "@/lib/domain/settings";
 import type { Actor } from "./check";
 
 type MembershipRow = Pick<typeof memberships.$inferSelect, "status" | "pastDueSince">;
@@ -56,8 +56,8 @@ export async function loadActor(db: Db, userId: string, settings: Settings): Pro
     roles: granted,
     activeRoles: granted.filter((role) => {
       const product = ROLE_PRODUCT[role];
-      // A confirmed price of zero means the account type is free once approved.
-      if (priceOf(settings, product) === 0) return true;
+      // A free account type is active once approved.
+      if (isFree(settings, product)) return true;
       return membershipGrantsAccess(members.find((row) => row.product === product), settings);
     }),
     agencyIds: agencies.map((row) => row.id),

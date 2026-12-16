@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { setSetting } from "./fixtures";
+import { sql } from "./fixtures";
 import { newEmail, newVisitor, register, signIn } from "./helpers";
+
+const MINORS_NOTICE = /If you are under 18, a parent or legal guardian|Registration for people under 18/;
 
 const ROLE_LINKS: Array<[role: string, name: string]> = [
   ["freelance_model", "Apply as a freelance model"],
@@ -36,10 +38,9 @@ test("role landing pages explain the role and send signed-out visitors to sign-u
     "href",
     `/sign-in?next=${encodeURIComponent("/app/apply/photographer")}`,
   );
-  await setSetting("minors.registration_open", true);
-  await setSetting("minors.minimum_age", 14);
+  await expect(page.getByText(MINORS_NOTICE)).toHaveCount(0);
   await page.goto("/apply/freelance_model");
-  await expect(page.getByText(/parent or legal guardian/)).toBeVisible();
+  await expect(page.getByText(MINORS_NOTICE)).toBeVisible();
 });
 
 test("an unknown role landing page is not found", async ({ browser }) => {
@@ -105,4 +106,14 @@ test("signing in without an application opens the application chooser", async ({
   const other = await (await newVisitor(browser)).newPage();
   await signIn(other, email);
   await expect(other).toHaveURL(/\/app\/apply$/);
+});
+
+test("a suspended account without roles stays on the home page and sees the suspension notice", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("suspended-home");
+  await register(page, email, "Synthetic Suspended");
+  await sql`update users set suspended_at = now() where email = ${email}`;
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app$/);
+  await expect(page.getByText("This account is suspended", { exact: true })).toBeVisible();
 });

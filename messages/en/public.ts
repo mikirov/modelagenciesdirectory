@@ -66,7 +66,7 @@ const publicPages = {
     guardianNote: "If you are under 18, a parent or legal guardian has to agree first. We check their identity and they become the main contact for your account.",
     roles: {
       freelance_model: {
-        metaTitle: "Apply as a freelance model — MAD. Model Agencies Directory",
+        metaTitle: "Apply as a freelance model",
         metaDescription: "Apply as a freelance model on MAD. Not represented by a mother agency? Here is what you need and how a reviewer checks your application.",
         title: "Apply as a freelance model",
         cta: "Apply as a freelance model",
@@ -85,7 +85,7 @@ const publicPages = {
         ],
       },
       represented_model: {
-        metaTitle: "Apply as a represented model — MAD. Model Agencies Directory",
+        metaTitle: "Apply as a represented model",
         metaDescription: "Apply as a represented model on MAD. Show your mother agency and representation, then review agencies and track bookings and payments.",
         title: "Apply as a represented model",
         cta: "Apply as a represented model",
@@ -105,7 +105,7 @@ const publicPages = {
         ],
       },
       mother_agency: {
-        metaTitle: "Apply as a mother agency — MAD. Model Agencies Directory",
+        metaTitle: "Apply as a mother agency",
         metaDescription: "Apply as a mother agency on MAD. Tell us about your agency, its markets and your authority to represent models.",
         title: "Apply as a mother agency",
         cta: "Apply as a mother agency",
@@ -125,7 +125,7 @@ const publicPages = {
         ],
       },
       local_agency: {
-        metaTitle: "Apply as a local agency — MAD. Model Agencies Directory",
+        metaTitle: "Apply as a local agency",
         metaDescription: "Apply as a local agency on MAD. Claim an existing listing or create one, show your business details, and join the directory.",
         title: "Apply as a local agency",
         cta: "Apply as a local agency",
@@ -145,7 +145,7 @@ const publicPages = {
         ],
       },
       photographer: {
-        metaTitle: "Apply as a photographer — MAD. Model Agencies Directory",
+        metaTitle: "Apply as a photographer",
         metaDescription: "Apply as a photographer on MAD. Share your portfolio, experience with models and proof of professional work for review.",
         title: "Apply as a photographer",
         cta: "Apply as a photographer",
@@ -164,7 +164,7 @@ const publicPages = {
         ],
       },
       brand_client: {
-        metaTitle: "Apply as a brand or client — MAD. Model Agencies Directory",
+        metaTitle: "Apply as a brand or client",
         metaDescription: "Apply as a brand or client on MAD. Share your company details, website and proof of business to review models’ conduct.",
         title: "Apply as a brand or client",
         cta: "Apply as a brand or client",

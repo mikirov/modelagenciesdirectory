@@ -24,7 +24,7 @@ export default async function MemberHome() {
   const [actor, settings] = await Promise.all([requireActor(), getSettings()]);
   const db = getDb();
   const [t, labels, wards, applications] = await Promise.all([getTranslations("member.home"), getTranslations("labels"), wardsOf(db, actor.userId), myApplications(db, actor.userId)]);
-  if (actor.roles.length === 0 && applications.length === 0 && wards.length === 0 && actor.staffRoles.length === 0) redirect("/app/apply");
+  if (actor.roles.length === 0 && applications.length === 0 && wards.length === 0 && actor.staffRoles.length === 0 && !actor.suspended) redirect("/app/apply");
   const verified = wards.filter((ward) => ward.relationship.status === "verified");
   const steps = await nextSteps(db, actor, settings, verified.flatMap((ward) => (ward.profile ? [ward.profile.id] : [])));
   const header = <PageHeader title={t("hello", { name: actor.name })} intro={actor.roles.length ? t("roles", { roles: actor.roles.map((role) => labels(`role.${role}`)).join(", ") }) : undefined} />;

@@ -74,14 +74,16 @@ export async function sendMail(mail: Mail): Promise<boolean> {
   }
 }
 
-/** Only nodemailer's non-personal fields: enough to tell a login, connection or sender problem apart. */
+/** Nodemailer's fields and the server's reply with addresses masked: enough to tell a login, connection or sender problem apart. */
 export function smtpDiagnostics(error: unknown, host: string, port: string): string {
-  const detail = (error ?? {}) as { name?: string; code?: string; responseCode?: number; command?: string };
+  const detail = (error ?? {}) as { name?: string; code?: string; responseCode?: number; command?: string; response?: string };
+  const reply = detail.response?.replace(/[^\s<>"'@]+@[^\s<>"']+/g, "<address>").slice(0, 200);
   return [
     detail.name ?? "unknown error",
     detail.code && `code=${detail.code}`,
     detail.responseCode && `responseCode=${detail.responseCode}`,
     detail.command && `command=${detail.command}`,
     `host=${host}:${port}`,
+    reply && `reply="${reply}"`,
   ].filter(Boolean).join(" ");
 }

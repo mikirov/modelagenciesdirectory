@@ -20,14 +20,16 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ReviewsPage({ searchParams }: { searchParams: Promise<Query> }) {
   const actor = await requireActor();
   const db = getDb();
-  const view = one(await searchParams, "view") === "about" ? "about" : "mine";
+  // A freelance model writes no reviews, so only those about them are left, with the right to reply.
+  const writes = actor.roles.length === 0 || actor.roles.some((role) => role !== "freelance_model");
+  const view = !writes || one(await searchParams, "view") === "about" ? "about" : "mine";
   const [t, wards] = await Promise.all([getTranslations("reviews.list"), wardsOf(db, actor.userId)]);
   const wardModels = wards.filter((ward) => ward.relationship.status === "verified" && ward.profile).map((ward) => ward.profile!.id);
   const rows = view === "mine" ? await myReviews(db, actor.userId) : await reviewsAbout(db, actor, wardModels);
   return (
     <>
       <PageHeader title={t("title")} />
-      <Tabs label={t("tabs")} current={view} items={[{ key: "mine", href: "/app/reviews", label: t("mine") }, { key: "about", href: "/app/reviews?view=about", label: t("about") }]} />
+      {writes ? <Tabs label={t("tabs")} current={view} items={[{ key: "mine", href: "/app/reviews", label: t("mine") }, { key: "about", href: "/app/reviews?view=about", label: t("about") }]} /> : null}
       {rows.length === 0 ? (
         view === "mine" ? <EmptyState title={t("emptyMine")} action={<ButtonLink href="/app/relationships">{t("toRelationships")}</ButtonLink>}>{t("emptyMineBody")}</EmptyState> : <EmptyState title={t("emptyAbout")}>{t("emptyAboutBody")}</EmptyState>
       ) : (

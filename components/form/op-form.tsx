@@ -78,8 +78,12 @@ export function OpForm({
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState<"submit" | "draft" | null>(null);
   const summary = useRef<HTMLDivElement>(null);
+  // State changes only after the next render. This stops a second press before that.
+  const sending = useRef(false);
 
   async function send(intent: "submit" | "draft") {
+    if (sending.current) return;
+    sending.current = true;
     setBusy(intent);
     setError(null);
     setDone(null);
@@ -90,12 +94,14 @@ export function OpForm({
       unexpected: t("unexpected"),
     });
     if (!result.ok) {
+      sending.current = false;
       setBusy(null);
       setError(result.error);
       requestAnimationFrame(() => summary.current?.focus());
       return;
     }
     if (intent === "draft" && draft) {
+      sending.current = false;
       setBusy(null);
       setDone(draft.success);
       return;
@@ -109,6 +115,7 @@ export function OpForm({
       router.refresh();
       return;
     }
+    sending.current = false;
     setBusy(null);
     setDone(success ?? t("saved"));
     if (resetOnSuccess) setValues(initialValues(fields));

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 export interface NavItem {
   href: string;
@@ -13,9 +13,17 @@ export interface NavItem {
 export function NavDrawer({
   groups,
   labels,
+  id,
+  trigger = true,
+  footer,
 }: {
   groups: Array<{ title?: string; items: NavItem[] }>;
   labels: { open: string; close: string; nav: string };
+  /** Lets another control open the menu, such as the tab bar. */
+  id?: string;
+  /** Leaves out the button when another control opens it. */
+  trigger?: boolean;
+  footer?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pathname = usePathname();
@@ -26,19 +34,22 @@ export function NavDrawer({
 
   return (
     <div className="lg:hidden">
-      <button type="button" onClick={() => ref.current?.showModal()} className="-mr-1 flex min-h-11 items-center gap-2.5 px-1 font-medium">
-        {labels.open}
-        <span aria-hidden className="grid w-5 gap-[5px]"><span className="h-px bg-current" /><span className="h-px bg-current" /></span>
-      </button>
+      {trigger ? (
+        <button type="button" onClick={() => ref.current?.showModal()} className="-mr-1 flex min-h-11 items-center gap-2.5 px-1 font-medium">
+          {labels.open}
+          <span aria-hidden className="grid w-5 gap-[5px]"><span className="h-px bg-current" /><span className="h-px bg-current" /></span>
+        </button>
+      ) : null}
       <dialog
         ref={ref}
+        id={id}
         aria-label={labels.nav}
         className="drawer m-0 ml-auto h-dvh max-h-none w-[min(22rem,88vw)] max-w-none overscroll-contain bg-ground text-ink"
         onClick={(event) => {
           if (event.target === ref.current) ref.current?.close();
         }}
       >
-        <div className="flex min-h-full flex-col px-6 pb-10 pt-4">
+        <div className="flex min-h-full flex-col px-6 pb-[calc(2.5rem+env(safe-area-inset-bottom))] pt-4">
           <button type="button" onClick={() => ref.current?.close()} className="min-h-11 self-end font-medium">
             {labels.close}
           </button>
@@ -62,6 +73,7 @@ export function NavDrawer({
               </div>
             ))}
           </nav>
+          {footer ? <div className="mt-10 border-t border-line pt-5">{footer}</div> : null}
         </div>
       </dialog>
     </div>

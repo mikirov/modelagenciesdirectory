@@ -5,6 +5,7 @@ import { agencyRepresentatives, guardianRelationships, notifications, notificati
 import { siteUrl } from "@/lib/env";
 import { mailText } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
+import { isErased } from "./constants";
 import type notificationMessages from "@/messages/en/notifications";
 
 export type NotificationType = keyof typeof notificationMessages;
@@ -24,6 +25,9 @@ export interface Notice {
  * Call after the transaction that caused it has finished.
  */
 export async function notify(db: Db, notice: Notice): Promise<void> {
+  const [person] = await db.select({ id: users.id, email: users.email, name: users.name }).from(users).where(eq(users.id, notice.userId)).limit(1);
+  // A deleted account has nobody to tell.
+  if (!person || isErased(person.email)) return;
   await db.insert(notifications).values({ userId: notice.userId, type: notice.type, href: notice.href, params: notice.params ?? {} });
   const [guardian] = await db
     .select({ id: users.id, email: users.email, name: users.name })
@@ -31,13 +35,10 @@ export async function notify(db: Db, notice: Notice): Promise<void> {
     .innerJoin(users, eq(users.id, guardianRelationships.guardianUserId))
     .where(and(eq(guardianRelationships.minorUserId, notice.userId), inArray(guardianRelationships.status, ["consented", "verified"])))
     .limit(1);
-  let recipient = guardian;
+  const recipient = guardian ?? person;
   if (guardian) {
     await db.insert(notifications).values({ userId: guardian.id, type: notice.type, href: notice.guardianHref ?? "/app/guardian", params: notice.params ?? {} });
-  } else {
-    [recipient] = await db.select({ id: users.id, email: users.email, name: users.name }).from(users).where(eq(users.id, notice.userId)).limit(1);
   }
-  if (!recipient) return;
   const [template] = await db.select().from(notificationTemplates).where(eq(notificationTemplates.type, "update")).limit(1);
   await sendMail({
     to: recipient.email,

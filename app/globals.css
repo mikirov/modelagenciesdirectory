@@ -164,7 +164,12 @@ dialog.drawer[open] { transform: none; }
 
 /* Room for the phone tab bar, including the home indicator. */
 .has-tabbar { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
-@media (min-width: 64rem) { .has-tabbar { padding-bottom: 0; } }
+/* Keyboard focus never ends up underneath it. */
+html:has(.has-tabbar) { scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+@media (min-width: 64rem) {
+  .has-tabbar { padding-bottom: 0; }
+  html:has(.has-tabbar) { scroll-padding-bottom: 0; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

@@ -8,6 +8,7 @@ import guardian from "./guardian";
 import labels from "./labels";
 import legal from "./legal";
 import mail from "./mail";
+import member from "./member";
 import membership from "./membership";
 import notifications from "./notifications";
 import profile from "./profile";
@@ -17,6 +18,6 @@ import trust from "./trust";
 import ui from "./ui";
 import publicPages from "./public";
 
-const messages = { admin, app, apply, auth, directory, errors, guardian, labels, legal, mail, membership, notifications, profile, reviews, site, trust, ui, public: publicPages };
+const messages = { admin, app, apply, auth, directory, errors, guardian, labels, legal, mail, member, membership, notifications, profile, reviews, site, trust, ui, public: publicPages };
 export default messages;
 export type Messages = typeof messages;

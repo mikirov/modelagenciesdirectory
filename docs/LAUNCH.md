@@ -3,14 +3,17 @@
 ## Before opening registration
 
 **Legal**
-- [ ] A lawyer reviews all eight policies in `content/legal.ts`. They describe what the software does and are marked as drafts. Open facts are in square brackets.
-- [ ] Set `SUPPORT_EMAIL`. It is the contact address in every policy, also for authorities and people without an account.
+- [ ] Counsel reviews the eight policies in `content/legal.ts` against `docs/gdpr/decision-log.md`.
+- [ ] The internal GDPR pack in `docs/gdpr/` is complete and `docs/gdpr/review-checklist.md` is signed.
+- [ ] DPIA screening and any required DPIA are approved (`docs/gdpr/dpia.md`).
+- [ ] Retention periods in `docs/gdpr/retention-schedule.md` are confirmed and the code's retention jobs match them.
+- [ ] Price display states that prices exclude VAT and shows any applicable VAT before confirmation; Stripe Tax is configured if a tax-inclusive total is promised.
+- [ ] Public contact is `SUPPORT_EMAIL`.
 - [x] **Online withdrawal function** (Article 11a of Directive 2011/83/EU, since 19 June 2026). `/withdraw` is linked as "Withdraw from contract here" in every footer, on both Membership pages and in the subscription terms. It works without signing in, its only button reads "Confirm withdrawal here", and the acknowledgment email repeats the statement with the date and time. Billing staff see open withdrawals under Administration, Billing, with the 14-day refund date, refund with the existing button and then mark them handled.
-- [ ] A lawyer confirms the wording, and whether your country prescribes its own button labels.
+- [ ] A lawyer confirms the withdrawal wording, and whether your country prescribes its own button labels.
 - [ ] Policies stay out of search engines until one is published in Admin > Policies as reviewed by a lawyer.
-- [ ] Fill in the legal entity, address, registration number and contact details.
-- [ ] Decide how long evidence and accounts of former members are kept.
-- [ ] Decide on refunds, tax and the right of withdrawal.
+- [ ] The legal entity details in `lib/entity.ts` are correct.
+- [ ] Decide on refunds and the right of withdrawal.
 - [ ] Review the process for members under 18. Keep registration for them closed until then.
 
 **Decisions under Admin > Settings**

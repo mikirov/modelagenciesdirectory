@@ -3,6 +3,10 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 const isProduction = process.env.NODE_ENV === "production";
 
+if (process.env.VERCEL_ENV === "production" && !process.env.SITE_URL?.startsWith("https://")) {
+  throw new Error("SITE_URL must be the https address of the site for a production build. See docs/DEPLOY.md.");
+}
+
 // Content-Security-Policy is set per request in proxy.ts because it needs a nonce.
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },

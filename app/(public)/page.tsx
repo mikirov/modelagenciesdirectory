@@ -29,7 +29,7 @@ export default async function HomePage() {
     <>
       <JsonLd data={siteGraph()} />
       <section className={`${WRAP} grid items-center gap-x-16 gap-y-12 pb-16 pt-12 md:pb-24 md:pt-20 lg:grid-cols-[1.1fr_0.9fr]`}>
-        <div className="order-2 lg:order-1">
+        <div>
           <h1 className="display text-[clamp(2.75rem,11.5vw,5.75rem)]">{t("title")}</h1>
           <p className="mt-6 max-w-[46ch] text-[1.125rem] leading-relaxed text-soft md:text-[1.25rem]">{t("intro")}</p>
           <form action="/agencies" method="get" role="search" className="mt-9 flex max-w-xl flex-col gap-3 sm:flex-row">
@@ -42,7 +42,7 @@ export default async function HomePage() {
           </p>
         </div>
         {/* The sheet's dark tile. Always Obsidian, so it always takes the Ivory artwork. */}
-        <div className="order-1 grid place-items-center rounded-card bg-[#0b0b0b] px-8 py-10 ring-1 ring-line lg:order-2 lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">
+        <div className="grid place-items-center rounded-card bg-[#0b0b0b] px-8 py-10 ring-1 ring-line lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">
           <img src="/brand/lockup-ivory.svg" fetchPriority="high" width={480} height={303} alt={site("lockupAlt")} className="h-auto w-full max-w-60 lg:max-w-[26rem]" />
         </div>
       </section>

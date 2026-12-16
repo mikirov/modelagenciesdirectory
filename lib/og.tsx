@@ -1,14 +1,13 @@
 import "server-only";
 import { ImageResponse } from "next/og";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 
 const ogSize = { width: 1200, height: 630 };
 
 const asset = {
-  mark: () => readFile(join(process.cwd(), "public/brand/mark-ink.png")),
-  latin: () => readFile(join(process.cwd(), "node_modules/@fontsource/bodoni-moda/files/bodoni-moda-latin-500-normal.woff")),
-  extended: () => readFile(join(process.cwd(), "node_modules/@fontsource/bodoni-moda/files/bodoni-moda-latin-ext-500-normal.woff")),
+  mark: () => readFile(new URL("../public/brand/mark-ink.png", import.meta.url)),
+  latin: () => readFile(new URL("./og-fonts/bodoni-moda-latin-500-normal.woff", import.meta.url)),
+  extended: () => readFile(new URL("./og-fonts/bodoni-moda-latin-ext-500-normal.woff", import.meta.url)),
 };
 
 /** The picture shown when a page is shared: our mark, the page's name and one line about it. */

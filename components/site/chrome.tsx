@@ -92,7 +92,7 @@ export async function SiteFooter() {
             <p id="footer-explore" className="caps text-[0.8125rem]">{t("footer.explore")}</p>
             <ul className="mt-3 space-y-1">
               {explore.map((link) => (
-                <li key={link.href}><Link className="inline-block py-1.5 hover:underline" href={link.href}>{link.label}</Link></li>
+                <li key={link.href}><Link className="inline-flex min-h-11 items-center py-1.5 hover:underline" href={link.href}>{link.label}</Link></li>
               ))}
             </ul>
           </nav>
@@ -100,9 +100,9 @@ export async function SiteFooter() {
             <p id="footer-rules" className="caps text-[0.8125rem]">{t("footer.rules")}</p>
             <ul className="mt-3 gap-x-8 space-y-1 sm:columns-2">
               {policies.map((slug) => (
-                <li key={slug}><Link className="inline-block py-1.5 hover:underline" href={`/legal/${slug}`}>{legal(`titles.${slug}`)}</Link></li>
+                <li key={slug}><Link className="inline-flex min-h-11 items-center py-1.5 hover:underline" href={`/legal/${slug}`}>{legal(`titles.${slug}`)}</Link></li>
               ))}
-              <li><Link className="inline-block py-1.5 hover:underline" href="/withdraw">{withdraw("link")}</Link></li>
+              <li><Link className="inline-flex min-h-11 items-center py-1.5 hover:underline" href="/withdraw">{withdraw("link")}</Link></li>
             </ul>
           </nav>
         </div>

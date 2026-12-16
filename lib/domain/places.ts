@@ -8,6 +8,11 @@ import { slugify } from "./slug";
 /** A page with fewer listings than this has little to offer a searcher, so it stays out of search results. */
 export const PLACE_MINIMUM = 3;
 
+/** A country page that repeats the only city page below it adds nothing, so it needs a second city. */
+export const countryIndexable = (country: CountryPlace) => country.indexed >= PLACE_MINIMUM && country.cities.length > 1;
+
+export const cityIndexable = (city: Place) => city.indexed >= PLACE_MINIMUM;
+
 export interface Place { slug: string; name: string; count: number; indexed: number; spellings: string[] }
 export interface CountryPlace extends Place { code: string; cities: Place[] }
 

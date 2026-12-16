@@ -13,7 +13,7 @@ export function Lockup({ className = "w-80", alt, priority = false }: { classNam
 export function Mark({ className = "h-6", alt = "MAD." }: { className?: string; alt?: string }) {
   return (
     <>
-      <img src="/brand/mark-ink.svg" width={360} height={112} alt={alt} className={`for-light w-auto ${className}`} />
+      <img src="/brand/mark-ink.svg" fetchPriority="low" width={360} height={112} alt={alt} className={`for-light w-auto ${className}`} />
       <img src="/brand/mark-ivory.svg" loading="lazy" width={360} height={112} alt={alt} className={`for-dark w-auto ${className}`} />
     </>
   );
@@ -23,7 +23,7 @@ export function Mark({ className = "h-6", alt = "MAD." }: { className?: string; 
 export function WideMark({ className = "h-12", alt }: { className?: string; alt: string }) {
   return (
     <>
-      <img src="/brand/wide-ink.svg" width={454} height={78} alt={alt} className={`for-light w-auto ${className}`} />
+      <img src="/brand/wide-ink.svg" loading="lazy" width={454} height={78} alt={alt} className={`for-light w-auto ${className}`} />
       <img src="/brand/wide-ivory.svg" loading="lazy" width={454} height={78} alt={alt} className={`for-dark w-auto ${className}`} />
     </>
   );

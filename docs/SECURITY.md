@@ -43,16 +43,17 @@ Code that moderates reviews, calculates scores or orders results never reads mem
 
 ## Browser
 
-A content security policy with a new code per request blocks scripts that are not ours. The site cannot be framed. Changes are accepted only from our own pages. Cookies are `HttpOnly` and `SameSite`, and `Secure` on the live site.
+A content security policy with a new code per request blocks scripts that are not ours. The site cannot be framed. Changes are accepted only from our own pages. Authentication cookies are `HttpOnly` and `SameSite`, and `Secure` on the live site. The theme cookie is `SameSite=Lax` and is not `HttpOnly` or `Secure` because the page sets it.
 
 ## If something goes wrong
 
 1. **A key leaked.** Replace it where it comes from, update Vercel, deploy again. Changing `BETTER_AUTH_SECRET` signs everyone out and makes saved two-factor secrets unreadable, so staff have to set it up again. Never simply replace `FILE_ENCRYPTION_KEY`: existing files would become unreadable.
 2. **An account was taken over.** Suspend the person in **Admin > People**. That ends every session at once.
-3. **Personal data may have been seen.** Keep the logs, write down the time, and get legal advice the same day. In the EU the authority may have to be told within 72 hours.
+3. **Personal data may have been seen.** Follow `docs/gdpr/breach-response.md`. Keep the logs and the time of discovery; the supervisory authority decision is due within 72 hours.
 
 ## Known limits
 
+- `docs/gdpr/security-measures.md` maps these measures to the repository and lists the remaining gaps.
 - Uploaded documents are not scanned for viruses. They are never opened on the server, and browsers show them in a locked-down frame.
 - The content policy allows inline styles, because React needs them.
 - Error tracking is not connected. Errors are in the Vercel logs.

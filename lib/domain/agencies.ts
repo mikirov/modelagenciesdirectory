@@ -114,6 +114,11 @@ export async function listedCountries(db: Db): Promise<string[]> {
   return (await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(eq(agencyProfiles.listed, true))).map((row) => row.country);
 }
 
+export async function listedAgencyCount(db: Db): Promise<number> {
+  const [row] = await db.select({ n: count() }).from(agencyProfiles).where(eq(agencyProfiles.listed, true));
+  return Number(row?.n ?? 0);
+}
+
 // --- Shortlist and views ----------------------------------------------------
 
 export const savedAgencyIds = async (db: Db, userId: string) =>

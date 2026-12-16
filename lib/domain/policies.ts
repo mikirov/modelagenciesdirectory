@@ -15,8 +15,9 @@ import { DomainError } from "./errors";
 export const tidyPolicy = (text: string) =>
   text.replace(/\r\n?/g, "\n").replace(/[ \t]+$/gm, "").replace(/^(## .*)$/gm, "\n\n$1\n\n").replace(/\n{3,}/g, "\n\n").trim();
 export const policyBlocks = (text: string) => text.split(/\n{2,}/);
-/** Square brackets mark facts that are not decided yet. */
-export const openPoints = (text: string): string[] => text.match(/\[[^\]]+\]/g) ?? [];
+/** Square brackets mark facts that are not decided yet. Internal links `[words](/path)` are not open points. */
+export const openPoints = (text: string): string[] =>
+  text.replace(/\[[^\]\n]+\]\(\/[\w\-/#]*\)/g, "").match(/\[[^\]]+\]/g) ?? [];
 
 const body = f.text(60_000, 20).transform(tidyPolicy);
 

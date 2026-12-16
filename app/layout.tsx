@@ -1,4 +1,6 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages, getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
@@ -54,6 +56,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         {/* Only the text client components use is sent to the browser. */}
         <NextIntlClientProvider messages={{ ui: messages.ui, auth: messages.auth }}>{children}</NextIntlClientProvider>
+        <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

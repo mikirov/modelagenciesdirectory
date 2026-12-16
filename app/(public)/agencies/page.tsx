@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/site/json-ld";
 import { NotOpen } from "@/components/site/not-open";
 import { PageHeader } from "@/components/ui/primitives";
 import { getDb } from "@/lib/db";
+import { listedAgencyCount } from "@/lib/domain/agencies";
 import { listedPlaces, placePath } from "@/lib/domain/places";
 import { isConfigured } from "@/lib/env";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
@@ -13,9 +14,10 @@ import type { Query } from "@/lib/ui/query";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Query> }): Promise<Metadata> {
   const t = await getTranslations("directory");
-  // Filtered views are the same content in another order, so only the plain page is indexed.
+  // Filtered views are the same content in another order, so only the plain page is indexed. An empty directory is not worth a result either.
   const filtered = Object.keys(await searchParams).length > 0;
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/agencies", index: !filtered, share: { kind: "page", slug: "agencies", title: t("title") } });
+  const listings = isConfigured() ? await listedAgencyCount(getDb()) : 0;
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/agencies", index: !filtered && listings > 0, share: { kind: "page", slug: "agencies", title: t("title") } });
 }
 
 export default async function DirectoryPage({ searchParams }: { searchParams: Promise<Query> }) {

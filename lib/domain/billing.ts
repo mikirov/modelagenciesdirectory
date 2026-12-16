@@ -50,6 +50,8 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   const metadata = { userId, product };
   const back = `${siteUrl()}${userId === actor.userId ? "/app/membership" : "/app/guardian"}`;
   const session = await getStripe().checkout.sessions.create({
+    // MAD. is the merchant of record. Accounts that default to Stripe Managed Payments reject products without a tax code.
+    managed_payments: { enabled: false },
     mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], metadata, subscription_data: { metadata },
     success_url: `${back}?checkout=done`, cancel_url: `${back}?checkout=cancelled`,
     ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),

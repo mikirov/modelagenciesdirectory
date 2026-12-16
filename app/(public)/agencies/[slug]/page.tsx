@@ -23,7 +23,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!agency) return { robots: { index: false } };
   const [labels, t] = await Promise.all([getTranslations("labels.agencyKind"), getTranslations("directory.profile")]);
   return pageMetadata({
-    title: t("metaTitle", { name: agency.name, city: agency.city }), path: `/agencies/${agency.slug}`, index: !agency.synthetic, share: { kind: "agency", slug: agency.slug, title: agency.name },
+    title: t("metaTitle", { name: agency.name, city: agency.city }), path: `/agencies/${agency.slug}`,
+    index: !agency.synthetic && (agency.description.trim().length > 0 || agency.reputation.count > 0),
+    share: { kind: "agency", slug: agency.slug, title: agency.name },
     description: shorten(`${labels(agency.kind)}, ${agency.city}, ${countryName(agency.country)}. ${agency.description} ${t("metaFallback")}`),
   });
 }

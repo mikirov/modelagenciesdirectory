@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { entity } from "./entity";
 import { siteUrl } from "./env";
 
 export const absolute = (path: string) => `${siteUrl()}${path}`;
@@ -22,27 +23,35 @@ export function pageMetadata({ title, description, path, type = "website", index
   title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string;
 }): Metadata {
   const image = card(share);
+  const text = shorten(description);
   return {
-    title, description,
+    title, description: text,
     alternates: { canonical: path },
     openGraph: {
-      title, description, url: path, siteName: "MAD. Model Agencies Directory", locale: "en", images: [image],
+      title, description: text, url: path, siteName: "MAD. Model Agencies Directory", locale: "en", images: [image],
       ...(type === "article" ? { type, ...(updated ? { publishedTime: updated, modifiedTime: updated } : {}) } : { type }),
     },
-    twitter: { card: "summary_large_image", title, description, images: [{ url: image.url, alt: image.alt }] },
+    twitter: { card: "summary_large_image", title, description: text, images: [{ url: image.url, alt: image.alt }] },
     ...(index ? {} : { robots: { index: false, follow: true } }),
   };
 }
 
 export const organizationId = () => absolute("/#organization");
 
+const logo = () => ({ "@type": "ImageObject", url: absolute("/brand/icon-512.png"), width: 512, height: 512 });
+
+export const publisherRef = () => ({ "@id": organizationId(), "@type": "Organization", name: "MAD. Model Agencies Directory", logo: logo() });
+
 export const siteGraph = () => ({
   "@context": "https://schema.org",
   "@graph": [
     {
-      "@type": "Organization", "@id": organizationId(), name: "MAD. Model Agencies Directory", alternateName: ["MAD.", "Model Agencies Directory"], url: absolute("/"),
-      logo: { "@type": "ImageObject", url: absolute("/brand/icon-512.png"), width: 512, height: 512 }, slogan: "Transparency. Reputation. Accountability.",
-      founder: { "@type": "Organization", name: "VÈLISHE Model Management", url: "https://www.velishemodelmanagement.com" },
+      "@type": "Organization", "@id": organizationId(), name: "MAD. Model Agencies Directory", alternateName: ["MAD.", "Model Agencies Directory"], legalName: entity.legalName, taxID: entity.uic,
+      url: absolute("/"), logo: logo(), slogan: "Transparency. Reputation. Accountability.",
+      address: { "@type": "PostalAddress", streetAddress: entity.street, postalCode: entity.postalCode, addressLocality: entity.city, addressCountry: entity.countryCode },
+      contactPoint: [{ "@type": "ContactPoint", contactType: "customer support", email: entity.email, telephone: entity.phone, availableLanguage: ["English", "Bulgarian"] }],
+      founder: { "@type": "Organization", name: "VÈLISHE Model Management", url: entity.agencyUrl },
+      sameAs: [entity.agencyUrl, entity.registryUrl],
     },
     {
       "@type": "WebSite", "@id": absolute("/#website"), name: "MAD. Model Agencies Directory", alternateName: "MAD.", url: absolute("/"), publisher: { "@id": organizationId() }, inLanguage: "en",
@@ -54,9 +63,4 @@ export const siteGraph = () => ({
 export const breadcrumbs = (items: Array<{ name: string; path: string }>) => ({
   "@context": "https://schema.org", "@type": "BreadcrumbList",
   itemListElement: items.map((item, index) => ({ "@type": "ListItem", position: index + 1, name: item.name, item: absolute(item.path) })),
-});
-
-export const faqPage = (items: Array<{ q: string; a: string }>) => ({
-  "@context": "https://schema.org", "@type": "FAQPage",
-  mainEntity: items.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: item.a } })),
 });

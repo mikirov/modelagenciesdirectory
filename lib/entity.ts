@@ -1,0 +1,17 @@
+export const entity = {
+  legalName: "Velishe Model Management EOOD",
+  registeredName: "Велиш Модел Мениджмънт",
+  uic: "208665737",
+  street: "Nikola Mushanov 7, bl. 7, ent. b, fl. 4, ap. 24",
+  postalCode: "1330",
+  city: "Sofia",
+  country: "Bulgaria",
+  countryCode: "BG",
+  email: "support@modelagenciesdirectory.com",
+  agencyEmail: "models@velishemodelmanagement.com",
+  phone: "+359 88 5835499",
+  registryUrl: "https://portal.registryagency.bg/CR/en/Reports/ActiveConditionTabResult?uic=208665737",
+  agencyUrl: "https://www.velishemodelmanagement.com",
+} as const;
+
+export const entityAddress = `${entity.street}, ${entity.postalCode} ${entity.city}, ${entity.country}`;

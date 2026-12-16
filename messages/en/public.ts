@@ -1,6 +1,6 @@
 const publicPages = {
   home: {
-    metaTitle: "Model agency reviews and directory, checked against evidence",
+    metaTitle: "Model agency reviews, checked against evidence",
     metaDescription: "Research modelling agencies before you sign, travel or accept a placement. MAD. is an independent directory with evidence-checked reviews by models and agencies.",
     title: "Know the agency before you sign",
     intro: "MAD. is an independent directory of modelling agencies. Every review is checked against evidence before anyone reads it.",
@@ -93,7 +93,7 @@ const publicPages = {
     ],
   },
   membership: {
-    metaTitle: "Membership and prices",
+    metaTitle: "Membership prices for models and agencies",
     metaDescription: "Membership prices for models and agencies on MAD., what each account includes, and how approval, monthly billing and cancellation work.",
     title: "Membership",
     intro: "Apply first, pay after approval. Every price is per month, and you can cancel at any time.",
@@ -145,6 +145,9 @@ const publicPages = {
     ],
     founderTitle: "Who is behind it",
     founder: "MAD. was founded by VÈLISHE Model Management, a modelling agency. That is a conflict of interest, and we would rather state it than have you find it.",
+    entityTitle: "The company behind MAD.",
+    entityBody: "MAD. is operated by {company}, company number (UIC) {uic}, registered at {address}.",
+    registry: "Check the registration in the Bulgarian Commercial Register",
     conflictTitle: "How we handle that conflict",
     conflict: [
       "VÈLISHE and its partners can be reviewed, disputed and reported like anyone else.",
@@ -153,7 +156,7 @@ const publicPages = {
       "Every decision by staff is written to a log that cannot be edited.",
     ],
     contactTitle: "Contact",
-    contact: "Members can write to us from Help inside their account.",
+    contact: "Write to {email} or call {phone}. Members can also write to us from Help inside their account.",
   },
   guides: {
     metaTitle: "Guides for models: agencies, contracts and payments",
@@ -164,6 +167,8 @@ const publicPages = {
     back: "All guides",
     next: "Read next",
     disclaimer: "This is general information. It is not legal, tax or financial advice, and rules differ from country to country.",
+    trustLink: "How reviews are verified",
+    howLink: "How MAD. works",
     contents: "On this page",
     cta: "Look up an agency",
     ctaBody: "Search the directory for the agency you are thinking about.",
@@ -192,7 +197,7 @@ const publicPages = {
   },
   withdraw: {
     link: "Withdraw from contract here",
-    metaTitle: "Withdraw from a membership | MAD.",
+    metaTitle: "Withdraw from a membership",
     metaDescription: "Use your 14-day right of withdrawal from a MAD. membership online, without giving a reason. You get a confirmation by email at once.",
     title: "Withdraw from your membership",
     intro: "If you subscribed as a consumer in the European Union, you can withdraw within 14 days, without giving a reason. You do not need to sign in.",

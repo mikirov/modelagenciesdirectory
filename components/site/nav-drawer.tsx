@@ -63,7 +63,7 @@ export function NavDrawer({
                       <Link
                         href={item.href}
                         aria-current={pathname === item.href ? "page" : undefined}
-                        className="heading block py-2 text-[1.375rem] aria-[current=page]:underline aria-[current=page]:decoration-gold aria-[current=page]:underline-offset-8"
+                        className="heading flex min-h-11 items-center py-2 text-[1.375rem] aria-[current=page]:underline aria-[current=page]:decoration-gold aria-[current=page]:underline-offset-8"
                       >
                         {item.label}
                       </Link>

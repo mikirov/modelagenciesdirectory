@@ -7,7 +7,7 @@ import { Accordion } from "@/components/ui/primitives";
 import { getSettings } from "@/lib/auth/session";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/domain/constants";
 import { MATRIX, type Capability } from "@/lib/permissions/matrix";
-import { breadcrumbs, faqPage, pageMetadata } from "@/lib/seo";
+import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.how");
@@ -32,7 +32,6 @@ export default async function HowPage() {
   };
   return (
     <div className={`${WRAP} pb-20`}>
-      <JsonLd data={faqPage(faq)} />
       <JsonLd data={breadcrumbs([{ name: site("home"), path: "/" }, { name: t("title"), path: "/how-it-works" }])} />
       <PublicTitle title={t("title")} intro={t("intro")} />
       <Split title={t("joinTitle")}>

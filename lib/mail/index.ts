@@ -59,8 +59,20 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     await transport.sendMail({ from: process.env.MAIL_FROM ?? process.env.SMTP_USER, to: mail.to, subject: mail.subject, text, html });
     return true;
   } catch (error) {
-    // The address and content stay out of the logs.
-    console.error("[mail] Sending failed:", error instanceof Error ? error.name : "unknown error");
+    // The address, credentials and content stay out of the logs.
+    console.error("[mail] Sending failed:", smtpDiagnostics(error, host, process.env.SMTP_PORT ?? "587"));
     return false;
   }
+}
+
+/** Only nodemailer's non-personal fields: enough to tell a login, connection or sender problem apart. */
+export function smtpDiagnostics(error: unknown, host: string, port: string): string {
+  const detail = (error ?? {}) as { name?: string; code?: string; responseCode?: number; command?: string };
+  return [
+    detail.name ?? "unknown error",
+    detail.code && `code=${detail.code}`,
+    detail.responseCode && `responseCode=${detail.responseCode}`,
+    detail.command && `command=${detail.command}`,
+    `host=${host}:${port}`,
+  ].filter(Boolean).join(" ");
 }

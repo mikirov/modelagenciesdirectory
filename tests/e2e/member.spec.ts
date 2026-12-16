@@ -35,8 +35,9 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
 
   // Before applying: a short set of tabs, and one clear next step.
   await page.goto("/app");
+  await expect(page).toHaveURL(/\/app\/apply$/);
   await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Application/, /Notifications/, /Menu/]);
-  await expect(page.getByRole("link", { name: "Choose account type" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start application: Freelance model", exact: true })).toBeVisible();
 
   await activate(email, "represented_model");
   const agency = await sampleAgency();

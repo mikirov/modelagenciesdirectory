@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { setSetting } from "./fixtures";
-import { newEmail, newVisitor, register } from "./helpers";
+import { newEmail, newVisitor, register, signIn } from "./helpers";
 
 const ROLE_LINKS: Array<[role: string, name: string]> = [
   ["freelance_model", "Apply as a freelance model"],
@@ -82,4 +82,27 @@ test("the in-app chooser groups roles by application type", async ({ browser }) 
   }
   await expect(page.getByRole("link", { name: "Start application: Freelance model", exact: true })).toBeVisible();
   await expect(page.getByRole("link", { name: "Start application: Photographer", exact: true })).toBeVisible();
+});
+
+test("a role landing page carries the chosen role through sign-up to its form", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  await page.goto("/apply/photographer");
+  await page.getByRole("link", { name: "Start application", exact: true }).click();
+  await expect(page).toHaveURL(/\/sign-up\?next=%2Fapp%2Fapply%2Fphotographer/);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
+    "href",
+    `/sign-in?next=${encodeURIComponent("/app/apply/photographer")}`,
+  );
+  await register(page, newEmail("role-flow"), "Synthetic Photographer", "/app/apply/photographer");
+  await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
+  await expect(page.getByRole("button", { name: "Submit application" })).toBeVisible();
+});
+
+test("signing in without an application opens the application chooser", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("fresh-login");
+  await register(page, email, "Synthetic Fresh Applicant");
+  const other = await (await newVisitor(browser)).newPage();
+  await signIn(other, email);
+  await expect(other).toHaveURL(/\/app\/apply$/);
 });

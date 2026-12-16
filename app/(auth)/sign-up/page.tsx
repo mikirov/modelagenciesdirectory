@@ -13,7 +13,8 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SignUpPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const next = safeNext((await searchParams).next, "/app/apply");
+  const query = await searchParams;
+  const next = safeNext(query.next, "/app/apply");
   if (await getActor()) redirect(next);
   const [t, legal] = await Promise.all([getTranslations("auth"), getTranslations("legal.titles")]);
   return (
@@ -42,7 +43,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
         <Link className="link" href="/legal/terms">{legal("terms")}</Link>, <Link className="link" href="/legal/privacy">{legal("privacy")}</Link>
       </p>
       <p className="mt-3 text-sm text-soft">{t("signUp.minors")}</p>
-      <p className="mt-6">{t("signUp.haveAccount")} <Link className="link" href="/sign-in">{t("signIn.submit")}</Link></p>
+      <p className="mt-6">{t("signUp.haveAccount")} <Link className="link" href={query.next ? `/sign-in?next=${encodeURIComponent(next)}` : "/sign-in"}>{t("signIn.submit")}</Link></p>
     </>
   );
 }

@@ -36,7 +36,7 @@ test("the cookie policy names every cookie the site sets, with its real lifetime
   expect(waiting["mad.two_factor"]! * 1440).toBeLessThanOrEqual(10);
   await other.getByLabel("6-digit code").fill(totp(secret));
   await other.getByRole("button", { name: "Continue" }).click();
-  await expect(other).toHaveURL(/\/app$/);
+  await expect(other).toHaveURL(/\/app\/apply$/);
 
   const names = new Set([...Object.keys(await stored(context)), ...Object.keys(waiting), ...Object.keys(await stored(second))]);
   expect([...names].filter((name) => !listed.includes(name))).toEqual([]);

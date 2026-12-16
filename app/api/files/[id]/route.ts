@@ -20,6 +20,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         "content-length": String(data.length),
         "content-disposition": `inline; filename*=UTF-8''${encodeURIComponent(file.originalName)}`,
         "cache-control": "private, no-store",
+        "referrer-policy": "no-referrer",
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         "x-content-type-options": "nosniff",
       },

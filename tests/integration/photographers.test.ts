@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import { photographerByUserId, searchPhotographers, listedPhotographerCountries, searchPhotographersForStaff } from "@/lib/domain/photographers";
 import { loadSettings } from "@/lib/domain/settings";
-import { actorFor, db, makeModel, makeUser, outcome, reset } from "./setup";
+import { actorFor, db, makeModel, makeUser, outcome, reset, uploadImage } from "./setup";
 
 beforeEach(reset);
 
@@ -83,15 +83,18 @@ describe("member search", () => {
 describe("member detail", () => {
   test("returns the visible photographer with full profile fields", async () => {
     const listed = await makePhotographer();
+    const image = await uploadImage(listed.userId, "profile_image");
+    await db.update(schema.photographerProfiles).set({ profileImageFileId: image }).where(eq(schema.photographerProfiles.userId, listed.userId));
     const settings = await loadSettings(db);
     const actor = await actorFor(await makeUser({ roles: ["brand_client"] }));
     const found = await photographerByUserId(db, actor, settings, listed.userId);
     expect(found).toMatchObject({
       userId: listed.userId, professionalName: listed.professionalName, country: listed.country,
       city: listed.city, portfolioUrl: listed.portfolioUrl, visibility: listed.visibility, createdAt: listed.createdAt,
+      profileImageFileId: image,
     });
     expect(Object.keys(found!).sort()).toEqual([
-      "city", "country", "createdAt", "hasVerifiedRelationship", "portfolioUrl", "professionalName", "userId", "visibility",
+      "city", "country", "createdAt", "hasVerifiedRelationship", "portfolioUrl", "professionalName", "profileImageFileId", "userId", "visibility",
     ]);
   });
 

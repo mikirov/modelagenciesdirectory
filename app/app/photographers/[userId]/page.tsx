@@ -27,12 +27,19 @@ export default async function PhotographerPage({ params }: { params: Promise<{ u
         title={photographer.professionalName}
         intro={[photographer.city, countryName(photographer.country)].filter(Boolean).join(", ")}
       />
-      <Panel title={t("details")}>
-        <Details items={[
-          { label: t("portfolio"), value: external(photographer.portfolioUrl) },
-          photographer.hasVerifiedRelationship ? { label: t("relationship"), value: t("verifiedRelationship") } : null,
-        ]} />
-      </Panel>
+      <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr]">
+        {photographer.profileImageFileId ? (
+          <img src={`/api/media/${photographer.profileImageFileId}`} alt={t("photoAlt", { name: photographer.professionalName })} width={272} height={340} className="aspect-[4/5] w-full bg-sunken object-cover" />
+        ) : (
+          <div className="grid aspect-[4/5] place-items-center bg-sunken text-sm text-soft">{t("noImage")}</div>
+        )}
+        <Panel title={t("details")}>
+          <Details items={[
+            { label: t("portfolio"), value: external(photographer.portfolioUrl) },
+            photographer.hasVerifiedRelationship ? { label: t("relationship"), value: t("verifiedRelationship") } : null,
+          ]} />
+        </Panel>
+      </div>
     </>
   );
 }

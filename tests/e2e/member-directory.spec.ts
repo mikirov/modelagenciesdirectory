@@ -1,10 +1,37 @@
-import { randomUUID } from "node:crypto";
+import { createCipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
+import { SERVER_SECRETS } from "../../playwright.config";
 import { MEMBER_ROLES } from "../../lib/domain/constants";
 import {
   grantRole, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sampleRelationship, sql,
 } from "./fixtures";
 import { newEmail, newVisitor, register } from "./helpers";
+
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+
+function seal(key: Buffer, data: Buffer, context: string) {
+  const nonce = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, nonce);
+  cipher.setAAD(Buffer.from(context));
+  const body = Buffer.concat([cipher.update(data), cipher.final()]);
+  return Buffer.concat([nonce, cipher.getAuthTag(), body]);
+}
+
+async function imageFile(ownerId: string, purpose: "agency_logo" | "profile_image") {
+  const storageKey = `${purpose}/e2e-${randomUUID()}`;
+  const masterKey = Buffer.from(SERVER_SECRETS.FILE_ENCRYPTION_KEY, "base64");
+  const fileKey = randomBytes(32);
+  const full = path.resolve(".storage", storageKey);
+  await mkdir(path.dirname(full), { recursive: true });
+  await writeFile(full, seal(fileKey, PNG, storageKey));
+  const wrappedKey = seal(masterKey, fileKey, storageKey).toString("base64");
+  const keyId = createHash("sha256").update(masterKey).digest("hex").slice(0, 12);
+  const [row] = await sql`insert into files (owner_id, purpose, original_name, content_type, size, sha256, storage_key, key_id, wrapped_key)
+    values (${ownerId}, ${purpose}, 'synthetic.png', 'image/png', ${PNG.length}, ${createHash("sha256").update(PNG).digest("hex")}, ${storageKey}, ${keyId}, ${wrappedKey}) returning id`;
+  return (row as { id: string }).id;
+}
 
 async function person(label: string) {
   const id = randomUUID();
@@ -88,7 +115,8 @@ test("member detail pages show gated fields, link back to lists and are linked f
   await grantRole(photographerOwner.email, "photographer");
   const city = `City ${randomUUID().slice(0, 6)}`;
   const portfolio = `https://portfolio-${randomUUID().slice(0, 6)}.example.test`;
-  await sql`update photographer_profiles set city = ${city}, portfolio_url = ${portfolio} where user_id = ${photographer.userId}`;
+  const photographerImage = await imageFile(photographerOwner.id, "profile_image");
+  await sql`update photographer_profiles set city = ${city}, portfolio_url = ${portfolio}, profile_image_file_id = ${photographerImage} where user_id = ${photographer.userId}`;
   await sampleRelationship(photographerOwner.email, model.id, "verified");
 
   const brandOwner = await person("detail-brand");
@@ -108,6 +136,9 @@ test("member detail pages show gated fields, link back to lists and are linked f
 
   await page.goto(`/app/photographers/${photographer.userId}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(photographer.name);
+  const photo = page.getByRole("img", { name: `Portrait of ${photographer.name}` });
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute("src", `/api/media/${photographerImage}`);
   await expect(page.getByText(city, { exact: false }).first()).toBeVisible();
   await expect(page.getByText("Verified relationship", { exact: true })).toBeVisible();
   const portfolioLink = page.getByRole("link", { name: new URL(portfolio).hostname });

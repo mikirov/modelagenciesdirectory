@@ -35,6 +35,8 @@ const profile = {
     emptyBody: "Try fewer filters or another spelling.",
     back: "Back to photographers",
     details: "Details",
+    photoAlt: "Portrait of {name}",
+    noImage: "No photo",
     portfolio: "Portfolio",
     relationship: "Relationship",
     verifiedRelationship: "Verified relationship",

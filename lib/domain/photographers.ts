@@ -22,7 +22,7 @@ export type PhotographerFilter = z.input<typeof photographerFilterSchema>;
 
 export interface PublicPhotographer {
   userId: string; professionalName: string; country: string; city: string | null; portfolioUrl: string;
-  visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
+  profileImageFileId: string | null; visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
 }
 
 export interface StaffPhotographer extends PublicPhotographer {
@@ -45,6 +45,7 @@ const columns = {
   country: photographerProfiles.country,
   city: photographerProfiles.city,
   portfolioUrl: photographerProfiles.portfolioUrl,
+  profileImageFileId: photographerProfiles.profileImageFileId,
   visibility: photographerProfiles.visibility,
   createdAt: photographerProfiles.createdAt,
   hasVerifiedRelationship: sql<boolean>`${verifiedRelationship}`,

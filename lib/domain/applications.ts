@@ -16,7 +16,7 @@ import { isUndeliverable, sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
-import { ADULT_AGE, MARKETS, MEMBER_ROLES, MODEL_ROLES, type ApplicationStatus, type FilePurpose, type MemberRole } from "./constants";
+import { ADULT_AGE, AGENCY_ROLES, MARKETS, MEMBER_ROLES, MODEL_ROLES, type ApplicationStatus, type FilePurpose, type MemberRole } from "./constants";
 import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
@@ -35,12 +35,14 @@ const guardianFields = {
 const model = {
   professionalName: f.text(120), dateOfBirth: f.pastDate, country: f.country, city: f.text(80),
   portfolioUrl: f.url, instagramUrl: f.optionalUrl, experience: f.text(2000, 20), ...guardianFields,
+  profileImage: f.singleFile,
 };
 const agency = {
   agencyName: f.text(120), legalName: f.text(160), registrationNumber: f.text(60), country: f.country, city: f.text(80),
   website: f.url, contactEmail: f.email, contactPhone: f.optionalText(40), position: f.text(80),
   markets: z.array(f.choice(MARKETS), { error: f.code("required") }).min(1, f.code("required")),
   description: f.text(1500, 20), existingAgencyId: z.string().optional().transform((v) => v || null), businessFiles: f.requiredFiles, proofFiles: f.requiredFiles,
+  logo: f.singleFile,
 };
 
 /** What each account type is asked. Only what its review needs. */
@@ -54,11 +56,12 @@ export const APPLICATION_SCHEMAS = {
   local_agency: z.object(agency),
   photographer: z.object({
     professionalName: f.text(120), country: f.country, city: f.text(80), portfolioUrl: f.url, instagramUrl: f.optionalUrl,
-    experience: f.text(2000, 20), identityFiles: f.requiredFiles, proofFiles: f.requiredFiles,
+    experience: f.text(2000, 20), identityFiles: f.requiredFiles, proofFiles: f.requiredFiles, profileImage: f.singleFile,
   }),
   brand_client: z.object({
     companyName: f.text(120), legalName: f.text(160), registrationNumber: f.text(60), country: f.country, website: f.url,
     representativeName: f.text(120), position: f.text(80), experience: f.text(2000, 20), businessFiles: f.requiredFiles, proofFiles: f.requiredFiles,
+    profileImage: f.singleFile,
   }),
 } satisfies Record<MemberRole, z.ZodType>;
 
@@ -124,7 +127,13 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     documents.push(...(await ownFiles(db, actor.userId, ids, purpose, field)).map((file) => file.id));
   }
 
-  const { dateOfBirth: _birth, existingAgencyId, guardianName: _n, guardianEmail: _e, guardianRelationship: _r, ...answers } = input;
+  const pictureField = AGENCY_ROLES.includes(role) ? "logo" : "profileImage";
+  const picturePurpose = AGENCY_ROLES.includes(role) ? "agency_logo" : "profile_image";
+  const pictureIds = input[pictureField] as string[];
+  const uploaded = pictureIds.length ? (await ownFiles(db, actor.userId, pictureIds, picturePurpose, pictureField))[0]! : null;
+  const picture = uploaded?.id ?? existing?.profileImageFileId ?? null;
+
+  const { dateOfBirth: _birth, existingAgencyId, guardianName: _n, guardianEmail: _e, guardianRelationship: _r, profileImage: _picture, logo: _logo, ...answers } = input;
   const result = await db.transaction(async (tx) => {
     const current = existing ?? (await tx.insert(applications).values({ userId: actor.userId, role }).returning())[0]!;
     const [relationship] = isMinor
@@ -138,6 +147,7 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
       internalNote: existing?.dateOfBirth && existing.dateOfBirth !== dateOfBirth ? adminText("applications.birthChanged") : null,
     }, {
       answers, dateOfBirth, existingAgencyId: (existingAgencyId as string | null) ?? null, submittedAt: new Date(), decidedAt: null, decidedBy: null, decisionReason: null,
+      profileImageFileId: picture,
     });
     await tx.delete(verificationDocuments).where(eq(verificationDocuments.applicationId, row.id));
     if (documents.length) await tx.insert(verificationDocuments).values(documents.map((fileId) => ({ fileId, applicationId: row.id })));

@@ -91,3 +91,10 @@ export async function upload(userId: string, purpose: Parameters<typeof import("
   const { storeFile } = await import("@/lib/domain/files");
   return (await storeFile(db, userId, purpose, "synthetic.pdf", Buffer.from("%PDF-1.4\nsynthetic test document"))).id;
 }
+
+/** A valid 1×1 PNG, cleaned like any image upload. */
+export async function uploadImage(userId: string, purpose: Parameters<typeof import("@/lib/domain/files").storeFile>[2]): Promise<string> {
+  const { storeFile } = await import("@/lib/domain/files");
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
+  return (await storeFile(db, userId, purpose, "synthetic.png", png)).id;
+}

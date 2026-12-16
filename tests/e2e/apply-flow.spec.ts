@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setSetting } from "./fixtures";
 import { newEmail, newVisitor, register } from "./helpers";
 
 const ROLE_LINKS: Array<[role: string, name: string]> = [
@@ -35,6 +36,8 @@ test("role landing pages explain the role and send signed-out visitors to sign-u
     "href",
     `/sign-in?next=${encodeURIComponent("/app/apply/photographer")}`,
   );
+  await setSetting("minors.registration_open", true);
+  await setSetting("minors.minimum_age", 14);
   await page.goto("/apply/freelance_model");
   await expect(page.getByText(/parent or legal guardian/)).toBeVisible();
 });

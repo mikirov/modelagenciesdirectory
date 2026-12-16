@@ -32,6 +32,10 @@ ${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)
 
 let transport: Transporter | null = null;
 
+/** Names reserved for testing and examples (RFC 2606 and 6761). No mail server accepts them, so sending only bounces. */
+const RESERVED = /@(?:[^@]+\.)?(?:test|example|invalid|localhost|example\.(?:com|net|org))$/i;
+export const isUndeliverable = (address: string): boolean => RESERVED.test(address.trim());
+
 /**
  * Never throws: a mail problem must not undo the action that caused it.
  * Without SMTP settings, local builds write messages to ./.mail.
@@ -48,6 +52,11 @@ export async function sendMail(mail: Mail): Promise<boolean> {
     if (process.env.NODE_ENV === "test") return true;
     await mkdir(".mail", { recursive: true });
     await writeFile(`.mail/${Date.now()}-${mail.to.replace(/[^\w.@-]/g, "_")}.json`, JSON.stringify({ ...mail, text }, null, 2));
+    return true;
+  }
+  // Test accounts on a real server: nothing to deliver, and a bounce would land in the team's inbox.
+  if (isUndeliverable(mail.to)) {
+    console.info("[mail] Skipped a message to a reserved test domain.");
     return true;
   }
   try {

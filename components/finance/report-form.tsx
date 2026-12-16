@@ -193,7 +193,7 @@ export function ReportForm({
                   <div className="flex justify-end">
                     <Button type="button" variant="tertiary" onClick={() => removeRow(item.key, index + 1)}>{t("removeDeduction")}<span className="sr-only"> {t("deduction", { number: index + 1 })}</span></Button>
                   </div>
-                  <div className="clear-both grid gap-x-6 gap-y-5 pt-2 sm:grid-cols-2">
+                  <div className="clear-both grid grid-cols-1 gap-x-6 gap-y-5 pt-2 sm:grid-cols-2">
                     {cell("category", { label: t("deductionCategory"), type: "select", options: options.deductions, required: true })}
                     {cell("amount", { label: t("deductionAmount"), type: "money", suffix: currency || undefined, required: true })}
                     {cell("responsibleParty", { label: t("deductionParty"), help: t("deductionPartyHelp"), required: true, maxLength: 120 })}
@@ -265,7 +265,7 @@ function SectionTitle({ title, intro }: { title: string; intro?: string }) {
 }
 
 function Section({ title, intro, children }: { title: string; intro?: string; children: ReactNode }) {
-  return <section><SectionTitle title={title} intro={intro} /><div className="grid gap-6 sm:grid-cols-2">{children}</div></section>;
+  return <section><SectionTitle title={title} intro={intro} /><div className="grid grid-cols-1 gap-6 sm:grid-cols-2">{children}</div></section>;
 }
 
 function Sum({ lines, result, problem, negative }: { lines: Array<[string, string]>; result: [string, string]; problem?: string; negative: boolean }) {

@@ -151,9 +151,9 @@ export function OpForm({
           <Notice tone="positive" role="status" title={done} />
         ) : null}
       </div>
-      <div className="grid gap-x-6 gap-y-6 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
         {visible.map((field) => (
-          <div key={field.name} className={field.half ? "" : "sm:col-span-2"}>
+          <div key={field.name} className={field.half ? "min-w-0" : "min-w-0 sm:col-span-2"}>
             {field.section ? (
               <div className="mb-5 border-t border-line pt-6">
                 <h3 className="heading text-[1.1875rem]">{field.section.title}</h3>

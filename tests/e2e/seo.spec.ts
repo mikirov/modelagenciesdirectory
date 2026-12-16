@@ -64,8 +64,9 @@ test("every public page has its title, description, address, share picture and s
 const checked = new Set<string>();
 
 test("share pictures exist only for real pages, and addresses that do not exist say so", async ({ request }) => {
+  await sampleAgency();
   for (const path of ["/og/page/nothing", "/og/page/apply/nothing", "/og/page/apply/freelance_model/extra", "/og/guide/nothing", "/og/agency/nothing", "/og/place/nowhere", "/og/place/italy/milan/extra", "/og/other/about", "/og/page/constructor"]) expect((await request.get(path)).status(), path).toBe(404);
-  for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere", "/apply/nothing"]) expect((await request.get(path)).status(), path).toBe(404);
+  for (const path of ["/no-such-page", "/legal/nothing", "/guides/nothing", "/agencies/nothing", "/agencies/in/nowhere", "/agencies/in/italy/milan", "/apply/nothing"]) expect((await request.get(path)).status(), path).toBe(404);
   for (const path of ["/favicon.ico", "/icon.svg", "/apple-icon.png", "/manifest.webmanifest", "/llms.txt", "/brand/share.png", "/brand/icon-512.png"]) expect((await request.get(path, { maxRedirects: 0 })).status(), path).toBe(200);
   const llms = await (await request.get("/llms.txt")).text();
   expect(llms).toContain("/apply)");
@@ -77,7 +78,7 @@ test("share pictures exist only for real pages, and addresses that do not exist 
 test("page two of a place is its own address", async ({ request, baseURL }) => {
   const city = `Testville ${Math.random().toString(36).slice(2, 8)}`;
   await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic) select 'page-' || ${city.slice(-6)} || '-' || n, 'Sample ' || n, 'local', 'PT', ${city}, true, true from generate_series(1, 21) n`;
-  const slug = city.toLowerCase().replace(" ", "-");
-  const html = await (await request.get(`/agencies/in/portugal/${slug}?page=2`)).text();
-  expect(html).toContain(`<link rel="canonical" href="${baseURL}/agencies/in/portugal/${slug}?page=2"`);
+  expect((await request.get(`/agencies/in/portugal/${city.toLowerCase().replace(" ", "-")}`)).status(), "city place page").toBe(404);
+  const html = await (await request.get("/agencies/in/portugal?page=2")).text();
+  expect(html).toContain(`<link rel="canonical" href="${baseURL}/agencies/in/portugal?page=2"`);
 });

@@ -4,7 +4,6 @@ import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import { AgencyRow } from "@/components/directory/agency-search";
-import { PlaceLinks } from "@/components/directory/place-links";
 import { JsonLd } from "@/components/site/json-ld";
 import { PublicTitle, WRAP } from "@/components/site/public-page";
 import { Pagination } from "@/components/ui/primitives";
@@ -18,7 +17,8 @@ import { withQuery, type Query } from "@/lib/ui/query";
 
 type Props = { params: Promise<{ place: string[] }>; searchParams: Promise<Query> };
 
-const find = cache(async (countrySlug: string | undefined, citySlug: string | undefined, depth: number) => (isConfigured() && depth <= 2 ? findPlace(getDb(), countrySlug, citySlug) : null));
+const find = cache(async (countrySlug: string | undefined, citySlug: string | undefined, depth: number) =>
+  (isConfigured() && depth === 1 ? findPlace(getDb(), countrySlug, citySlug) : null));
 
 const pageNumber = (query: Query) => agencyFilterSchema.shape.page.catch(1).parse(query.page);
 
@@ -62,7 +62,6 @@ export default async function PlacePage({ params, searchParams }: Props) {
         page={page} pageCount={pageCount} hrefFor={(next) => withQuery(path, query, { page: next })}
         labels={{ nav: d("pages.nav"), previous: d("pages.previous"), next: d("pages.next"), position: d("pages.position", { page, total: pageCount }) }}
       />
-      {country.cities.length > 1 ? <PlaceLinks title={t("cities")} places={country.cities.filter((item) => item !== city).map((item) => ({ ...item, href: placePath(country, item) }))} /> : null}
     </div>
   );
 }

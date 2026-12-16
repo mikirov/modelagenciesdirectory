@@ -276,10 +276,19 @@ test("summary profile metadata is restricted, noindex and has a unique share car
     expect((await page.goto(item.href))!.status(), item.href).toBe(200);
     const facts = await page.evaluate(() => {
       const meta = (name: string) => document.querySelector(`meta[name="${name}"],meta[property="${name}"]`)?.getAttribute("content") ?? "";
+      const typesOf = (value: unknown): string[] => {
+        if (Array.isArray(value)) return value.flatMap(typesOf);
+        if (!value || typeof value !== "object") return [];
+        const node = value as Record<string, unknown>;
+        const raw = node["@type"];
+        const own = typeof raw === "string" ? [raw] : Array.isArray(raw) ? raw.filter((item): item is string => typeof item === "string") : [];
+        return [...own, ...(node["@graph"] ? typesOf(node["@graph"]) : [])];
+      };
+      const data = [...document.querySelectorAll('script[type="application/ld+json"]')].map((node) => JSON.parse(node.textContent ?? "{}") as Record<string, unknown>);
       return {
         title: document.title, description: meta("description"), canonical: document.querySelector('link[rel="canonical"]')?.getAttribute("href") ?? "",
-        robots: meta("robots"), image: meta("og:image"), ogTitle: meta("og:title"), alt: meta("og:image:alt"),
-        data: [...document.querySelectorAll('script[type="application/ld+json"]')].map((node) => JSON.parse(node.textContent ?? "{}") as Record<string, unknown>),
+        robots: meta("robots"), image: meta("og:image"), ogTitle: meta("og:title"), alt: meta("og:image:alt"), data,
+        types: data.flatMap(typesOf),
       };
     });
     expect(facts.title.endsWith(" | MAD."), `${item.href} title suffix`).toBe(true);
@@ -295,6 +304,10 @@ test("summary profile metadata is restricted, noindex and has a unique share car
     expect(facts.alt, item.href).toContain(item.name);
     expect(facts.data.length, item.href).toBeGreaterThan(0);
     for (const data of facts.data) expect(data["@context"], item.href).toBe("https://schema.org");
+    expect([...new Set(facts.types)].sort(), `${item.href} structured data types`).toEqual(["BreadcrumbList", "WebPage"]);
+    for (const forbidden of ["Organization", "AggregateRating", "Review"]) {
+      expect(facts.types, `${item.href} forbidden type ${forbidden}`).not.toContain(forbidden);
+    }
     for (const [label, value, set] of [["title", facts.title, seen.title], ["description", facts.description, seen.description], ["image", facts.image, seen.image]] as const) {
       expect(set.has(value), `${item.href} duplicate ${label}`).toBe(false);
       set.add(value);
@@ -312,7 +325,7 @@ test("hidden and unknown summary profiles return 404", async ({ request }) => {
     expect((await request.get(item.href)).status(), item.href).toBe(404);
     expect((await request.get(cardPath(item.path, item.href))).status(), `${item.href} share card`).toBe(404);
   }
-  for (const path of ["/agencies/no-such-agency", "/models/no-such-model", `/photographers/${randomUUID()}`, `/brands/${randomUUID()}`, "/og/agency/nothing", "/og/model/nothing", `/og/photographer/${randomUUID()}`, `/og/brand/${randomUUID()}`]) {
+  for (const path of ["/agencies/no-such-agency", "/models/no-such-model", `/photographers/${randomUUID()}`, `/brands/${randomUUID()}`, "/agencies/in/italy/milan", "/og/agency/nothing", "/og/model/nothing", `/og/photographer/${randomUUID()}`, `/og/brand/${randomUUID()}`]) {
     expect((await request.get(path)).status(), path).toBe(404);
   }
 });

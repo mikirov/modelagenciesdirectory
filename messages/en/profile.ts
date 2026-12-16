@@ -26,6 +26,17 @@ const profile = {
     review: "Review professional conduct",
     noImage: "No photo",
   },
+  photographers: {
+    title: "Photographers",
+    intro: "Professional profiles that members have chosen to show. Only photographers who have chosen to be listed appear here.",
+    search: "Professional name",
+    results: "{count, plural, =0 {No photographers} one {# photographer} other {# photographers}}",
+    empty: "No photographer matches this search",
+    emptyBody: "Try fewer filters or another spelling.",
+    portfolio: "Portfolio",
+    verifiedRelationship: "Verified relationship",
+    sorts: { name: "Name", newest: "Newest" },
+  },
   own: {
     title: "My profile",
     intro: "Approved agencies, photographers and brands can see this while your profile is visible. Your date of birth and contact details are never part of it.",

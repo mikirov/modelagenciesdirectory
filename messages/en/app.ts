@@ -5,6 +5,7 @@ const app = {
     directory: "Directory",
     saved: "Saved agencies",
     models: "Models",
+    photographers: "Photographers",
     modelProfile: "My profile",
     organisation: "My agency",
     relationships: "Relationships",

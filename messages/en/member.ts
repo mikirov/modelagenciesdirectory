@@ -2,7 +2,7 @@
 const member = {
   tabs: {
     label: "Quick navigation",
-    home: "Home", directory: "Directory", models: "Models", saved: "Saved", reviews: "Reviews", notifications: "Notifications", guardian: "Guardian", application: "Application",
+    home: "Home", directory: "Directory", models: "Models", photographers: "Photographers", saved: "Saved", reviews: "Reviews", notifications: "Notifications", guardian: "Guardian", application: "Application",
     membership: "Membership", menu: "Menu",
     unread: "{count} unread",
     aboutMe: "Reviews about me",

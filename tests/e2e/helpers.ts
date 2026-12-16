@@ -1,9 +1,11 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import { sql } from "./fixtures";
+import { onStaging, STAGING_PREFIX, STAGING_URL } from "../staging/target";
 
 export const PASSWORD = "synthetic-long-password";
-export const newEmail = (label: string) => `${label}-${randomUUID().slice(0, 8)}@example.test`;
+export const newEmail = (label: string) => `${onStaging ? STAGING_PREFIX : ""}${label}-${randomUUID().slice(0, 8)}@example.test`;
 
 /** Each visitor gets their own address, so rate limits do not leak between tests. */
 export function newVisitor(browser: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<BrowserContext> {
@@ -12,6 +14,7 @@ export function newVisitor(browser: Browser, options: Parameters<Browser["newCon
 
 /** Local builds write email to ./.mail. Returns the newest link sent to an address. */
 export async function mailLink(to: string, matching: RegExp = /./): Promise<string> {
+  if (onStaging) return stagingMailLink(to, matching);
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const names = (await readdir(".mail").catch(() => [])).filter((name) => name.includes(to)).sort().reverse();
     for (const name of names) {
@@ -31,8 +34,41 @@ export async function register(page: Page, email: string, name = "Synthetic Pers
   await page.getByLabel(/I have read and accept/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
-  await page.goto(await mailLink(email, /Confirm your email/));
+  if (onStaging) {
+    await confirmOnStaging(email);
+    await signIn(page, email);
+    // Seen once on staging: a generic "That did not work" straight after the address was confirmed.
+    if (!(await page.waitForURL(/\/app/, { timeout: 15_000 }).then(() => true, () => false))) await signIn(page, email);
+    await expect(page).toHaveURL(/\/app/);
+    if (next) await page.goto(next);
+  } else {
+    await page.goto(await mailLink(email, /Confirm your email/));
+  }
   await expect(page).toHaveURL((url) => url.pathname.startsWith(next ?? "/app"));
+}
+
+/**
+ * Staging sends real mail, but example.test has no inbox. The address is confirmed
+ * in the database, and a password-reset link is rebuilt from its stored token.
+ */
+async function confirmOnStaging(email: string) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const [user] = await sql`update users set email_verified = true where email = ${email} returning id`;
+    if (user) return;
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+  throw new Error(`${email} registered on staging but is not in the DATABASE_URL database: staging uses another database.`);
+}
+
+async function stagingMailLink(to: string, matching: RegExp): Promise<string> {
+  if (!/password/i.test(matching.source)) throw new Error(`On staging only password-reset links can be rebuilt, not ${matching}.`);
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const [row] = await sql<{ identifier: string }[]>`select v.identifier from verifications v join users u on u.id = v.value
+      where u.email = ${to} and v.identifier like 'reset-password:%' order by v.created_at desc limit 1`;
+    if (row) return `${STAGING_URL}/api/auth/reset-password/${row.identifier.slice("reset-password:".length)}?callbackURL=${encodeURIComponent("/reset-password")}`;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No password-reset token for ${to}`);
 }
 
 export async function signIn(page: Page, email: string, password = PASSWORD) {

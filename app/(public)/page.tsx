@@ -21,7 +21,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
 
 export default async function HomePage() {
-  const [t, site, labels, apply, settings] = await Promise.all([getTranslations("public.home"), getTranslations("site"), getTranslations("labels.role"), getTranslations("apply.choose"), getSettings()]);
+  const [t, site, labels, apply, roleCta, settings] = await Promise.all([getTranslations("public.home"), getTranslations("site"), getTranslations("labels.role"), getTranslations("apply.choose"), getTranslations("public.apply.roles"), getSettings()]);
   const prices = await livePrices(settings);
   const steps = t.raw("path.steps") as Array<{ title: string; body: string }>;
   const promises = t.raw("promises.items") as Array<{ title: string; body: string }>;
@@ -32,14 +32,14 @@ export default async function HomePage() {
         <div>
           <h1 className="display text-[clamp(2.75rem,11.5vw,5.75rem)]">{t("title")}</h1>
           <p className="mt-6 max-w-[46ch] text-[1.125rem] leading-relaxed text-soft md:text-[1.25rem]">{t("intro")}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
+            <ButtonLink href="/apply" className="w-full sm:w-auto">{t("apply")}</ButtonLink>
+            <Link href="/how-it-works" className="link flex min-h-11 items-center justify-center font-medium sm:justify-start">{t("how")}</Link>
+          </div>
           <form action="/agencies" method="get" role="search" className="mt-9 flex max-w-xl flex-col gap-3 sm:flex-row">
             <label className="flex-1"><span className="sr-only">{t("searchLabel")}</span><input type="search" name="q" maxLength={100} enterKeyHint="search" placeholder={t("searchPlaceholder")} className="control !min-h-13 !text-[1.0625rem]" /></label>
             <Button type="submit" className="!min-h-13 px-7"><SearchIcon className="size-[1.125rem]" />{t("search")}</Button>
           </form>
-          <p className="mt-6 flex flex-wrap gap-x-8 gap-y-2">
-            <Link href="/sign-up" className="link flex min-h-11 items-center font-medium">{t("apply")}</Link>
-            <Link href="/how-it-works" className="link flex min-h-11 items-center font-medium">{t("how")}</Link>
-          </p>
         </div>
         {/* The sheet's dark tile. Always Obsidian, so it always takes the Ivory artwork. */}
         <div className="grid place-items-center rounded-card bg-[#0b0b0b] px-8 py-10 ring-1 ring-line lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">
@@ -84,7 +84,7 @@ export default async function HomePage() {
             const price = prices[ROLE_PRODUCT[role]];
             return (
               <li key={role} className="grid items-baseline gap-x-10 gap-y-1.5 border-b border-line py-6 md:grid-cols-[17rem_1fr_11rem]">
-                <h3 className="heading text-[1.5rem]">{labels(role)}</h3>
+                <h3 className="heading text-[1.5rem]"><Link href={`/apply/${role}`} aria-label={roleCta(`${role}.cta`)} className="decoration-gold decoration-1 underline-offset-4 hover:underline">{labels(role)}</Link></h3>
                 <p className="max-w-[60ch] text-soft">{apply(role)}</p>
                 <p className="figures font-medium md:text-right">{price === null ? t("roles.unconfirmed") : t("roles.monthly", { price: formatPrice(price) })}</p>
               </li>
@@ -116,7 +116,7 @@ export default async function HomePage() {
       <section aria-labelledby="closing" className={`${WRAP} pb-20 md:pb-36`}>
         <div className="border-t border-gold pt-12 md:flex md:items-end md:justify-between md:gap-12">
           <div><h2 id="closing" className="display text-[clamp(2.25rem,7.5vw,3.75rem)]">{t("closing.title")}</h2><p className="mt-4 max-w-[46ch] text-[1.0625rem] text-soft">{t("closing.body")}</p></div>
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-0 md:shrink-0"><ButtonLink href="/agencies">{t("closing.search")}</ButtonLink><ButtonLink variant="secondary" href="/sign-up">{t("apply")}</ButtonLink></div>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row md:mt-0 md:shrink-0"><ButtonLink href="/agencies">{t("closing.search")}</ButtonLink><ButtonLink variant="secondary" href="/apply">{t("apply")}</ButtonLink></div>
         </div>
       </section>
     </>

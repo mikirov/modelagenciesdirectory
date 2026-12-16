@@ -53,3 +53,22 @@ test("a signed-in visitor without an application goes to the role form", async (
   await page.goto("/apply/freelance_model");
   await expect(page.getByRole("link", { name: "Start application", exact: true })).toHaveAttribute("href", "/app/apply/freelance_model");
 });
+
+test("home shows a primary apply button above the fold on a phone and links roles to landing pages", async ({ browser }) => {
+  const page = await (await newVisitor(browser, { viewport: { width: 360, height: 740 } })).newPage();
+  await page.goto("/");
+  const apply = page.locator("main").getByRole("link", { name: "Apply for membership", exact: true }).first();
+  await expect(apply).toHaveAttribute("href", "/apply");
+  const box = (await apply.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(740);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  await expect(page.locator("main").getByRole("link", { name: "Apply as a freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
+  await expect(page.locator("main").getByRole("link", { name: "Apply as a photographer", exact: true })).toHaveAttribute("href", "/apply/photographer");
+});
+
+test("header and membership apply links point at the role-first flow", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  await page.goto("/membership");
+  await expect(page.getByRole("link", { name: "Apply as freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
+  await expect(page.getByRole("banner").getByRole("link", { name: "Apply", exact: true })).toHaveAttribute("href", "/apply");
+});

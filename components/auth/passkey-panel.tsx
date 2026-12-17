@@ -119,9 +119,22 @@ export function PasskeyPanel({ isStaff, twoFactorEnabled }: { isStaff: boolean; 
       ) : loadError ? (
         <Notice tone="negative" role="alert" title={t("loadError")} />
       ) : passkeys.length === 0 ? (
-        <p className="text-soft">{t("empty")}</p>
+        <div className="rounded-r-control border-l-[3px] border-gold bg-sunken p-5">
+          <p className="heading text-[1.25rem]">{t("setupTitle")}</p>
+          <p className="mt-1 max-w-[60ch] text-soft">{t("setupBody")}</p>
+          <form className="mt-4 max-w-md space-y-4" noValidate onSubmit={(event) => void add(event)}>
+            <Field
+              spec={{ name: "passkey-name", label: t("nameLabel"), help: t("nameHelp") }}
+              value={passkeyName}
+              onChange={(value) => setPasskeyName(String(value))}
+            />
+            <Button type="submit" loading={busy === "add"} loadingLabel={t("adding")}>{t("setupAction")}</Button>
+          </form>
+        </div>
       ) : (
-        <ul className="divide-y divide-line border-y border-line">
+        <>
+          {!notice ? <Notice tone="positive" title={t("enabled")} /> : null}
+          <ul className="divide-y divide-line border-y border-line">
           {passkeys.map((passkey) => {
             const label = passkey.name?.trim() || t("defaultName");
             const guardId = `passkey-guard-${passkey.id}`;
@@ -163,16 +176,19 @@ export function PasskeyPanel({ isStaff, twoFactorEnabled }: { isStaff: boolean; 
               </li>
             );
           })}
-        </ul>
+          </ul>
+        </>
       )}
-      <form className="max-w-md space-y-4" noValidate onSubmit={(event) => void add(event)}>
-        <Field
-          spec={{ name: "passkey-name", label: t("nameLabel"), help: t("nameHelp") }}
-          value={passkeyName}
-          onChange={(value) => setPasskeyName(String(value))}
-        />
-        <Button type="submit" loading={busy === "add"} loadingLabel={t("adding")}>{t("add")}</Button>
-      </form>
+      {passkeys.length > 0 ? (
+        <form className="max-w-md space-y-4" noValidate onSubmit={(event) => void add(event)}>
+          <Field
+            spec={{ name: "passkey-name", label: t("nameLabel"), help: t("nameHelp") }}
+            value={passkeyName}
+            onChange={(value) => setPasskeyName(String(value))}
+          />
+          <Button type="submit" loading={busy === "add"} loadingLabel={t("adding")}>{t("add")}</Button>
+        </form>
+      ) : null}
     </div>
   );
 }

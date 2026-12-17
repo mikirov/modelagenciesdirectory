@@ -366,6 +366,9 @@ test("agency records: verified business toggle updates the badge and audit, arch
   await admin.getByLabel("Instagram").fill("https://instagram.example.test/agency");
   await admin.getByLabel("Description").fill("Synthetic agency description used by an automated test.");
   await admin.getByLabel("Show in the public directory").check();
+  await admin.getByLabel("Offers on-stay placements").check();
+  await admin.getByLabel("Offers direct bookings").check();
+  await admin.getByLabel("Booking arrangements have been checked").check();
   await admin.getByLabel("Claimed by the agency").check();
   await admin.getByLabel("Claimable profile").check();
   await admin.getByLabel("Registered name").fill("Synthetic Legal Name SRL");
@@ -377,16 +380,25 @@ test("agency records: verified business toggle updates the badge and audit, arch
   await expect(admin).toHaveURL(/\/admin\/agencies\/[0-9a-f-]{36}$/);
   const agencyId = new URL(admin.url()).pathname.split("/").pop()!;
   await expect(admin.getByRole("heading", { level: 1, name })).toBeVisible();
-  const [agencyRow] = await sql<{ slug: string }[]>`select slug from agency_profiles where id = ${agencyId}`;
+  const [agencyRow] = await sql<{ slug: string; offers_on_stay: boolean; offers_direct_booking: boolean; booking_model_verified_at: Date | null }[]>`
+    select slug, offers_on_stay, offers_direct_booking, booking_model_verified_at from agency_profiles where id = ${agencyId}`;
   const slug = agencyRow!.slug;
+  expect(agencyRow?.offers_on_stay).toBe(true);
+  expect(agencyRow?.offers_direct_booking).toBe(true);
+  expect(agencyRow?.booking_model_verified_at).toBeInstanceOf(Date);
 
   await viewer.goto(`/app/agencies/${slug}`);
   await expect(viewer.getByText("Claimed by the agency", { exact: true }).first()).toBeVisible();
+  await expect(viewer.getByText(/On-stay placements/).first()).toBeVisible();
   await viewer.goto(`/app/agencies?q=${encodeURIComponent(name)}`);
   await expect(viewer.locator("main ul").getByText("Claimed by the agency", { exact: true }).first()).toBeVisible();
 
   await admin.goto(`/admin/agencies/${agencyId}`);
   const agencyForm = formFor(admin, "Save listing");
+  await expect(agencyForm.getByLabel("Offers on-stay placements")).toBeChecked();
+  await expect(agencyForm.getByLabel("Offers direct bookings")).toBeChecked();
+  await expect(agencyForm.getByLabel("Booking arrangements have been checked")).toBeChecked();
+  await agencyForm.getByLabel("Offers direct bookings").uncheck();
   await agencyForm.getByLabel("Verified business").check();
   await agencyForm.getByLabel("Instagram").fill("");
   await agencyForm.getByLabel("Registered name").fill("");
@@ -405,8 +417,11 @@ test("agency records: verified business toggle updates the badge and audit, arch
   expect(audit).toMatchObject({ action: "agency.correct", as_staff: true, reason: verifyReason });
   expect(audit!.details).toMatchObject({ claimed: true, verifiedBusiness: true });
 
-  const [clearedAgency] = await sql<{ instagram: string | null }[]>`select instagram from agency_profiles where id = ${agencyId}`;
-  expect(clearedAgency).toEqual({ instagram: null });
+  const [clearedAgency] = await sql<{ instagram: string | null; offers_on_stay: boolean; offers_direct_booking: boolean; booking_model_verified_at: Date | null }[]>`
+    select instagram, offers_on_stay, offers_direct_booking, booking_model_verified_at from agency_profiles where id = ${agencyId}`;
+  expect(clearedAgency).toEqual({
+    instagram: null, offers_on_stay: true, offers_direct_booking: false, booking_model_verified_at: agencyRow!.booking_model_verified_at,
+  });
   const [clearedPrivate] = await sql<{ legal_name: string | null; registration_number: string | null; contact_email: string | null; contact_phone: string | null }[]>`
     select legal_name, registration_number, contact_email, contact_phone from agency_private where agency_id = ${agencyId}`;
   expect(clearedPrivate).toEqual({ legal_name: null, registration_number: null, contact_email: null, contact_phone: null });

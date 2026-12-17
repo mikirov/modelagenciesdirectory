@@ -131,7 +131,7 @@ test("admin creates, edits, archives and restores a relationship with evidence",
     status: string; description: string; ended_on: string | null; reason: string | null; decided_by: string | null; decided_at: Date | null;
   }[]>`select status, description, ended_on::text as ended_on, reason, decided_by, decided_at from professional_relationships where id = ${relationshipId}`;
   expect(updated).toMatchObject({
-    status: "verified", description: updatedDescription, ended_on: null, reason: verifyReason, decided_by: adminUser!.id,
+    status: "verified", description: updatedDescription, ended_on: null, reason: null, decided_by: adminUser!.id,
   });
   expect(updated!.decided_at).toBeInstanceOf(Date);
   expect(await sql`select 1 from review_evidence where relationship_id = ${relationshipId}`).toHaveLength(2);
@@ -142,6 +142,25 @@ test("admin creates, edits, archives and restores a relationship with evidence",
     order by id desc limit 1`;
   expect(updateAudit).toMatchObject({ as_staff: true, reason: verifyReason });
   expect(updateAudit!.details.changed).toEqual(expect.arrayContaining(["status", "description", "endedOn"]));
+
+  const decisionMessage = `Member-facing decision message ${suffix()}.`;
+  await sql`update professional_relationships set reason = ${decisionMessage} where id = ${relationshipId}`;
+  const descriptionEdit = `${updatedDescription} revised`;
+  const editReason = "Correct the verified relationship description without changing the member message.";
+  await admin.reload();
+  const secondEditForm = formFor(admin, "Save relationship");
+  await secondEditForm.getByLabel("Description").fill(descriptionEdit);
+  await secondEditForm.getByLabel("Reason").fill(editReason);
+  await secondEditForm.getByRole("button", { name: "Save relationship", exact: true }).click();
+  await expect(admin.getByText("Relationship saved", { exact: true })).toBeVisible();
+  const [preserved] = await sql<{ description: string; reason: string | null; status: string }[]>`
+    select description, reason, status from professional_relationships where id = ${relationshipId}`;
+  expect(preserved).toEqual({ description: descriptionEdit, reason: decisionMessage, status: "verified" });
+  const [secondEditAudit] = await sql<{ reason: string }[]>`
+    select reason from audit_logs
+    where entity_type = 'relationship' and entity_id = ${relationshipId} and action = 'relationship.update'
+    order by id desc limit 1`;
+  expect(secondEditAudit?.reason).toBe(editReason);
 
   const reviewTitle = `Archived relationship review ${suffix()}`;
   const [review] = await sql<{ id: string }[]>`insert into agency_reviews (reviewer_id, reviewer_role, agency_id, relationship_id, title, body, status, published_at)
@@ -154,6 +173,9 @@ test("admin creates, edits, archives and restores a relationship with evidence",
   await expect(member.getByText(reviewTitle, { exact: true })).toBeVisible();
   await member.goto("/app/relationships");
   await expect(member.locator("section").filter({ hasText: agency.name })).toBeVisible();
+  await expect(member.getByText(decisionMessage, { exact: true })).toBeVisible();
+  await expect(member.getByText(verifyReason)).toHaveCount(0);
+  await expect(member.getByText(editReason)).toHaveCount(0);
 
   await admin.goto(`/admin/relationships/${relationshipId}`);
   await admin.getByRole("button", { name: "Archive", exact: true }).click();
@@ -203,7 +225,7 @@ test("admin creates, edits, archives and restores a relationship with evidence",
   await restoreDialog.getByRole("button", { name: "Restore", exact: true }).click();
   await expect(restoreDialog).toHaveCount(0);
   await expect(admin.getByText("Archived relationship", { exact: true })).toHaveCount(0);
-  await expect(admin.getByLabel("Description")).toHaveValue(updatedDescription);
+  await expect(admin.getByLabel("Description")).toHaveValue(descriptionEdit);
   await expect(admin.getByRole("button", { name: "Archive", exact: true })).toBeVisible();
 
   await member.goto("/app/relationships");

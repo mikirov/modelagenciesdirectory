@@ -346,6 +346,47 @@ describe("agency administration", () => {
     expect((await searchPublicDirectory(db, "agency", { page: 1 })).rows.map((row) => row.id)).toEqual([id]);
   });
 
+  test("booking arrangements are editable and verification timestamps survive unchanged edits", async () => {
+    const plain = await call<{ id: string }>(claimsAdmin, "POST", "/admin/agencies", agencyBody({ name: "Plain Booking Agency" }));
+    expect((await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, plain.id)))[0]).toMatchObject({
+      offersOnStay: false, offersDirectBooking: false, bookingModelVerifiedAt: null,
+    });
+
+    const created = await call<{ id: string }>(claimsAdmin, "POST", "/admin/agencies", agencyBody({
+      name: "Booking Agency", offersOnStay: true, offersDirectBooking: true, bookingVerified: true,
+    }));
+    const [initial] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
+    expect(initial).toMatchObject({ offersOnStay: true, offersDirectBooking: true });
+    expect(initial!.bookingModelVerifiedAt).toBeInstanceOf(Date);
+    const verifiedAt = initial!.bookingModelVerifiedAt!;
+
+    await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
+      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", offersOnStay: true, offersDirectBooking: true, bookingVerified: true,
+    }));
+    expect((await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id)))[0]!.bookingModelVerifiedAt).toEqual(verifiedAt);
+
+    await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
+      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", offersOnStay: false, offersDirectBooking: true,
+    }));
+    const [preserved] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
+    expect(preserved).toMatchObject({ offersOnStay: false, offersDirectBooking: true });
+    expect(preserved!.bookingModelVerifiedAt).toEqual(verifiedAt);
+
+    await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
+      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", bookingVerified: false,
+    }));
+    const [cleared] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
+    expect(cleared).toMatchObject({ offersOnStay: false, offersDirectBooking: true, bookingModelVerifiedAt: null });
+
+    await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
+      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", bookingVerified: true,
+    }));
+    const [reverified] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
+    expect(reverified!.bookingModelVerifiedAt).toBeInstanceOf(Date);
+    const audit = (await audits("agency.correct")).at(-1)!;
+    expect(audit.details).toMatchObject({ offersOnStay: false, offersDirectBooking: true, bookingVerified: true });
+  });
+
   test("claimed and verified business combinations maintain timestamps with reason and audit", async () => {
     const agency = await makeAgency("local");
     const patch = (overrides: Record<string, unknown>) => call(claimsAdmin, "PATCH", `/admin/agencies/${agency.id}`, agencyBody({ name: agency.name, kind: agency.kind, country: agency.country, city: agency.city, ...overrides }));

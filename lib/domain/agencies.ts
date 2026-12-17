@@ -251,9 +251,15 @@ async function decideClaim(db: Database, staff: Actor, claimId: string, input: {
     if (!row) throw new DomainError("wrong_state");
     if (row.userId === staff.userId) throw new DomainError("conflict_of_interest");
     if (input.approve) {
-      const [agency] = await tx.update(agencyProfiles).set({ claimedAt: new Date(), businessVerifiedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(agencyProfiles.id, row.agencyId), isNull(agencyProfiles.claimedAt))).returning({ id: agencyProfiles.id });
-      if (!agency) throw new DomainError("conflict");
+      const now = new Date();
+      const [agency] = await tx.update(agencyProfiles).set({ claimedAt: now, businessVerifiedAt: now, updatedAt: now })
+        .where(and(eq(agencyProfiles.id, row.agencyId), isNull(agencyProfiles.claimedAt), isNull(agencyProfiles.archivedAt))).returning({ id: agencyProfiles.id });
+      if (!agency) {
+        const [target] = await tx.select({ archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, row.agencyId)).limit(1);
+        if (!target) throw new DomainError("not_found");
+        if (target.archivedAt) throw new DomainError("wrong_state");
+        throw new DomainError("conflict");
+      }
       await tx.insert(agencyRepresentatives).values({ agencyId: row.agencyId, userId: row.userId, position: row.position }).onConflictDoUpdate({ target: [agencyRepresentatives.agencyId, agencyRepresentatives.userId], set: { revokedAt: null } });
     }
     await audit(tx, { actorId: staff.userId, asStaff: true, action: input.approve ? "claim.approve" : "claim.reject", entityType: "claim", entityId: claimId, reason: input.reason });

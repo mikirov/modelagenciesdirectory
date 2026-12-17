@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
+import { applicationDetail } from "@/lib/domain/applications";
 import { today } from "@/lib/domain/dates";
 import { hashToken } from "@/lib/files/crypto";
 import { actorFor, call, db, makeAgency, makeUser, outcome, reset, setSetting, upload } from "./setup";
@@ -101,6 +102,50 @@ describe("applications", () => {
     expect(agency!.claimedAt).not.toBeNull();
     expect((await actorFor(user)).agencyIds).toEqual([listing.id]);
     expect(await db.$count(schema.agencyProfiles)).toBe(1);
+  });
+
+  test("approval is refused when the selected or existing listing is archived or invalid", async () => {
+    const user = await makeUser();
+    const listing = await makeAgency("local", undefined);
+    const { id } = await call<{ id: string }>(user, "POST", "/applications", {
+      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
+      businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
+    });
+    await call(reviewer, "POST", `/admin/applications/${id}/start`);
+    await verifyAll(id);
+    await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${id}/approve`))).toBe("wrong_state");
+    const [unchanged] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(unchanged!.claimedAt).toBeNull();
+    expect(unchanged!.businessVerifiedAt).toBeNull();
+    const [application] = await db.select().from(schema.applications).where(eq(schema.applications.id, id));
+    expect(application!.status).toBe("under_review");
+    expect(await db.select().from(schema.agencyRepresentatives).where(eq(schema.agencyRepresentatives.agencyId, listing.id))).toEqual([]);
+
+    const secondUser = await makeUser();
+    const secondListing = await makeAgency("local");
+    const second = await call<{ id: string }>(secondUser, "POST", "/applications", {
+      role: "local_agency", agencyName: "Sample Second Agency", legalName: "Second Sample Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://second.example.test",
+      contactEmail: "office@second.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.",
+      businessFiles: [await upload(secondUser, "business")], proofFiles: [await upload(secondUser, "professional_proof")],
+    });
+    await call(reviewer, "POST", `/admin/applications/${second.id}/start`);
+    await verifyAll(second.id);
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: listing.id }))).toBe("wrong_state");
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: "00000000-0000-4000-8000-000000000000" }))).toBe("not_found");
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: "not-a-uuid" }))).toBe("not_found");
+    expect((await db.select().from(schema.applications).where(eq(schema.applications.id, second.id)))[0]!.status).toBe("under_review");
+    const detail = await applicationDetail(db, second.id);
+    expect(detail?.similar.map((item) => item.id)).not.toContain(listing.id);
+
+    await db.update(schema.agencyProfiles).set({ claimedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
+    await db.update(schema.agencyProfiles).set({ archivedAt: null }).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: listing.id }))).toBe("invalid:agencyId=bad_choice");
+    await call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: secondListing.id });
+    const [claimed] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, secondListing.id));
+    expect(claimed!.claimedAt).not.toBeNull();
+    expect((await actorFor(secondUser)).agencyIds).toEqual([secondListing.id]);
   });
 
   test("an archived agency listing cannot be selected for an application", async () => {

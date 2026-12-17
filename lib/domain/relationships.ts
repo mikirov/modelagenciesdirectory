@@ -220,10 +220,11 @@ export async function createAdminRelationship(db: Database, actor: Actor, values
     if (await duplicateExists(tx, user.id, targetAgencyId, targetModelId)) throw new DomainError("already_exists");
     if (await isInvolvedInRelationship(tx, actor, { userId: user.id, agencyId, targetAgencyId, targetModelId })) throw new DomainError("conflict_of_interest");
     const decided = values.status !== "pending";
+    const memberReason = values.status === "rejected" || values.status === "info_requested" ? values.reason : null;
     const [inserted] = await tx.insert(professionalRelationships).values({
       userId: user.id, role: values.role, agencyId, targetAgencyId, targetModelId, kind: values.kind,
       startedOn: values.startedOn, endedOn: values.endedOn, description: values.description,
-      status: values.status, reason: values.reason, decidedBy: decided ? actor.userId : null, decidedAt: decided ? new Date() : null,
+      status: values.status, reason: memberReason, decidedBy: decided ? actor.userId : null, decidedAt: decided ? new Date() : null,
     }).returning();
     if (evidence.length > 0) await tx.insert(reviewEvidence).values(evidence.map((file) => ({ fileId: file.id, relationshipId: inserted!.id })));
     await audit(tx, {
@@ -274,8 +275,11 @@ export async function updateAdminRelationship(db: Database, actor: Actor, id: st
     const nextDescription = values.description ?? current.description;
     const nextStatus = values.status ?? current.status;
     validateStatusReason(nextStatus, values.reason);
-    const nextReason = values.status !== undefined ? values.reason : current.reason;
     const statusChanged = nextStatus !== current.status;
+    const setsMemberReason = statusChanged && (nextStatus === "rejected" || nextStatus === "info_requested");
+    const nextReason = setsMemberReason ? values.reason : current.reason;
+    const nextDecidedBy = nextStatus === "pending" ? null : statusChanged ? actor.userId : current.decidedBy;
+    const nextDecidedAt = nextStatus === "pending" ? null : statusChanged ? new Date() : current.decidedAt;
 
     if (await isInvolvedInRelationship(tx, actor, current)) throw new DomainError("conflict_of_interest");
     const nextFacts = { userId: nextUserId, agencyId: nextAgencyId, targetAgencyId: nextTargetAgencyId, targetModelId: nextTargetModelId };
@@ -285,11 +289,10 @@ export async function updateAdminRelationship(db: Database, actor: Actor, id: st
     const duplicateRelevant = nextUserId !== current.userId || targetChanged || (statusChanged && (OPEN_RELATIONSHIP_STATUSES as readonly string[]).includes(nextStatus));
     if (duplicateRelevant && await duplicateExists(tx, nextUserId, nextTargetAgencyId, nextTargetModelId, current.id)) throw new DomainError("already_exists");
 
-    const decided = statusChanged && nextStatus !== "pending";
     const next = {
       userId: nextUserId, role: nextRole, agencyId: nextAgencyId, targetAgencyId: nextTargetAgencyId, targetModelId: nextTargetModelId,
       kind: nextKind, startedOn: nextStartedOn, endedOn: nextEndedOn, description: nextDescription,
-      status: nextStatus, reason: nextReason, decidedBy: decided ? actor.userId : current.decidedBy, decidedAt: decided ? new Date() : current.decidedAt,
+      status: nextStatus, reason: nextReason, decidedBy: nextDecidedBy, decidedAt: nextDecidedAt,
     };
     const currentValues = current as unknown as Record<string, unknown>;
     const changed = Object.keys(next).filter((key) => next[key as keyof typeof next] !== currentValues[key]);
@@ -322,6 +325,9 @@ export async function unarchiveAdminRelationship(db: Database, actor: Actor, id:
     if (!current) throw new DomainError("not_found");
     if (!current.archivedAt) throw new DomainError("wrong_state");
     if (await isInvolvedInRelationship(tx, actor, current)) throw new DomainError("conflict_of_interest");
+    await lockUser(tx, current.userId);
+    if ((OPEN_RELATIONSHIP_STATUSES as readonly string[]).includes(current.status)
+      && await duplicateExists(tx, current.userId, current.targetAgencyId, current.targetModelId, current.id)) throw new DomainError("already_exists");
     await tx.update(professionalRelationships).set({ archivedAt: null }).where(eq(professionalRelationships.id, id));
     await audit(tx, { actorId: actor.userId, asStaff: true, action: "relationship.unarchive", entityType: "relationship", entityId: id, reason });
   });

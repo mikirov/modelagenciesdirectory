@@ -204,10 +204,25 @@ async function approveApplication(db: Database, staff: Actor, id: string, agency
       if (!guardian) throw new DomainError("guardian_unverified");
     }
 
+    const createsAgency = AGENCY_ROLES.includes(row.role);
+    if (agencyId && !createsAgency) throw invalidField("agencyId", "bad_choice");
+    const targetAgencyId = createsAgency ? (agencyId ?? row.existingAgencyId) : null;
+    if (targetAgencyId) {
+      if (agencyId && !z.uuid().safeParse(agencyId).success) throw new DomainError("not_found");
+      const [agency] = await tx.select({ id: agencyProfiles.id, listed: agencyProfiles.listed, claimedAt: agencyProfiles.claimedAt, archivedAt: agencyProfiles.archivedAt })
+        .from(agencyProfiles).where(eq(agencyProfiles.id, targetAgencyId)).for("update").limit(1);
+      if (!agency) throw new DomainError(agencyId ? "not_found" : "conflict");
+      if (agency.archivedAt) throw new DomainError("wrong_state");
+      if (!agency.listed || agency.claimedAt) {
+        if (agencyId) throw invalidField("agencyId", "bad_choice");
+        throw new DomainError("conflict");
+      }
+    }
+
     await moveApplication(tx, row, "approved", { actorId: staff.userId, asStaff: true, internalNote }, { decidedAt: new Date(), decidedBy: staff.userId });
     await tx.insert(userRoles).values({ userId: row.userId, role: row.role, grantedBy: staff.userId })
       .onConflictDoUpdate({ target: [userRoles.userId, userRoles.role], set: { revokedAt: null, grantedBy: staff.userId, grantedAt: new Date() } });
-    await createProfile(tx, row, agencyId ?? row.existingAgencyId);
+    await createProfile(tx, row, targetAgencyId);
     return row;
   });
   await notify(db, { userId: application.userId, type: "application_approved", href: "/app/membership" });
@@ -252,7 +267,7 @@ async function createProfile(db: Db, application: typeof applications.$inferSele
     const [claimed] = await db.update(agencyProfiles).set({
       claimedAt: now, businessVerifiedAt: now, updatedAt: now,
       logoFileId: sql`coalesce(${agencyProfiles.logoFileId}, ${application.profileImageFileId})`,
-    }).where(and(eq(agencyProfiles.id, agencyId), isNull(agencyProfiles.claimedAt))).returning({ id: agencyProfiles.id });
+    }).where(and(eq(agencyProfiles.id, agencyId), isNull(agencyProfiles.claimedAt), isNull(agencyProfiles.archivedAt))).returning({ id: agencyProfiles.id });
     if (!claimed) throw new DomainError("conflict");
   } else {
     const [created] = await db.insert(agencyProfiles).values({
@@ -311,7 +326,7 @@ export async function applicationDetail(db: Db, id: string) {
     db.select().from(guardianRelationships).where(eq(guardianRelationships.minorUserId, row.application.userId)).orderBy(desc(guardianRelationships.createdAt)),
     typeof row.application.answers.agencyName === "string"
       ? db.select({ id: agencyProfiles.id, name: agencyProfiles.name, city: agencyProfiles.city }).from(agencyProfiles)
-          .where(and(isNull(agencyProfiles.claimedAt), ilike(agencyProfiles.name, `%${row.application.answers.agencyName.split(" ")[0]}%`))).limit(10)
+          .where(and(isNull(agencyProfiles.claimedAt), isNull(agencyProfiles.archivedAt), ilike(agencyProfiles.name, `%${row.application.answers.agencyName.split(" ")[0]}%`))).limit(10)
       : Promise.resolve([]),
   ]);
   return { ...row, events, checks, documents, guardians, similar };

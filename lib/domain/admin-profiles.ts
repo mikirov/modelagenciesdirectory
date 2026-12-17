@@ -129,7 +129,9 @@ const agencySchema = z.object({
   markets: z.array(f.choice(MARKETS)).default([]),
   listed: z.boolean().default(false),
   founderAffiliated: z.boolean().default(false),
-  bookingVerified: z.boolean().default(false),
+  offersOnStay: z.boolean().optional(),
+  offersDirectBooking: z.boolean().optional(),
+  bookingVerified: z.boolean().optional(),
   claimed: z.boolean().optional(),
   verifiedBusiness: z.boolean().optional(),
   claimable: z.boolean().optional(),
@@ -389,20 +391,26 @@ function privateFieldsOf(input: z.output<typeof agencySchema>): PrivateFields {
 export async function createAdminAgency(db: Db, actor: Actor, input: z.output<typeof agencySchema>) {
   return db.transaction(async (tx) => {
     const now = new Date();
+    const offersOnStay = input.offersOnStay ?? false;
+    const offersDirectBooking = input.offersDirectBooking ?? false;
+    const bookingVerified = input.bookingVerified ?? false;
     const logo = await resolveImage(tx, actor, input.logo ?? [], null, "agency_logo", "logo");
     const { claimedAt, businessVerifiedAt } = resolveAgencyVerification({ claimedAt: null, businessVerifiedAt: null }, input, now);
     const [row] = await tx.insert(agencyProfiles).values({
       slug: uniqueSlug(input.name), name: input.name, kind: input.kind, country: input.country, city: input.city,
       description: input.description ?? "", markets: input.markets, website: input.website, instagram: input.instagram ?? null,
       logoFileId: logo, listed: input.listed, founderAffiliated: input.founderAffiliated,
-      bookingModelVerifiedAt: input.bookingVerified ? now : null, claimedAt, businessVerifiedAt,
+      offersOnStay, offersDirectBooking, bookingModelVerifiedAt: bookingVerified ? now : null, claimedAt, businessVerifiedAt,
       claimable: input.claimable ?? false, archivedAt: input.archived ? now : null,
     }).returning({ id: agencyProfiles.id });
     const details = privateFieldsOf(input);
     if (Object.keys(details).length > 0) await tx.insert(agencyPrivate).values({ agencyId: row!.id, ...details });
     await audit(tx, {
       actorId: actor.userId, asStaff: true, action: "agency.create", entityType: "agency", entityId: row!.id, reason: input.reason,
-      details: { claimed: Boolean(claimedAt), verifiedBusiness: Boolean(businessVerifiedAt), claimable: input.claimable ?? false, archived: Boolean(input.archived) },
+      details: {
+        claimed: Boolean(claimedAt), verifiedBusiness: Boolean(businessVerifiedAt), claimable: input.claimable ?? false, archived: Boolean(input.archived),
+        offersOnStay, offersDirectBooking, bookingVerified,
+      },
     });
     return { id: row!.id };
   });
@@ -418,12 +426,16 @@ export async function updateAdminAgency(db: Db, actor: Actor, id: string, input:
     const { claimedAt, businessVerifiedAt } = resolveAgencyVerification(current, input, now);
     const archivedAt = input.archived === true ? (current.archivedAt ?? now) : input.archived === false ? null : current.archivedAt;
     const claimable = input.claimable ?? current.claimable;
+    const offersOnStay = input.offersOnStay !== undefined ? input.offersOnStay : current.offersOnStay;
+    const offersDirectBooking = input.offersDirectBooking !== undefined ? input.offersDirectBooking : current.offersDirectBooking;
+    const nextBookingVerified = input.bookingVerified ?? (current.bookingModelVerifiedAt !== null);
+    const bookingModelVerifiedAt = nextBookingVerified ? (current.bookingModelVerifiedAt ?? now) : null;
     await tx.update(agencyProfiles).set({
       name: input.name, kind: input.kind, country: input.country, city: input.city,
       description: input.description ?? "", markets: input.markets, website: input.website,
       instagram: input.instagram !== undefined ? input.instagram : current.instagram,
       logoFileId: logo, listed: input.listed, founderAffiliated: input.founderAffiliated,
-      bookingModelVerifiedAt: input.bookingVerified ? now : null, claimedAt, businessVerifiedAt, claimable, archivedAt, updatedAt: now,
+      offersOnStay, offersDirectBooking, bookingModelVerifiedAt, claimedAt, businessVerifiedAt, claimable, archivedAt, updatedAt: now,
     }).where(eq(agencyProfiles.id, id));
     const details = privateFieldsOf(input);
     if (Object.keys(details).length > 0) {
@@ -433,7 +445,8 @@ export async function updateAdminAgency(db: Db, actor: Actor, id: string, input:
     await audit(tx, {
       actorId: actor.userId, asStaff: true, action: "agency.correct", entityType: "agency", entityId: id, reason: input.reason,
       details: {
-        listed: input.listed, founderAffiliated: input.founderAffiliated, bookingVerified: input.bookingVerified,
+        listed: input.listed, founderAffiliated: input.founderAffiliated, bookingVerified: nextBookingVerified,
+        offersOnStay, offersDirectBooking,
         claimed: Boolean(claimedAt), verifiedBusiness: Boolean(businessVerifiedAt), claimable, archived: Boolean(archivedAt),
       },
     });

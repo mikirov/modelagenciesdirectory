@@ -243,7 +243,7 @@ describe("editing relationships as an administrator", () => {
     const [updated] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id));
     expect(updated).toMatchObject({
       description: newDescription, kind: "booking", startedOn: "2026-02-01", endedOn: "2026-03-01",
-      status: "verified", reason, decidedBy: verifier,
+      status: "verified", reason: null, decidedBy: verifier,
     });
     expect(updated!.decidedAt).not.toBeNull();
     const entry = (await audits("relationship.update")).find((item) => item.entityId === id)!;
@@ -252,6 +252,7 @@ describe("editing relationships as an administrator", () => {
     expect((await notifications(subject)).map((notice) => notice.type)).toEqual(["relationship_verified"]);
 
     await call(verifier, "PATCH", `/admin/relationships/${id}`, { status: "rejected", reason });
+    expect((await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id)))[0]).toMatchObject({ status: "rejected", reason });
     expect((await notifications(subject)).map((notice) => notice.type)).toEqual(["relationship_verified", "relationship_rejected"]);
     await call(verifier, "PATCH", `/admin/relationships/${id}`, { status: "info_requested", reason });
     expect((await notifications(subject)).map((notice) => notice.type)).toEqual(["relationship_verified", "relationship_rejected", "relationship_info_requested"]);
@@ -292,6 +293,40 @@ describe("editing relationships as an administrator", () => {
       startedOn: "2026-01-01", description, status: "pending", archivedAt: new Date(),
     }).returning();
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${archived[0]!.id}`, { description: newDescription, reason }))).toBe("wrong_state");
+  });
+
+  test("member-facing decision reason is preserved across edits and status resets while audit reasons stay internal", async () => {
+    const subject = await makeUser({ roles: ["represented_model"] });
+    const agency = await makeAgency("local");
+    const createReason = "Internal audit reason used while creating the verified relationship.";
+    const { id } = await createAs(verifier, relationBody({
+      subjectEmail: await emailOf(subject), targetAgencyId: agency.id, status: "verified", reason: createReason,
+    }));
+    const [created] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id));
+    expect(created).toMatchObject({ status: "verified", reason: null, decidedBy: verifier });
+    expect((await audits("relationship.create")).find((entry) => entry.entityId === id)).toMatchObject({ reason: createReason });
+
+    const decisionMessage = "The member sees this decision message.";
+    await db.update(schema.professionalRelationships).set({ reason: decisionMessage }).where(eq(schema.professionalRelationships.id, id));
+    const editReason = "Internal audit reason used while editing the verified relationship.";
+    await call(verifier, "PATCH", `/admin/relationships/${id}`, {
+      description: "Updated synthetic description after verification.", status: "verified", reason: editReason,
+    });
+    const [edited] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id));
+    expect(edited).toMatchObject({ status: "verified", reason: decisionMessage, decidedBy: verifier });
+    const audit = (await audits("relationship.update")).find((entry) => entry.entityId === id)!;
+    expect(audit.reason).toBe(editReason);
+    expect((await myRelationships(db, subject))[0]).toMatchObject({ id, reason: decisionMessage });
+
+    await call(verifier, "PATCH", `/admin/relationships/${id}`, { status: "pending", reason: editReason });
+    const [reopened] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id));
+    expect(reopened).toMatchObject({ status: "pending", decidedBy: null, decidedAt: null, reason: decisionMessage });
+
+    const rejectReason = "The evidence does not support this relationship.";
+    await call(verifier, "PATCH", `/admin/relationships/${id}`, { status: "rejected", reason: rejectReason });
+    const [rejected] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id));
+    expect(rejected).toMatchObject({ status: "rejected", reason: rejectReason, decidedBy: verifier });
+    expect(rejected!.decidedAt).not.toBeNull();
   });
 });
 
@@ -344,6 +379,24 @@ describe("archiving and restoring relationships", () => {
     expect(await outcome(call(verifier, "POST", `/admin/relationships/${id}/unarchive`, { reason }))).toBe("wrong_state");
     expect((await myRelationships(db, subject)).map((row) => row.id)).toContain(id);
     expect((await relationshipQueue(db, "verified", 1)).rows.map((row) => row.relationship.id)).toContain(id);
+  });
+
+  test("restoring an open relationship is refused while another open relationship exists for the same target", async () => {
+    const subject = await makeUser({ roles: ["represented_model"] });
+    const agency = await makeAgency("local");
+    const body = relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: agency.id });
+    const first = await createAs(verifier, body);
+    await call(verifier, "POST", `/admin/relationships/${first.id}/archive`, { reason });
+    const second = await createAs(verifier, body);
+    expect(await outcome(call(verifier, "POST", `/admin/relationships/${first.id}/unarchive`, { reason }))).toBe("already_exists");
+    const [stillArchived] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, first.id));
+    expect(stillArchived!.archivedAt).not.toBeNull();
+    expect(await audits("relationship.unarchive")).toEqual([]);
+
+    await call(verifier, "POST", `/admin/relationships/${second.id}/archive`, { reason });
+    await call(verifier, "POST", `/admin/relationships/${first.id}/unarchive`, { reason });
+    const [restored] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, first.id));
+    expect(restored!.archivedAt).toBeNull();
   });
 
   test("filters the admin queue by status, kind, search and archive", async () => {

@@ -146,6 +146,7 @@ test("claimable public summaries show the Claim CTA for every type and send sign
   await page.getByRole("link", { name: "Claim this profile", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("next") === `/app/claims/new?type=model&key=${model.slug}`);
   await page.getByLabel("Email address").fill(claimantEmail);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/app/claims/new" && url.searchParams.get("type") === "model" && url.searchParams.get("key") === model.slug);

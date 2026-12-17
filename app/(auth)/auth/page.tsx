@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
-import { PasskeySignIn } from "@/components/auth/passkey-sign-in";
+import { SignInForm } from "@/components/auth/sign-in-form";
 import { Notice } from "@/components/ui/primitives";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { safeNext } from "@/lib/auth/next-path";
@@ -79,15 +79,8 @@ export default async function AuthPage({ searchParams }: Props) {
     <>
       <h1 className="display mb-8 text-[2.5rem]">{t("signIn.title")}</h1>
       {notices}
-      <PasskeySignIn next={next} />
       <SocialButtons providers={providers} next={next} />
-      <AuthForm
-        endpoint="/sign-in/email" next={next} submitLabel={t("signIn.submit")} extra={{ callbackURL: "/app" }}
-        fields={[
-          { name: "email", label: t("email"), type: "email", autoComplete: "username", required: true },
-          { name: "password", label: t("password"), type: "password", autoComplete: "current-password", required: true },
-        ]}
-      />
+      <SignInForm next={next} />
       <p className="mt-6"><Link className="link" href="/forgot-password">{t("signIn.forgot")}</Link></p>
       <p className="mt-3">{t("signIn.noAccount")} <Link className="link" href={authPath("sign-up", query.next ? next : undefined)}>{t("signIn.apply")}</Link></p>
     </>

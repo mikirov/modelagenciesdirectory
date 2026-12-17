@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { grantStaff, sql } from "./fixtures";
-import { newEmail, newVirtualAuthenticator, newVisitor, register, turnOnTwoFactor } from "./helpers";
+import { newEmail, newVirtualAuthenticator, newVisitor, PASSWORD, register, turnOnTwoFactor } from "./helpers";
 
 async function addPasskey(page: Page, name: string) {
   await page.goto("/app/settings/security");
@@ -50,8 +50,8 @@ test("a member with two-factor on can sign in with a passkey and returns to the 
 
   await page.context().clearCookies();
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/application")}`);
-  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
-  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/application$/);
   await expect(page.getByRole("heading", { level: 1, name: "Your application" })).toBeVisible();
   await expect(page.getByLabel("Password")).toHaveCount(0);
@@ -60,18 +60,34 @@ test("a member with two-factor on can sign in with a passkey and returns to the 
   await authenticator!.dispose();
 });
 
-test("a cancelled passkey sign-in shows a friendly error and stays on the auth page", async ({ browser }) => {
+test("a cancelled passkey sign-in shows a friendly error and falls back to password", async ({ browser }) => {
   const page = await (await newVisitor(browser)).newPage();
+  const authenticator = await newVirtualAuthenticator(page);
+  test.skip(!authenticator, "Chromium virtual authenticator is not available");
+  const email = newEmail("passkey-cancelled");
+  await register(page, email, "Synthetic Passkey");
+  await addPasskey(page, "Cancelled key");
+  await page.context().clearCookies();
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/application")}`);
   await page.evaluate(() => {
     navigator.credentials.get = () => Promise.reject(new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"));
   });
 
-  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Passkey sign-in was cancelled." })).toBeVisible();
   await expect(page).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("next") === "/app/application");
   await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeEnabled();
   await expect(page.getByRole("button", { name: "Sign in with a passkey" })).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Use a password instead" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/app\/application$/);
+
+  await authenticator!.dispose();
 });
 
 test("staff passkey sign-in opens admin while a password-only session stays locked", async ({ browser }) => {
@@ -89,7 +105,8 @@ test("staff passkey sign-in opens admin while a password-only session stays lock
 
   await page.context().clearCookies();
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/admin")}`);
-  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(page).toHaveURL(/\/admin$/);
   await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
 

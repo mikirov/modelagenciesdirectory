@@ -11,6 +11,11 @@ const auth = {
   signIn: {
     title: "Sign in",
     submit: "Sign in",
+    continue: "Continue",
+    signingInAs: "Signing in as",
+    changeEmail: "Use a different email",
+    usePassword: "Use a password instead",
+    passkeyIntro: "Use your passkey to sign in.",
     forgot: "Forgot your password?",
     noAccount: "New to MAD.?",
     apply: "Create an account to apply",

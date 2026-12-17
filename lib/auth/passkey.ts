@@ -1,7 +1,16 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { passkeys, staffRoles, users } from "@/lib/db/schema";
+
+export async function emailHasPasskey(db: Db, email: string): Promise<boolean> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return false;
+  const [row] = await db.select({ id: passkeys.id }).from(users)
+    .innerJoin(passkeys, eq(passkeys.userId, users.id))
+    .where(eq(sql`lower(${users.email})`, normalized)).limit(1);
+  return Boolean(row);
+}
 
 export const LAST_PASSKEY_ERROR = "LAST_PASSKEY_REQUIRES_TOTP";
 

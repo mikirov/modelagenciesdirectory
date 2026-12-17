@@ -17,10 +17,10 @@ test("register, confirm email, turn on two-factor, sign in with it", async ({ br
 
   await signIn(other, email);
   await other.getByLabel("6-digit code").fill("000000");
-  await other.getByRole("button", { name: "Continue" }).click();
+  await other.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(other.getByRole("alert").filter({ hasText: "That code is not right" })).toBeVisible();
   await other.getByLabel("6-digit code").fill(totp(secret));
-  await other.getByRole("button", { name: "Continue" }).click();
+  await other.getByRole("button", { name: "Continue", exact: true }).click();
   await expect(other).toHaveURL(/\/app\/apply$/);
 });
 
@@ -83,10 +83,18 @@ test("the combined auth page defaults to sign-in and switches modes with the sam
   await page.goto("/auth");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
-  await expect(page.getByLabel("Password")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Continue", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Create an account to apply" })).toHaveAttribute("href", "/auth?mode=sign-up");
+
+  await page.getByLabel("Email address").fill("nobody@example.test");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Use a different email" }).click();
+  await expect(page.getByLabel("Email address")).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveCount(0);
 
   await page.getByRole("link", { name: "Create an account to apply" }).click();
   await expect(page).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("mode") === "sign-up" && !url.searchParams.has("next"));
@@ -168,6 +176,7 @@ test("signing in through the combined page returns to the chosen destination", a
   const page = await (await newVisitor(browser)).newPage();
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/apply/photographer")}`);
   await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);

@@ -10,11 +10,13 @@ import {
 } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
+import { adminModelOperations } from "./admin-profiles";
 import { COUNTED_REVIEW_STATUSES, JOB_CATEGORIES } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { isGuardianOf } from "./guardians";
 import { notify } from "./notify";
+import { isUnclaimedEmail } from "./people";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
 
@@ -35,6 +37,7 @@ export type ModelFilter = z.input<typeof modelFilterSchema>;
 export const staffModelFilterSchema = modelFilterSchema.omit({ workedWithMe: true }).extend({
   visibility: z.enum(["private", "members"]).optional(),
   archived: z.enum(["all", "active", "archived"]).default("all"),
+  claimable: z.enum(["true", "false"]).optional(),
 });
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
@@ -59,7 +62,8 @@ export interface VisibleModel {
 
 export interface StaffModel {
   id: string; slug: string; professionalName: string; country: string; city: string | null; showCity: boolean; visibility: "private" | "members";
-  userId: string; ownerName: string; ownerEmail: string; createdAt: Date; suspended: boolean; archived: boolean; verifiedWork: boolean; reviewCount: number;
+  userId: string; ownerName: string; ownerEmail: string; createdAt: Date; suspended: boolean; archived: boolean; claimable: boolean;
+  placeholder: boolean; verifiedWork: boolean; reviewCount: number;
 }
 
 export const MODELS_PER_PAGE = 24;
@@ -116,7 +120,7 @@ const staffColumns = {
   city: modelProfiles.city, showCity: modelProfiles.showCity, visibility: modelProfiles.visibility, userId: modelProfiles.userId,
   ownerName: users.name, ownerEmail: users.email,
   createdAt: modelProfiles.createdAt, suspended: sql<boolean>`users.suspended_at is not null`,
-  archived: sql<boolean>`${modelProfiles.archivedAt} is not null`, verifiedWork,
+  archived: sql<boolean>`${modelProfiles.archivedAt} is not null`, claimable: modelProfiles.claimable, verifiedWork,
   reviewCount: sql<number>`${reviewCount}`,
 };
 
@@ -133,13 +137,14 @@ export async function searchModelsForStaff(db: Db, settings: Settings, filter: z
     filter.reviewed ? sql`${reviewCount} > 0` : undefined,
     filter.visibility ? eq(modelProfiles.visibility, filter.visibility) : undefined,
     filter.archived === "active" ? isNull(modelProfiles.archivedAt) : filter.archived === "archived" ? isNotNull(modelProfiles.archivedAt) : undefined,
+    filter.claimable === "true" ? eq(modelProfiles.claimable, true) : filter.claimable === "false" ? eq(modelProfiles.claimable, false) : undefined,
   );
   const [rows, [total]] = await Promise.all([
     db.select(staffColumns).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where)
       .orderBy(...orderBy(filter, settings, true)).limit(MODELS_PER_PAGE).offset(pageOffset(filter)),
     db.select({ n: count() }).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows: rows.map((row) => ({ ...row, placeholder: isUnclaimedEmail(row.ownerEmail) })), total: total?.n ?? 0 };
 }
 
 export async function listedModelCountries(db: Db): Promise<string[]> {
@@ -283,4 +288,5 @@ export const modelOperations = [
       if (model) await notify(db, { userId: model.userId, type: "campaign_decided", href: "/app/profile" });
     },
   }),
+  ...adminModelOperations,
 ];

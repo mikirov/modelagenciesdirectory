@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { brandClientProfiles, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { adminBrandOperations } from "./admin-profiles";
+import { isUnclaimedEmail } from "./people";
 import type { Settings } from "./settings";
 
 export const BRAND_SORTS = ["name", "newest"] as const;
@@ -19,6 +21,7 @@ export type BrandFilter = z.input<typeof brandFilterSchema>;
 export const staffBrandFilterSchema = brandFilterSchema.extend({
   visibility: z.enum(["private", "members"]).optional(),
   archived: z.enum(["all", "active", "archived"]).default("all"),
+  claimable: z.enum(["true", "false"]).optional(),
 });
 
 export interface PublicBrand {
@@ -35,6 +38,8 @@ export interface PublicBrand {
 
 export interface StaffBrand extends PublicBrand {
   visibility: "private" | "members";
+  claimable: boolean;
+  placeholder: boolean;
   ownerName: string;
   ownerEmail: string;
   suspended: boolean;
@@ -98,10 +103,12 @@ export async function searchBrandsForStaff(db: Db, filter: z.input<typeof staffB
     ...filterConditions(filter),
     filter.visibility ? eq(brandClientProfiles.visibility, filter.visibility) : undefined,
     filter.archived === "active" ? isNull(brandClientProfiles.archivedAt) : filter.archived === "archived" ? isNotNull(brandClientProfiles.archivedAt) : undefined,
+    filter.claimable === "true" ? eq(brandClientProfiles.claimable, true) : filter.claimable === "false" ? eq(brandClientProfiles.claimable, false) : undefined,
   );
   const staffColumns = {
     ...columns,
     visibility: brandClientProfiles.visibility,
+    claimable: brandClientProfiles.claimable,
     ownerName: users.name,
     ownerEmail: users.email,
     suspended: sql<boolean>`${users.suspendedAt} is not null`,
@@ -111,7 +118,7 @@ export async function searchBrandsForStaff(db: Db, filter: z.input<typeof staffB
       .orderBy(...orderBy(filter)).limit(BRANDS_PER_PAGE).offset((current - 1) * BRANDS_PER_PAGE),
     db.select({ n: count() }).from(brandClientProfiles).innerJoin(users, eq(users.id, brandClientProfiles.userId)).where(where),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows: rows.map((row) => ({ ...row, placeholder: isUnclaimedEmail(row.ownerEmail) })), total: total?.n ?? 0 };
 }
 
 export async function listedBrandCountries(db: Db): Promise<string[]> {
@@ -121,3 +128,5 @@ export async function listedBrandCountries(db: Db): Promise<string[]> {
 export async function brandCountriesForStaff(db: Db): Promise<string[]> {
   return (await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles)).map((row) => row.country);
 }
+
+export const brandOperations = [...adminBrandOperations];

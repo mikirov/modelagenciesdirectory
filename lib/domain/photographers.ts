@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { adminPhotographerOperations } from "./admin-profiles";
+import { isUnclaimedEmail } from "./people";
 import type { Settings } from "./settings";
 
 export const PHOTOGRAPHER_SORTS = ["name", "newest"] as const;
@@ -21,6 +23,7 @@ export const photographerFilterSchema = z.object({
 export type PhotographerFilter = z.input<typeof photographerFilterSchema>;
 export const staffPhotographerFilterSchema = photographerFilterSchema.extend({
   archived: z.enum(["all", "active", "archived"]).default("all"),
+  claimable: z.enum(["true", "false"]).optional(),
 });
 
 export interface PublicPhotographer {
@@ -29,7 +32,7 @@ export interface PublicPhotographer {
 }
 
 export interface StaffPhotographer extends PublicPhotographer {
-  ownerName: string; ownerEmail: string; suspended: boolean;
+  ownerName: string; ownerEmail: string; suspended: boolean; claimable: boolean; placeholder: boolean;
 }
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
@@ -97,10 +100,12 @@ export async function searchPhotographersForStaff(db: Db, filter: z.input<typeof
     ...filterConditions(filter, true),
     filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined,
     filter.archived === "active" ? isNull(photographerProfiles.archivedAt) : filter.archived === "archived" ? isNotNull(photographerProfiles.archivedAt) : undefined,
+    filter.claimable === "true" ? eq(photographerProfiles.claimable, true) : filter.claimable === "false" ? eq(photographerProfiles.claimable, false) : undefined,
   ];
   const where = and(...conditions);
   const staffColumns = {
     ...columns,
+    claimable: photographerProfiles.claimable,
     ownerName: users.name,
     ownerEmail: users.email,
     suspended: sql<boolean>`${users.suspendedAt} is not null`,
@@ -110,7 +115,7 @@ export async function searchPhotographersForStaff(db: Db, filter: z.input<typeof
       .orderBy(...orderBy(filter)).limit(PHOTOGRAPHERS_PER_PAGE).offset((current - 1) * PHOTOGRAPHERS_PER_PAGE),
     db.select({ n: count() }).from(photographerProfiles).innerJoin(users, eq(users.id, photographerProfiles.userId)).where(where),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows: rows.map((row) => ({ ...row, placeholder: isUnclaimedEmail(row.ownerEmail) })), total: total?.n ?? 0 };
 }
 
 export async function listedPhotographerCountries(db: Db): Promise<string[]> {
@@ -120,3 +125,5 @@ export async function listedPhotographerCountries(db: Db): Promise<string[]> {
 export async function photographerCountriesForStaff(db: Db): Promise<string[]> {
   return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles)).map((row) => row.country);
 }
+
+export const photographerOperations = [...adminPhotographerOperations];

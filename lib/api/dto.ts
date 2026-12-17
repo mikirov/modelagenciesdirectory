@@ -31,6 +31,7 @@ const n = <S extends z.ZodType>(schema: S) => schema.nullable();
 
 export const emptyDto = named("Empty", z.object({}));
 export const createdDto = named("Created", z.object({ id }));
+export const profileCreatedDto = named("ProfileCreated", z.object({ id: text }));
 export const redirectDto = named("Redirect", z.object({ url: z.url() }));
 /** The acknowledgment of an online withdrawal: when it arrived, and whether the email went out. */
 export const withdrawalReceiptDto = named("WithdrawalReceipt", z.object({ id, receivedAt: timestamp, acknowledged: z.boolean() }));

@@ -156,7 +156,7 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
       await tx.delete(campaignRecords).where(eq(campaignRecords.modelId, profile.id));
       await tx.update(modelProfiles).set({
         slug: `former-${randomUUID()}`, professionalName: memberText("erased.name"), country: "ZZ", city: null, showCity: false, bio: "", experience: "", portfolioUrl: null, instagramUrl: null,
-        motherAgencyId: null, profileImageFileId: null, visibility: "private", updatedAt: now,
+        motherAgencyId: null, profileImageFileId: null, visibility: "private", claimable: false, updatedAt: now,
       }).where(eq(modelProfiles.id, profile.id));
     }
     await tx.delete(photographerProfiles).where(eq(photographerProfiles.userId, userId));

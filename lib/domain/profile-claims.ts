@@ -14,7 +14,7 @@ import {
 import { PROFILE_CLAIM_TARGET_TYPES, type ProfileClaimTargetType } from "@/lib/db/schema/claims";
 import type { Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { ADULT_AGE, type DecisionStatus, type MemberRole } from "./constants";
+import { ADULT_AGE, isErased, type DecisionStatus, type MemberRole } from "./constants";
 import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
@@ -27,14 +27,22 @@ const RESERVED_EXAMPLE_DOMAINS = ["example.com", "example.org", "example.net"] a
 const SUPERSEDED_BY_AGENCY_REASON = "The listing was verified through the agency claim process.";
 const SUPERSEDED_BY_PROFILE_REASON = "The listing was verified through a profile claim.";
 
+const emailDomain = (value: string): string => {
+  const at = value.lastIndexOf("@");
+  return at === -1 ? value : value.slice(at + 1);
+};
+
 export const isPlaceholderOwnerEmail = (email: string): boolean => {
   const value = email.trim().toLowerCase();
-  if (isReservedEmail(value)) return true;
-  if (value.endsWith(".test") || value.endsWith(".example")) return true;
-  return RESERVED_EXAMPLE_DOMAINS.some((domain) => value === domain || value.endsWith(`.${domain}`));
+  if (isErased(value)) return false;
+  const domain = emailDomain(value);
+  if (isReservedEmail(domain)) return true;
+  if (domain.endsWith(".test") || domain.endsWith(".example")) return true;
+  return RESERVED_EXAMPLE_DOMAINS.some((reserved) => domain === reserved || domain.endsWith(`.${reserved}`));
 };
 
 async function placeholderUser(db: Db, owner: { id: string; email: string }): Promise<boolean> {
+  if (isErased(owner.email.trim().toLowerCase())) return false;
   if (isPlaceholderOwnerEmail(owner.email)) return true;
   const [account] = await db.select({ id: accounts.id }).from(accounts).where(eq(accounts.userId, owner.id)).limit(1);
   return !account;
@@ -225,6 +233,33 @@ async function isClaimantMinor(db: Db, userId: string): Promise<boolean> {
 
 const relationshipActive = (row: RelationshipRow) => row.archivedAt === null && row.status !== "rejected";
 
+async function representedAgencyId(tx: Db, userIds: string[]): Promise<string | null> {
+  for (const userId of userIds) {
+    const [row] = await tx.select({ targetAgencyId: professionalRelationships.targetAgencyId }).from(professionalRelationships).where(and(
+      eq(professionalRelationships.userId, userId),
+      eq(professionalRelationships.role, "represented_model"),
+      isNotNull(professionalRelationships.targetAgencyId),
+      eq(professionalRelationships.status, "verified"),
+      isNull(professionalRelationships.archivedAt),
+    )).orderBy(asc(professionalRelationships.createdAt)).limit(1);
+    if (row?.targetAgencyId) return row.targetAgencyId;
+  }
+  return null;
+}
+
+async function modelRepresentation(
+  tx: Db, claimantId: string, target: ModelRow, survivor: ModelRow | null,
+): Promise<{ motherAgencyId: string | null; represented: boolean }> {
+  const motherAgencyId = target.motherAgencyId ?? survivor?.motherAgencyId ?? null;
+  if (motherAgencyId) return { motherAgencyId, represented: true };
+  const linkedAgencyId = await representedAgencyId(tx, [...new Set([target.userId, claimantId])]);
+  if (linkedAgencyId) return { motherAgencyId: linkedAgencyId, represented: true };
+  const [role] = await tx.select({ role: userRoles.role }).from(userRoles).where(and(
+    eq(userRoles.userId, claimantId), eq(userRoles.role, "represented_model"), isNull(userRoles.revokedAt),
+  )).limit(1);
+  return { motherAgencyId: null, represented: Boolean(role) };
+}
+
 async function relationshipDuplicate(tx: Db, claimantId: string, source: RelationshipRow): Promise<boolean> {
   const [duplicate] = await tx.select({ id: professionalRelationships.id }).from(professionalRelationships).where(and(
     eq(professionalRelationships.userId, claimantId),
@@ -333,7 +368,8 @@ interface TargetApproval {
 }
 
 async function mergeOrTransferModel(tx: Db, claimantId: string, target: ModelRow, survivor: ModelRow | null, now: Date) {
-  let role: MemberRole;
+  const representation = await modelRepresentation(tx, claimantId, target, survivor);
+  const role: MemberRole = representation.represented ? "represented_model" : "freelance_model";
   let outcome: ApprovalOutcome;
   let survivorId: string;
   if (survivor) {
@@ -341,7 +377,6 @@ async function mergeOrTransferModel(tx: Db, claimantId: string, target: ModelRow
     const [survivorPrivate] = await tx.select().from(modelPrivate).where(eq(modelPrivate.modelProfileId, survivor.id)).limit(1);
     const effectiveDob = survivorPrivate?.dateOfBirth ?? targetPrivate?.dateOfBirth ?? null;
     const minor = effectiveDob !== null && ageOn(effectiveDob, today()) < ADULT_AGE;
-    const motherAgencyId = target.motherAgencyId ?? survivor.motherAgencyId;
     const targetSlug = target.slug;
     await tx.update(modelProfiles).set({ slug: `${targetSlug}-retired-${randomUUID().slice(0, 8)}` }).where(eq(modelProfiles.id, target.id));
     await tx.update(modelProfiles).set({
@@ -354,7 +389,7 @@ async function mergeOrTransferModel(tx: Db, claimantId: string, target: ModelRow
       experience: nonEmpty(survivor.experience) ?? target.experience,
       portfolioUrl: nonEmpty(survivor.portfolioUrl) ?? target.portfolioUrl,
       instagramUrl: nonEmpty(survivor.instagramUrl) ?? target.instagramUrl,
-      motherAgencyId,
+      motherAgencyId: representation.motherAgencyId,
       profileImageFileId: survivor.profileImageFileId ?? target.profileImageFileId,
       visibility: minor ? "private" : "members",
       claimable: false,
@@ -367,7 +402,6 @@ async function mergeOrTransferModel(tx: Db, claimantId: string, target: ModelRow
     await tx.update(professionalRelationships).set({ targetModelId: survivor.id }).where(eq(professionalRelationships.targetModelId, target.id));
     await tx.update(campaignRecords).set({ modelId: survivor.id }).where(eq(campaignRecords.modelId, target.id));
     await tx.delete(modelProfiles).where(eq(modelProfiles.id, target.id));
-    role = motherAgencyId ? "represented_model" : "freelance_model";
     outcome = "merged";
     survivorId = survivor.id;
   } else {
@@ -375,9 +409,9 @@ async function mergeOrTransferModel(tx: Db, claimantId: string, target: ModelRow
     const effectiveDob = targetPrivate?.dateOfBirth ?? null;
     const minor = effectiveDob !== null && ageOn(effectiveDob, today()) < ADULT_AGE;
     await tx.update(modelProfiles).set({
-      userId: claimantId, showCity: minor ? false : target.showCity, visibility: minor ? "private" : "members", claimable: false, updatedAt: now,
+      userId: claimantId, motherAgencyId: representation.motherAgencyId,
+      showCity: minor ? false : target.showCity, visibility: minor ? "private" : "members", claimable: false, updatedAt: now,
     }).where(eq(modelProfiles.id, target.id));
-    role = target.motherAgencyId ? "represented_model" : "freelance_model";
     outcome = "transferred";
     survivorId = target.id;
   }

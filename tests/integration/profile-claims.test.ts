@@ -5,7 +5,8 @@ import { fileURLToPath } from "node:url";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import {
-  adminProfileClaims, approveClaimedProfile, createProfileClaim, decideProfileClaim, isClaimableOwner, myProfileClaims, profileClaimForStaff, resolveClaimTarget,
+  adminProfileClaims, approveClaimedProfile, createProfileClaim, decideProfileClaim, isClaimableOwner,
+  isPlaceholderOwnerEmail, myProfileClaims, profileClaimForStaff, resolveClaimTarget,
 } from "@/lib/domain/profile-claims";
 import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, upload, uploadImage } from "./setup";
 
@@ -421,6 +422,88 @@ describe("profile claim decisions", () => {
     expect(moved).toMatchObject({ userId: claimant, motherAgencyId: agency.id, claimable: false });
     const roles = await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant));
     expect(roles.map((row) => row.role)).toEqual(["represented_model"]);
+    expect((await audits("profile_claim.approve"))[0]!.details).toMatchObject({ outcome: "transferred", role: "represented_model" });
+  });
+
+  test("grants represented_model on transfer when only a verified representation relationship links the target", async () => {
+    const agency = await makeAgency("mother");
+    const placeholder = await makePlaceholder();
+    const target = await makeModelTarget(placeholder, { motherAgencyId: null });
+    await db.insert(schema.professionalRelationships).values({
+      userId: placeholder, role: "represented_model", targetAgencyId: agency.id, kind: "representation", startedOn: "2025-01-01",
+      description: "Verified representation relationship for the placeholder.", status: "verified",
+    });
+    const { id } = await submitClaim(claimant, "model", target.id);
+    await decideClaim(staff, id, { approve: true });
+    const [moved] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, target.id));
+    expect(moved).toMatchObject({ userId: claimant, motherAgencyId: agency.id, claimable: false });
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).map((row) => row.role)).toEqual(["represented_model"]);
+    expect((await audits("profile_claim.approve"))[0]!.details).toMatchObject({ outcome: "transferred", role: "represented_model" });
+  });
+
+  test("grants represented_model on merge when only a verified representation relationship links the target placeholder", async () => {
+    const agency = await makeAgency("mother");
+    const placeholder = await makePlaceholder();
+    const target = await makeModelTarget(placeholder, { motherAgencyId: null });
+    await db.insert(schema.professionalRelationships).values({
+      userId: placeholder, role: "represented_model", targetAgencyId: agency.id, kind: "representation", startedOn: "2025-01-01",
+      description: "Verified representation relationship for the placeholder.", status: "verified",
+    });
+    const survivor = await makeModel(claimant);
+    await db.update(schema.modelProfiles).set({ motherAgencyId: null }).where(eq(schema.modelProfiles.id, survivor.id));
+    const { id } = await submitClaim(claimant, "model", target.id);
+    await decideClaim(staff, id, { approve: true });
+    const [merged] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, survivor.id));
+    expect(merged).toMatchObject({ userId: claimant, motherAgencyId: agency.id, claimable: false });
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).map((row) => row.role)).toEqual(["represented_model"]);
+    expect((await audits("profile_claim.approve"))[0]!.details).toMatchObject({ outcome: "merged", role: "represented_model" });
+  });
+
+  test("grants represented_model on merge when only the claimant's survivor has a verified representation relationship", async () => {
+    const agency = await makeAgency("mother");
+    const target = await makeModelTarget(await makePlaceholder(), { motherAgencyId: null });
+    const survivor = await makeModel(claimant);
+    await db.update(schema.modelProfiles).set({ motherAgencyId: null }).where(eq(schema.modelProfiles.id, survivor.id));
+    await db.insert(schema.professionalRelationships).values({
+      userId: claimant, role: "represented_model", targetAgencyId: agency.id, kind: "representation", startedOn: "2025-01-01",
+      description: "Verified representation relationship for the claimant.", status: "verified",
+    });
+    const { id } = await submitClaim(claimant, "model", target.id);
+    await decideClaim(staff, id, { approve: true });
+    const [merged] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, survivor.id));
+    expect(merged).toMatchObject({ userId: claimant, motherAgencyId: agency.id, claimable: false });
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).map((row) => row.role)).toEqual(["represented_model"]);
+    expect((await audits("profile_claim.approve"))[0]!.details).toMatchObject({ outcome: "merged", role: "represented_model" });
+  });
+
+  test("ignores unverified or archived representation relationships when mapping the model claim role", async () => {
+    const agency = await makeAgency("mother");
+    const placeholder = await makePlaceholder();
+    const target = await makeModelTarget(placeholder, { motherAgencyId: null });
+    await db.insert(schema.professionalRelationships).values([
+      {
+        userId: placeholder, role: "represented_model", targetAgencyId: agency.id, kind: "representation", startedOn: "2025-01-01",
+        description: "Pending representation relationship.", status: "pending",
+      },
+      {
+        userId: claimant, role: "represented_model", targetAgencyId: agency.id, kind: "representation", startedOn: "2025-01-01",
+        description: "Archived representation relationship.", status: "verified", archivedAt: new Date(),
+      },
+    ]);
+    const { id } = await submitClaim(claimant, "model", target.id);
+    await decideClaim(staff, id, { approve: true });
+    const [moved] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, target.id));
+    expect(moved).toMatchObject({ userId: claimant, motherAgencyId: null, claimable: false });
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).map((row) => row.role)).toEqual(["freelance_model"]);
+    expect((await audits("profile_claim.approve"))[0]!.details).toMatchObject({ outcome: "transferred", role: "freelance_model" });
+  });
+
+  test("keeps represented_model when the claimant already holds that role", async () => {
+    const target = await makeModelTarget(await makePlaceholder(), { motherAgencyId: null });
+    await db.insert(schema.userRoles).values({ userId: claimant, role: "represented_model", grantedBy: "application-review" });
+    const { id } = await submitClaim(claimant, "model", target.id);
+    await decideClaim(staff, id, { approve: true });
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).map((row) => row.role)).toEqual(["represented_model"]);
     expect((await audits("profile_claim.approve"))[0]!.details).toMatchObject({ outcome: "transferred", role: "represented_model" });
   });
 
@@ -869,6 +952,21 @@ describe("profile claim queries and helpers", () => {
     const representative = await makeLoginOwner();
     await db.insert(schema.agencyRepresentatives).values({ agencyId: agency.id, userId: representative });
     expect(await resolveClaimTarget(db, "agency", agency.id)).toMatchObject({ ownerIsPlaceholder: false, ownerUserIds: [representative] });
+  });
+
+  test("classifies placeholder emails by domain and ignores erased accounts", async () => {
+    for (const email of ["user@example.com", "user@example.org", "user@example.net", "user@sub.example.com", "seeded@staging.example.test", "unclaimed-id@unclaimed.invalid", "example.com"]) {
+      expect(isPlaceholderOwnerEmail(email)).toBe(true);
+    }
+    for (const email of ["example.com@people.com", "user@myexample.com", "former-id@erased.invalid", "former-id@erased.invalid ", "real@people.com"]) {
+      expect(isPlaceholderOwnerEmail(email)).toBe(false);
+    }
+    const exampleLogin = await makeLoginOwner();
+    await db.update(schema.users).set({ email: "user@example.com" }).where(eq(schema.users.id, exampleLogin));
+    expect(await isClaimableOwner(db, exampleLogin)).toBe(true);
+    const exampleLocalPart = await makeLoginOwner();
+    await db.update(schema.users).set({ email: "example.com@people.com" }).where(eq(schema.users.id, exampleLocalPart));
+    expect(await isClaimableOwner(db, exampleLocalPart)).toBe(false);
   });
 
   test("lists claims for the claimant and claims staff with evidence and target summaries", async () => {

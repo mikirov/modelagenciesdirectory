@@ -7,6 +7,7 @@ import { runDaily } from "@/lib/domain/daily";
 import { layoutFor, nextSteps, reportTotals } from "@/lib/domain/dashboard";
 import { cleanErasedFiles } from "@/lib/domain/erasure";
 import { notify } from "@/lib/domain/notify";
+import { isClaimableOwner, isClaimableTarget, resolveClaimTarget } from "@/lib/domain/profile-claims";
 import { dataSubjects } from "@/lib/domain/privacy";
 import { loadSettings } from "@/lib/domain/settings";
 import { getStorage } from "@/lib/files/storage";
@@ -311,6 +312,40 @@ describe("deleting an account", () => {
     expect(await outcome(erase(id))).toBe("wrong_state");
     await notify(db, { userId: user, type: "review_published", href: "/app" });
     expect(await db.$count(schema.notifications, eq(schema.notifications.userId, user))).toBe(0);
+  });
+
+  test("clears claimable on the kept profile and never treats an erased account as a placeholder", async () => {
+    const user = await makeUser({ roles: ["represented_model"], paid: false });
+    const model = await makeModel(user);
+    await db.update(schema.modelProfiles).set({ claimable: true }).where(eq(schema.modelProfiles.id, model.id));
+    await db.insert(schema.accounts).values({ id: "erased-login", accountId: user, providerId: "credential", userId: user, password: "hash" });
+    await erase((await ask(user, { kind: "deletion" })).id);
+
+    const [profile] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, model.id));
+    expect(profile).toMatchObject({ userId: user, claimable: false });
+    expect(await isClaimableOwner(db, user)).toBe(false);
+    const resolved = await resolveClaimTarget(db, "model", model.id);
+    expect(resolved).toMatchObject({ ownerUserId: user, ownerIsPlaceholder: false, claimable: false });
+    expect(isClaimableTarget(resolved!)).toBe(false);
+
+    await db.update(schema.modelProfiles).set({ claimable: true }).where(eq(schema.modelProfiles.id, model.id));
+    const forced = await resolveClaimTarget(db, "model", model.id);
+    expect(forced).toMatchObject({ ownerIsPlaceholder: false, claimable: true });
+    expect(isClaimableTarget(forced!)).toBe(false);
+
+    const claimant = await makeUser({ name: "Erased Claims Claimant" });
+    expect(await outcome(call(claimant, "POST", "/claims", {
+      targetType: "model", targetId: model.id, statement: "I am the person behind this profile and can prove it.",
+      files: [await upload(claimant, "claim")],
+    }))).toBe("wrong_state");
+    const [claim] = await db.insert(schema.profileClaims).values({
+      claimantId: claimant, targetType: "model", targetId: model.id,
+      statement: "I am the person behind this profile and can prove it.",
+    }).returning();
+    const staff = await makeUser({ staff: ["verification_reviewer"] });
+    expect(await outcome(call(staff, "POST", `/admin/profile-claims/${claim!.id}/decide`, { approve: true }))).toBe("wrong_state");
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, model.id)))[0]).toMatchObject({ userId: user, claimable: true });
+    expect(await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).toEqual([]);
   });
 
   test("an account that only ever used Google can ask, and its sign-in is removed", async () => {

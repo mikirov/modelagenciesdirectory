@@ -150,17 +150,29 @@ export async function submitAgencyInviteClaim(
   if (input.files.length === 0) throw invalidField("files", "files_required");
   if (!token || token.length > 512) throw new DomainError("not_found");
 
+  const tokenHash = hashAgencyInviteToken(token);
   let result: { id: string; applicantId: string };
   try {
     result = await db.transaction(async (tx) => {
-      const [invite] = await tx.select().from(agencyInvites)
-        .where(eq(agencyInvites.tokenHash, hashAgencyInviteToken(token))).for("update").limit(1);
-      if (!invite) throw new DomainError("not_found");
-      const [agency] = await tx.select().from(agencyProfiles).where(eq(agencyProfiles.id, invite.agencyId)).for("update").limit(1);
-      if (!agency) throw new DomainError("not_found");
+      // Lock in the same order as generation and application cleanup: application, agency, invite.
+      const [hint] = await tx.select({ applicationId: agencyInvites.applicationId }).from(agencyInvites)
+        .where(eq(agencyInvites.tokenHash, tokenHash)).limit(1);
+      if (!hint) throw new DomainError("not_found");
+
       const [application] = await tx.select({ id: applications.id, userId: applications.userId })
-        .from(applications).where(eq(applications.id, invite.applicationId)).for("update").limit(1);
+        .from(applications).where(eq(applications.id, hint.applicationId)).for("update").limit(1);
       if (!application) throw new DomainError("not_found");
+
+      const [current] = await tx.select().from(agencyInvites)
+        .where(eq(agencyInvites.applicationId, application.id)).limit(1);
+      if (!current || current.tokenHash !== tokenHash) throw new DomainError("not_found");
+
+      const [agency] = await tx.select().from(agencyProfiles).where(eq(agencyProfiles.id, current.agencyId)).for("update").limit(1);
+      if (!agency) throw new DomainError("not_found");
+
+      const [invite] = await tx.select().from(agencyInvites)
+        .where(eq(agencyInvites.id, current.id)).for("update").limit(1);
+      if (!invite || invite.tokenHash !== tokenHash) throw new DomainError("not_found");
 
       const state = agencyInviteState(invite, agency);
       if (state === "used") throw new DomainError("invite_used");
@@ -179,6 +191,11 @@ export async function submitAgencyInviteClaim(
         isNull(agencyRepresentatives.revokedAt),
       )).limit(1);
       if (representative) throw new DomainError("own_profile");
+
+      const [pendingAgencyClaim] = await tx.select({ id: agencyClaims.id }).from(agencyClaims).where(and(
+        eq(agencyClaims.agencyId, agency.id), eq(agencyClaims.status, "pending"),
+      )).limit(1);
+      if (pendingAgencyClaim) throw new DomainError("already_exists");
 
       const documents = await ownFiles(tx, actor.userId, input.files, "claim");
       const claim = await insertProfileClaim(tx, {

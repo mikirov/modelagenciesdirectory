@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
+import postgres from "postgres";
 import { schema } from "@/lib/db";
 import {
   AGENCY_INVITE_DAYS, hashAgencyInviteToken, lookupAgencyInvite, submitAgencyInviteClaim,
@@ -603,6 +604,12 @@ describe("agency invite generation and claim submission", () => {
     const { applicationId, agencyId } = await submitNewAgency(owner);
     const { token } = await issueInvite(applicationId);
 
+    const [legacyPending] = await db.insert(schema.agencyClaims).values({
+      agencyId, userId: other, position: claimPosition, statement: claimStatement,
+    }).returning();
+    expect(await outcome(claimWithInvite(token, claimant))).toBe("already_exists");
+    await db.delete(schema.agencyClaims).where(eq(schema.agencyClaims.id, legacyPending!.id));
+
     const [pending] = await db.insert(schema.profileClaims).values({
       claimantId: other, targetType: "agency", targetId: agencyId, statement: claimStatement,
     }).returning();
@@ -618,6 +625,47 @@ describe("agency invite generation and claim submission", () => {
     const { id } = await claimWithInvite(token, claimant);
     const [created] = await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, id));
     expect(created).toMatchObject({ claimantId: claimant, targetId: agencyId, status: "pending" });
+  });
+
+  test("locks application before agency and invite when submitting an invite claim", async () => {
+    const { applicationId, agencyId } = await submitNewAgency(owner);
+    const { token } = await issueInvite(applicationId);
+    const [invite] = await db.select().from(schema.agencyInvites).where(eq(schema.agencyInvites.applicationId, applicationId));
+    const file = await upload(claimant, "claim");
+    const actor = await actorFor(claimant);
+    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const submissions: Array<Promise<{ id: string }>> = [];
+    try {
+      await sql.begin(async (locked) => {
+        await locked`select id from applications where id = ${applicationId} for update`;
+        submissions.push(submitAgencyInviteClaim(db, actor, token, {
+          position: claimPosition, statement: claimStatement, files: [file],
+        }));
+        let waiting = false;
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          const [row] = await locked<{ n: number }[]>`
+            select count(*)::int as n from pg_locks where not granted`;
+          if ((row?.n ?? 0) > 0) {
+            waiting = true;
+            break;
+          }
+          await Bun.sleep(20);
+        }
+        expect(waiting).toBe(true);
+        await locked.unsafe("SET LOCAL lock_timeout = '1000ms'");
+        const lockedInvite = await locked<{ id: string }[]>`
+          select id from agency_invites where id = ${invite!.id} for update`;
+        expect(lockedInvite[0]!.id).toBe(invite!.id);
+      });
+    } catch (error) {
+      for (const submission of submissions) await submission.catch(() => undefined);
+      await sql.end({ timeout: 5 });
+      throw error;
+    }
+    const claim = await submissions[0]!;
+    await sql.end({ timeout: 5 });
+    const [stored] = await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, claim.id));
+    expect(stored).toMatchObject({ claimantId: claimant, targetId: agencyId, position: claimPosition, status: "pending" });
   });
 
   test("hides invite-only agencies from generic claims while admin-created agencies stay claimable", async () => {

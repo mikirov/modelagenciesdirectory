@@ -26,6 +26,7 @@ export const professionalRelationships = pgTable("professional_relationships", {
   reason: text("reason"),
   decidedBy: text("decided_by").references(() => users.id),
   decidedAt: at("decided_at"),
+  archivedAt: at("archived_at"),
   createdAt: createdAt(),
 }, (t) => [
   check("relationship_one_target", sql`num_nonnulls(${t.targetAgencyId}, ${t.targetModelId}) = 1`),

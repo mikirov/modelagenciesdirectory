@@ -223,6 +223,7 @@ async function createProfile(db: Db, application: typeof applications.$inferSele
       userId, slug: uniqueSlug(a.professionalName!), professionalName: a.professionalName!, country: a.country!, city: a.city ?? null,
       experience: a.experience ?? "", portfolioUrl: a.portfolioUrl ?? null, instagramUrl: a.instagramUrl ?? null,
       profileImageFileId: application.profileImageFileId,
+      visibility: application.dateOfBirth && ageOn(application.dateOfBirth, today()) < ADULT_AGE ? "private" : "members",
     }).onConflictDoUpdate({
       target: modelProfiles.userId,
       set: { updatedAt: new Date(), ...(application.profileImageFileId ? { profileImageFileId: application.profileImageFileId } : {}) },

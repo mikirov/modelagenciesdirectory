@@ -37,7 +37,7 @@ describe("applications", () => {
     expect(actor.roles).toEqual(["freelance_model"]);
     expect(actor.activeRoles).toEqual([]);
     const [profile] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.userId, user));
-    expect(profile).toMatchObject({ visibility: "private", showCity: false });
+    expect(profile).toMatchObject({ visibility: "members", showCity: false });
     const events = await db.select().from(schema.applicationEvents).where(eq(schema.applicationEvents.applicationId, id));
     expect(events.map((event) => event.toStatus)).toEqual(["submitted", "under_review", "approved"]);
     const log = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, id));

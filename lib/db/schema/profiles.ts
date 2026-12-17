@@ -29,6 +29,8 @@ export const agencyProfiles = pgTable("agency_profiles", {
   /** VÈLISHE and its partners carry a visible conflict-of-interest disclosure. */
   founderAffiliated: boolean("founder_affiliated").notNull().default(false),
   synthetic: boolean("synthetic").notNull().default(false),
+  archivedAt: at("archived_at"),
+  claimable: boolean("claimable").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [
@@ -80,8 +82,10 @@ export const modelProfiles = pgTable("model_profiles", {
   instagramUrl: text("instagram_url"),
   motherAgencyId: uuid("mother_agency_id").references(() => agencyProfiles.id),
   profileImageFileId: uuid("profile_image_file_id").references((): AnyPgColumn => files.id),
-  visibility: e.profileVisibility("visibility").notNull().default("private"),
+  visibility: e.profileVisibility("visibility").notNull().default("members"),
   synthetic: boolean("synthetic").notNull().default(false),
+  archivedAt: at("archived_at"),
+  claimable: boolean("claimable").notNull().default(false),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [index("model_profiles_visibility_idx").on(t.visibility, t.professionalName)]);
@@ -101,6 +105,8 @@ export const photographerProfiles = pgTable("photographer_profiles", {
   portfolioUrl: text("portfolio_url").notNull(),
   profileImageFileId: uuid("profile_image_file_id").references((): AnyPgColumn => files.id),
   visibility: e.profileVisibility("visibility").notNull().default("members"),
+  archivedAt: at("archived_at"),
+  claimable: boolean("claimable").notNull().default(false),
   createdAt: createdAt(),
 }, (t) => [index("photographer_profiles_visibility_idx").on(t.visibility, t.professionalName)]);
 
@@ -112,6 +118,9 @@ export const brandClientProfiles = pgTable("brand_client_profiles", {
   representativeName: text("representative_name").notNull(),
   position: text("position").notNull(),
   profileImageFileId: uuid("profile_image_file_id").references((): AnyPgColumn => files.id),
+  visibility: e.profileVisibility("visibility").notNull().default("members"),
+  archivedAt: at("archived_at"),
+  claimable: boolean("claimable").notNull().default(false),
   createdAt: createdAt(),
 });
 

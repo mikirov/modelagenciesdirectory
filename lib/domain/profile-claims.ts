@@ -9,7 +9,7 @@ import type { Database, Db } from "@/lib/db";
 import {
   accounts, agencyClaims, agencyProfiles, agencyRepresentatives, agencyReviews, applications, brandClientProfiles, campaignRecords, files,
   memberships, modelPrivate, modelProfiles, modelReviews, photographerProfiles, profileClaimDocuments, profileClaims,
-  professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, sessions, subscriptionRecords, userRoles, users,
+  professionalRelationships, reviewAppeals, reviewDisputes, reviewEvidence, reviewResponses, sessions, subscriptionRecords, userRoles, users,
 } from "@/lib/db/schema";
 import { PROFILE_CLAIM_TARGET_TYPES, type ProfileClaimTargetType } from "@/lib/db/schema/claims";
 import type { Actor } from "@/lib/permissions/check";
@@ -257,7 +257,17 @@ async function movePlaceholderHistory(tx: Db, placeholderId: string, claimantId:
   await tx.update(files).set({ ownerId: claimantId }).where(eq(files.ownerId, placeholderId));
   await tx.update(reviewResponses).set({ authorId: claimantId }).where(eq(reviewResponses.authorId, placeholderId));
   await tx.update(reviewDisputes).set({ openedBy: claimantId }).where(eq(reviewDisputes.openedBy, placeholderId));
-  await tx.update(reviewAppeals).set({ openedBy: claimantId }).where(eq(reviewAppeals.openedBy, placeholderId));
+  const placeholderAppeals = await tx.select().from(reviewAppeals).where(eq(reviewAppeals.openedBy, placeholderId)).for("update");
+  for (const appeal of placeholderAppeals) {
+    const [existing] = await tx.select({ id: reviewAppeals.id }).from(reviewAppeals)
+      .where(and(eq(reviewAppeals.disputeId, appeal.disputeId), eq(reviewAppeals.openedBy, claimantId))).limit(1);
+    if (existing) {
+      await tx.update(reviewEvidence).set({ appealId: existing.id }).where(eq(reviewEvidence.appealId, appeal.id));
+      await tx.delete(reviewAppeals).where(eq(reviewAppeals.id, appeal.id));
+    } else {
+      await tx.update(reviewAppeals).set({ openedBy: claimantId }).where(eq(reviewAppeals.id, appeal.id));
+    }
+  }
   return archivedDuplicates;
 }
 
@@ -544,9 +554,9 @@ export interface ProfileClaimDecision {
 }
 
 export async function decideProfileClaim(db: Database, staff: Actor, claimId: string, input: DecideProfileClaimInput): Promise<ProfileClaimDecision> {
-  if (!input.approve && !input.reason) throw invalidField("reason", "required");
+  const reason = input.reason?.trim() || null;
+  if (!input.approve && !reason) throw invalidField("reason", "required");
   if (!UUID_PATTERN.test(claimId)) throw new DomainError("not_found");
-  const reason = input.reason ?? null;
   const result = await db.transaction(async (tx) => {
     const [claim] = await tx.select().from(profileClaims).where(eq(profileClaims.id, claimId)).for("update").limit(1);
     if (!claim) throw new DomainError("not_found");
@@ -597,6 +607,7 @@ export interface ApproveClaimedProfileInput {
 
 export async function approveClaimedProfile(db: Database, staff: Actor, input: ApproveClaimedProfileInput): Promise<ProfileClaimDecision> {
   if (input.claimId) {
+    if (!UUID_PATTERN.test(input.claimId)) throw new DomainError("not_found");
     const [claim] = await db.select({ claimantId: profileClaims.claimantId, targetType: profileClaims.targetType, targetId: profileClaims.targetId })
       .from(profileClaims).where(eq(profileClaims.id, input.claimId)).limit(1);
     if (!claim) throw new DomainError("not_found");
@@ -606,7 +617,7 @@ export async function approveClaimedProfile(db: Database, staff: Actor, input: A
     return decideProfileClaim(db, staff, input.claimId, { approve: true, reason: input.reason ?? null });
   }
   if (input.claimantId === staff.userId) throw new DomainError("conflict_of_interest");
-  const reason = input.reason ?? null;
+  const reason = input.reason?.trim() || null;
   const result = await db.transaction(async (tx) => {
     const now = new Date();
     const approval = await approveClaimTarget(tx, {
@@ -721,7 +732,7 @@ export async function adminProfileClaims(
   const evidence = await evidenceForClaims(db, rows.map((row) => row.claim.id));
   const items = await Promise.all(rows.map(async (row) => adminRow(
     row,
-    await resolveClaimTarget(db, row.claim.targetType, row.claim.targetId),
+    await resolveTargetForClaim(db, row.claim),
     evidence.get(row.claim.id) ?? [],
   )));
   return { rows: items, total: total?.n ?? 0 };
@@ -733,7 +744,7 @@ export async function profileClaimForStaff(db: Db, id: string): Promise<AdminPro
     .innerJoin(users, eq(users.id, profileClaims.claimantId)).where(eq(profileClaims.id, id)).limit(1);
   if (!row) return null;
   const evidence = await evidenceForClaims(db, [row.claim.id]);
-  return adminRow(row, await resolveClaimTarget(db, row.claim.targetType, row.claim.targetId), evidence.get(row.claim.id) ?? []);
+  return adminRow(row, await resolveTargetForClaim(db, row.claim), evidence.get(row.claim.id) ?? []);
 }
 
 async function claimantVerifiedTarget(db: Db, claimantId: string, targetType: ProfileClaimTargetType): Promise<ClaimTarget | null> {
@@ -744,6 +755,14 @@ async function claimantVerifiedTarget(db: Db, claimantId: string, targetType: Pr
   if (targetType === "photographer") return resolveClaimTarget(db, "photographer", claimantId);
   if (targetType === "brand") return resolveClaimTarget(db, "brand", claimantId);
   return null;
+}
+
+async function resolveTargetForClaim(
+  db: Db, claim: Pick<ProfileClaimRow, "claimantId" | "targetType" | "targetId" | "status">,
+): Promise<ClaimTarget | null> {
+  const target = await resolveClaimTarget(db, claim.targetType, claim.targetId);
+  if (target || claim.status !== "verified") return target;
+  return claimantVerifiedTarget(db, claim.claimantId, claim.targetType);
 }
 
 export interface MyProfileClaim {
@@ -765,8 +784,7 @@ export async function myProfileClaims(db: Db, userId: string): Promise<MyProfile
   const rows = await db.select().from(profileClaims).where(eq(profileClaims.claimantId, userId))
     .orderBy(desc(profileClaims.createdAt), desc(profileClaims.id));
   return Promise.all(rows.map(async (claim) => {
-    let target = await resolveClaimTarget(db, claim.targetType, claim.targetId);
-    if (!target && claim.status === "verified") target = await claimantVerifiedTarget(db, userId, claim.targetType);
+    const target = await resolveTargetForClaim(db, claim);
     return {
       id: claim.id, targetType: claim.targetType, targetId: claim.targetId, target,
       targetName: target?.displayName ?? null, targetLink: target?.link ?? null,

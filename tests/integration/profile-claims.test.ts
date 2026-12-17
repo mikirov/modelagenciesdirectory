@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import {
-  adminProfileClaims, approveClaimedProfile, createProfileClaim, isClaimableOwner, myProfileClaims, profileClaimForStaff, resolveClaimTarget,
+  adminProfileClaims, approveClaimedProfile, createProfileClaim, decideProfileClaim, isClaimableOwner, myProfileClaims, profileClaimForStaff, resolveClaimTarget,
 } from "@/lib/domain/profile-claims";
 import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, upload, uploadImage } from "./setup";
 
@@ -343,6 +343,7 @@ describe("profile claim decisions", () => {
     const { id } = await submitClaim(claimant, "model", target.id);
     expect(await outcome(decideClaim(await makeUser({ staff: ["content_moderator"] }), id, { approve: true }))).toBe("staff_only");
     expect(await outcome(decideClaim(staff, id, { approve: false }))).toBe("invalid:reason=required");
+    expect(await outcome(decideProfileClaim(db, await actorFor(staff), id, { approve: false, reason: "   " }))).toBe("invalid:reason=required");
     await decideClaim(staff, id, { approve: false, reason: "The evidence does not match this profile." });
 
     const [claim] = await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, id));
@@ -442,6 +443,9 @@ describe("profile claim decisions", () => {
     expect((await db.select().from(schema.files).where(eq(schema.files.id, photographerPhoto)))[0]!.ownerId).toBe(claimant);
     expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).map((row) => row.role)).toEqual(["photographer"]);
     expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, claimant))).toEqual([]);
+    expect((await profileClaimForStaff(db, photographerClaim.id))?.target).toMatchObject({
+      id: claimant, displayName: "Target Photographer", link: `/photographers/${claimant}`,
+    });
 
     const brandOwner = await makePlaceholder("brand_client");
     const brandPhoto = await uploadImage(brandOwner, "profile_image");
@@ -460,6 +464,10 @@ describe("profile claim decisions", () => {
     expect(await db.select().from(schema.brandClientProfiles).where(eq(schema.brandClientProfiles.userId, brandOwner))).toEqual([]);
     expect(await db.select().from(schema.users).where(eq(schema.users.id, brandOwner))).toEqual([]);
     expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, other))).map((row) => row.role)).toEqual(["brand_client"]);
+    expect((await profileClaimForStaff(db, brandClaim.id))?.target).toMatchObject({
+      id: other, displayName: "Target Brand", link: `/brands/${other}`,
+    });
+    expect((await adminProfileClaims(db, { status: "all", page: 1 })).rows.map((row) => row.id).sort()).toEqual([photographerClaim.id, brandClaim.id].sort());
     expect((await audits("profile_claim.approve")).map((row) => row.details)).toEqual([
       expect.objectContaining({ targetType: "photographer", outcome: "transferred", role: "photographer" }),
       expect.objectContaining({ targetType: "brand", outcome: "transferred", role: "brand_client" }),
@@ -602,6 +610,9 @@ describe("profile claim decisions", () => {
     const mine = await myProfileClaims(db, claimant);
     expect(mine[0]).toMatchObject({ id, status: "verified", editHref: "/app/profile" });
     expect(mine[0]!.target).toMatchObject({ id: survivor.id, displayName: "Radi Radev", link: "/models/radi-public-slug" });
+    const adminAll = await adminProfileClaims(db, { status: "all", page: 1 });
+    expect(adminAll.rows.find((row) => row.id === id)?.target).toMatchObject({ id: survivor.id, displayName: "Radi Radev", link: "/models/radi-public-slug" });
+    expect((await profileClaimForStaff(db, id))?.target).toMatchObject({ id: survivor.id, displayName: "Radi Radev", link: "/models/radi-public-slug" });
   });
 
   test("merges existing photographer and brand profiles, preferring claimant values and filling gaps", async () => {
@@ -716,6 +727,9 @@ describe("profile claim decisions", () => {
   test("approves a claimed target directly through the shared merge helper", async () => {
     const placeholder = await makePlaceholder();
     const target = await makeModelTarget(placeholder, { slug: "direct-merge-slug", professionalName: "Direct Model" });
+    expect(await outcome(approveClaimedProfile(db, await actorFor(staff), {
+      claimantId: claimant, targetType: "model", targetId: target.id, claimId: "not-a-uuid",
+    }))).toBe("not_found");
     const decision = await approveClaimedProfile(db, await actorFor(staff), {
       claimantId: claimant, targetType: "model", targetId: target.id, reason,
     });
@@ -730,6 +744,34 @@ describe("profile claim decisions", () => {
     expect((await audits("model.claim"))[0]).toMatchObject({
       actorId: staff, asStaff: true, entityType: "model", entityId: target.id, details: { claimId: null, targetId: target.id, outcome: "transferred" },
     });
+  });
+
+  test("keeps the claimant appeal when the placeholder has a conflicting appeal on the same dispute", async () => {
+    const placeholder = await makePlaceholder();
+    const target = await makeModelTarget(placeholder);
+    const reviewer = await makeUser({ roles: ["mother_agency"] });
+    const reviewedModel = await makeModel(await makeUser());
+    const { review } = await addModelReviewFor(reviewedModel.id, reviewer);
+    const [dispute] = await db.insert(schema.reviewDisputes).values({
+      modelReviewId: review.id, openedBy: reviewer, reason: "Dispute reason", statement: "Dispute statement for the synthetic test.",
+    }).returning();
+    const [claimantAppeal] = await db.insert(schema.reviewAppeals).values({
+      disputeId: dispute!.id, openedBy: claimant, grounds: "Claimant grounds for appeal.", status: "open",
+    }).returning();
+    const [placeholderAppeal] = await db.insert(schema.reviewAppeals).values({
+      disputeId: dispute!.id, openedBy: placeholder, grounds: "Placeholder grounds for appeal.", status: "open",
+    }).returning();
+    const evidenceFile = await upload(placeholder, "claim");
+    await db.insert(schema.reviewEvidence).values({ fileId: evidenceFile, appealId: placeholderAppeal!.id });
+
+    await approveClaimedProfile(db, await actorFor(staff), { claimantId: claimant, targetType: "model", targetId: target.id });
+
+    expect(await db.select().from(schema.reviewAppeals).where(eq(schema.reviewAppeals.id, placeholderAppeal!.id))).toEqual([]);
+    expect((await db.select().from(schema.reviewAppeals).where(eq(schema.reviewAppeals.id, claimantAppeal!.id)))[0]).toMatchObject({
+      openedBy: claimant, disputeId: dispute!.id, grounds: "Claimant grounds for appeal.",
+    });
+    expect((await db.select().from(schema.reviewEvidence).where(eq(schema.reviewEvidence.fileId, evidenceFile)))[0]).toMatchObject({ appealId: claimantAppeal!.id });
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, placeholder))).toEqual([]);
   });
 
   test("concurrent decisions on one claim apply it once", async () => {

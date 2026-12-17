@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { ApplyWizard, type ApplyWizardStrings, type ApplyWizardType } from "@/components/applications/apply-wizard";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge, PageHeader } from "@/components/ui/primitives";
 import { getSettings, requireActor } from "@/lib/auth/session";
@@ -19,9 +20,40 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const { agency } = await searchParams;
   const [t, labels, settings, mine] = await Promise.all([getTranslations("apply"), getTranslations("labels"), getSettings(), myApplications(getDb(), actor.userId)]);
   const prices = await livePrices(settings);
+  const wizardStrings: ApplyWizardStrings = {
+    step1: t("wizard.step1"), step2: t("wizard.step2"), question: t("wizard.question"), intro: t("wizard.intro"),
+    roleQuestion: t("wizard.roleQuestion"), roleIntro: t("wizard.roleIntro"), continue: t("wizard.continue"),
+    back: t("wizard.back"), selected: t("wizard.selected"),
+  };
+  const wizardTypes: ApplyWizardType[] = APPLICATION_TYPES.map((type) => ({
+    key: type.key,
+    title: t(`groups.${type.key}.title`),
+    intro: t(`groups.${type.key}.intro`),
+    image: `/apply-images/${type.key}.svg`,
+    roles: type.roles.map((role) => {
+      const application = mine.find((item) => item.role === role);
+      const price = prices[ROLE_PRODUCT[role]];
+      const editable = !application || ["draft", "info_requested"].includes(application.status);
+      const action = application ? (editable ? t("continue") : t("view")) : t("start");
+      return {
+        key: role,
+        title: labels(`role.${role}`),
+        description: t(`choose.${role}`),
+        price: price === null ? t("priceUnconfirmed") : price === 0 ? t("priceFree") : t("priceMonthly", { price: formatPrice(price) }),
+        application: application ? { label: labels(`application.${application.status}`), tone: toneOf(application.status) } : undefined,
+        href: editable ? `/app/apply/${role}${agency ? `?agency=${encodeURIComponent(agency)}` : ""}` : "/app/application",
+        action,
+        actionAria: `${action}: ${labels(`role.${role}`)}`,
+      };
+    }),
+  }));
   return (
     <>
       <PageHeader title={t("title")} intro={t("intro")} />
+      <div className="md:hidden">
+        <ApplyWizard types={wizardTypes} strings={wizardStrings} />
+      </div>
+      <div className="hidden md:block">
       {APPLICATION_TYPES.map((type) => (
         <section key={type.key} aria-labelledby={`group-${type.key}`} className="border-t border-line py-8 first:border-t-0 first:pt-0 md:py-10">
           <h2 id={`group-${type.key}`} className="heading text-[1.625rem] md:text-[1.75rem]">{t(`groups.${type.key}.title`)}</h2>
@@ -54,6 +86,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
           </ul>
         </section>
       ))}
+      </div>
     </>
   );
 }

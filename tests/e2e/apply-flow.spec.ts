@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 import { sql } from "./fixtures";
 import { newEmail, newVisitor, register, signIn } from "./helpers";
 
@@ -116,4 +117,62 @@ test("a suspended account without roles stays on the home page and sees the susp
   await page.goto("/app");
   await expect(page).toHaveURL(/\/app$/);
   await expect(page.getByText("This account is suspended", { exact: true })).toBeVisible();
+});
+
+
+const accessible = async (page: Page) => expect(
+  (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze())
+    .violations.map((item) => [item.id, item.nodes.map((node) => node.target)]),
+).toEqual([]);
+
+async function fitsWidth(page: Page) {
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(wide).toBeLessThanOrEqual(0);
+}
+
+const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+
+test("the mobile apply chooser asks what they are first, with images, then the role", async ({ browser }) => {
+  const page = await (await newVisitor(browser, phone)).newPage();
+  await register(page, newEmail("mobile-wizard"), "Synthetic Mobile Applicant", "/app/apply");
+  await page.goto("/app/apply");
+  await expect(page.getByRole("heading", { level: 2, name: "What are you applying as?" })).toBeVisible();
+  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  for (const type of ["model", "agency", "photographer", "brand"]) {
+    await expect(page.locator(`img[src="/apply-images/${type}.svg"]`).first()).toBeVisible();
+  }
+  const continueButton = page.getByRole("button", { name: "Continue", exact: true });
+  await expect(continueButton).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Model", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("button", { name: "Model", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Model", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(continueButton).toBeEnabled();
+  await continueButton.click();
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Freelance model", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Represented model", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Represented model", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Start application: Represented model" })).toHaveAttribute("href", "/app/apply/represented_model");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "What are you applying as?" })).toBeVisible();
+  await page.getByRole("button", { name: "Photographer", exact: true }).click();
+  await continueButton.click();
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Photographer", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("link", { name: "Start application: Photographer" }).click();
+  await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
+  await expect(page.getByRole("button", { name: "Submit application" })).toBeVisible();
+});
+
+test("the mobile apply wizard is accessible and fits a phone on both steps", async ({ browser }) => {
+  const page = await (await newVisitor(browser, phone)).newPage();
+  await register(page, newEmail("mobile-wizard-axe"), "Synthetic Mobile Axe", "/app/apply");
+  await page.goto("/app/apply");
+  await accessible(page);
+  await fitsWidth(page);
+  await page.getByRole("button", { name: "Agency", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await accessible(page);
+  await fitsWidth(page);
 });

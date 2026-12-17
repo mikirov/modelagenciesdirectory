@@ -2,7 +2,8 @@ import "server-only";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  agencyRepresentatives, applications, guardianRelationships, memberships, modelPrivate, modelProfiles, staffRoles, userRoles, users,
+  agencyRepresentatives, applications, brandClientProfiles, guardianRelationships, memberships, modelPrivate, modelProfiles,
+  photographerProfiles, staffRoles, userRoles, users,
 } from "@/lib/db/schema";
 import { ADULT_AGE, ROLE_PRODUCT } from "@/lib/domain/constants";
 import { ageOn, today } from "@/lib/domain/dates";
@@ -27,7 +28,7 @@ export async function loadActor(
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) return null;
 
-  const [roles, staff, members, agencies, model, birth, guardian] = await Promise.all([
+  const [roles, staff, members, agencies, model, photographer, brand, birth, guardian] = await Promise.all([
     db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, userId), isNull(userRoles.revokedAt))),
     db.select({ role: staffRoles.role }).from(staffRoles).where(eq(staffRoles.userId, userId)),
     db.select().from(memberships).where(eq(memberships.userId, userId)),
@@ -35,6 +36,8 @@ export async function loadActor(
       .where(and(eq(agencyRepresentatives.userId, userId), isNull(agencyRepresentatives.revokedAt))),
     db.select({ id: modelProfiles.id, dateOfBirth: modelPrivate.dateOfBirth }).from(modelProfiles)
       .leftJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(eq(modelProfiles.userId, userId)).limit(1),
+    db.select({ userId: photographerProfiles.userId }).from(photographerProfiles).where(eq(photographerProfiles.userId, userId)).limit(1),
+    db.select({ userId: brandClientProfiles.userId }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, userId)).limit(1),
     db.select({ dateOfBirth: applications.dateOfBirth }).from(applications)
       .where(and(eq(applications.userId, userId), inArray(applications.role, ["freelance_model", "represented_model"]))),
     db.select({ id: guardianRelationships.id }).from(guardianRelationships)
@@ -65,6 +68,7 @@ export async function loadActor(
     }),
     agencyIds: agencies.map((row) => row.id),
     modelProfileId: model[0]?.id ?? null,
+    hasIndividualProfile: model.length > 0 || photographer.length > 0 || brand.length > 0,
     isMinor,
     guardianRelationshipId: guardian[0]?.id ?? null,
   };

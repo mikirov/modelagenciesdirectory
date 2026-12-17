@@ -86,10 +86,10 @@ async function person(email: string, name: string, options: { roles?: Array<keyo
 async function agencyId() {
   const [existing] = await db.select({ id: schema.agencyProfiles.id }).from(schema.agencyProfiles).where(eq(schema.agencyProfiles.slug, AGENCY.slug)).limit(1);
   if (existing) {
-    await db.update(schema.agencyProfiles).set({ ...AGENCY, listed: true, claimedAt: new Date(), businessVerifiedAt: new Date(), founderAffiliated: true, updatedAt: new Date() }).where(eq(schema.agencyProfiles.id, existing.id));
+    await db.update(schema.agencyProfiles).set({ ...AGENCY, listed: true, claimable: false, claimedAt: new Date(), businessVerifiedAt: new Date(), founderAffiliated: true, updatedAt: new Date() }).where(eq(schema.agencyProfiles.id, existing.id));
     return existing.id;
   }
-  const [row] = await db.insert(schema.agencyProfiles).values({ ...AGENCY, listed: true, claimedAt: new Date(), businessVerifiedAt: new Date(), founderAffiliated: true, synthetic: false }).returning({ id: schema.agencyProfiles.id });
+  const [row] = await db.insert(schema.agencyProfiles).values({ ...AGENCY, listed: true, claimable: false, claimedAt: new Date(), businessVerifiedAt: new Date(), founderAffiliated: true, synthetic: false }).returning({ id: schema.agencyProfiles.id });
   return row!.id;
 }
 
@@ -106,13 +106,31 @@ const moderator = await person("moderator@staging.example.test", "Staging Modera
 
 const models = new Map<string, { userId: string; profileId: string; name: string; board: string }>();
 for (const [slug, name, board] of ROSTER) {
-  const userId = await person(`model-${slug}@staging.example.test`, name, { roles: ["represented_model"] });
-  const [existing] = await db.select({ id: schema.modelProfiles.id }).from(schema.modelProfiles).where(eq(schema.modelProfiles.slug, slug)).limit(1);
-  const profileId = existing?.id ?? (await db.insert(schema.modelProfiles).values({
-    userId, slug, professionalName: name, country: "BG", city: "Sofia", motherAgencyId: agency, visibility: "members", synthetic: false,
-    bio: `${name} is represented by Velishe Model Management on the ${board} board.`,
-    experience: board === "mainboard" ? "Mainboard" : "Development",
-  }).returning({ id: schema.modelProfiles.id }))[0]!.id;
+  const seededEmail = `model-${slug}@staging.example.test`;
+  const [existing] = await db.select({
+    id: schema.modelProfiles.id, userId: schema.modelProfiles.userId, claimable: schema.modelProfiles.claimable, ownerEmail: schema.users.email,
+  }).from(schema.modelProfiles).innerJoin(schema.users, eq(schema.users.id, schema.modelProfiles.userId))
+    .where(eq(schema.modelProfiles.slug, slug)).limit(1);
+  if (existing && existing.ownerEmail !== seededEmail) {
+    models.set(slug, { userId: existing.userId, profileId: existing.id, name, board });
+    continue;
+  }
+  const userId = await person(seededEmail, name, { roles: ["represented_model"] });
+  let profileId: string;
+  if (existing) {
+    profileId = existing.id;
+    if (!existing.claimable) {
+      await db.update(schema.modelProfiles).set({ claimable: true, updatedAt: new Date() }).where(eq(schema.modelProfiles.id, existing.id));
+    }
+  } else {
+    const [created] = await db.insert(schema.modelProfiles).values({
+      userId, slug, professionalName: name, country: "BG", city: "Sofia", motherAgencyId: agency, visibility: "members", synthetic: false,
+      claimable: true,
+      bio: `${name} is represented by Velishe Model Management on the ${board} board.`,
+      experience: board === "mainboard" ? "Mainboard" : "Development",
+    }).returning({ id: schema.modelProfiles.id });
+    profileId = created!.id;
+  }
   models.set(slug, { userId, profileId, name, board });
 }
 

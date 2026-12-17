@@ -49,7 +49,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     {
       title: t("work"),
       items: [
-        ...item("/app/profile", t("modelProfile"), actor.modelProfileId !== null),
+        ...item("/app/profile", t("modelProfile"), actor.hasIndividualProfile),
         ...item("/app/organisation", t("organisation"), isAgency),
         ...item("/app/relationships", t("relationships"), member && canReview),
         ...item(reviewsItem.href, reviewsItem.label, member && (canReview || actor.modelProfileId !== null)),
@@ -60,6 +60,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     {
       title: t("account"),
       items: [
+        ...item("/app/claims", m("claims.title")),
         ...item("/app/notifications", t("notifications")),
         ...item("/app/membership", t("membership")),
         ...item("/app/settings", t("settings")),

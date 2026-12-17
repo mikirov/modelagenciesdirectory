@@ -330,6 +330,11 @@ const publicPages = {
     contents: "On this page",
     others: "Other policies",
   },
+  profileClaim: {
+    title: "Do you own this profile?",
+    body: "Claim it to take ownership and complete your details. We check your evidence before anything changes.",
+    cta: "Claim this profile",
+  },
   withdraw: {
     link: "Withdraw from contract here",
     metaTitle: "Withdraw from a membership",

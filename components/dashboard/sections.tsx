@@ -199,7 +199,7 @@ async function Privacy({ actor }: Props) {
   return (
     <Part title={t("title")}>
       <p className="text-soft">{t("body")}</p>
-      <p className="mt-2 flex flex-wrap gap-x-6"><Link className="link inline-flex min-h-11 items-center" href="/app/settings/privacy">{t("open")}</Link>{actor.modelProfileId ? <Link className="link inline-flex min-h-11 items-center" href="/app/profile">{t("profile")}</Link> : null}</p>
+      <p className="mt-2 flex flex-wrap gap-x-6"><Link className="link inline-flex min-h-11 items-center" href="/app/settings/privacy">{t("open")}</Link>{actor.hasIndividualProfile ? <Link className="link inline-flex min-h-11 items-center" href="/app/profile">{t("profile")}</Link> : null}</p>
     </Part>
   );
 }

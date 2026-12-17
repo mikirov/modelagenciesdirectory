@@ -20,6 +20,7 @@ export interface Actor {
   /** Agencies this person is a verified representative of. */
   agencyIds: string[];
   modelProfileId: string | null;
+  hasIndividualProfile: boolean;
   /** Under 18 today, from the private date of birth. */
   isMinor: boolean;
   /** Set only while the guardian is verified and has not withdrawn. */

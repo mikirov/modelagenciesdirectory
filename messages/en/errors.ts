@@ -68,6 +68,7 @@ const errors = {
   relationship_direction: "Your account type cannot review this kind of profile.",
   local_agencies_only: "Mother agencies can review local agencies only.",
   own_organisation: "You cannot review yourself or your own organisation.",
+  own_profile: "You cannot claim your own profile.",
   review_exists: "You have already reviewed this relationship.",
   appearance_content: "Reviews cover professional conduct only. Remove comments about appearance, body, age, ethnicity or private life.",
   contact_details: "Remove phone numbers, email addresses and home addresses from the text.",

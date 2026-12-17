@@ -4,8 +4,16 @@ import { ButtonLink } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/primitives";
 import { countryName } from "@/lib/domain/countries";
 import type { PaywallTarget, PublicSummary } from "@/lib/domain/public-directory";
+import { ClaimCta } from "./claim-cta";
 
-export async function PublicMemberSummary({ summary, paywall, backHref }: { summary: PublicSummary; paywall: PaywallTarget; backHref: string }) {
+export async function PublicMemberSummary({
+  summary, paywall, backHref, claimHref,
+}: {
+  summary: PublicSummary;
+  paywall: PaywallTarget;
+  backHref: string;
+  claimHref?: string;
+}) {
   const t = await getTranslations("directory.public.shared");
   return (
     <>
@@ -26,6 +34,7 @@ export async function PublicMemberSummary({ summary, paywall, backHref }: { summ
           <p className="mt-3 text-base text-soft">{countryName(summary.country)}</p>
         </div>
       </div>
+      {claimHref ? <div className="mb-8"><ClaimCta href={claimHref} namespace="public.profileClaim" /></div> : null}
       <Panel title={t("paywallTitle")}>
         <p className="max-w-[60ch]">{t("paywallBody")}</p>
         <div className="mt-5"><ButtonLink href={paywall.href}>{t(`cta.${paywall.kind}`)}</ButtonLink></div>

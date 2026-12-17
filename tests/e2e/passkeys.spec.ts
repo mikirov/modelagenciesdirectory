@@ -1,6 +1,14 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { grantStaff, sql } from "./fixtures";
-import { newEmail, newVirtualAuthenticator, newVisitor, register } from "./helpers";
+import { newEmail, newVirtualAuthenticator, newVisitor, register, turnOnTwoFactor } from "./helpers";
+
+async function addPasskey(page: Page, name: string) {
+  await page.goto("/app/settings/security");
+  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
+  await page.getByLabel(/Passkey name/).fill(name);
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await expect(page.getByText(name)).toBeVisible();
+}
 
 test("a member can add and remove a passkey from an older session", async ({ browser }) => {
   const page = await (await newVisitor(browser)).newPage();
@@ -26,6 +34,70 @@ test("a member can add and remove a passkey from an older session", async ({ bro
   await page.getByRole("button", { name: "Remove passkey" }).click();
   await expect(page.getByText("Passkey removed.")).toBeVisible();
   await expect(page.getByText("No passkeys yet.")).toBeVisible();
+
+  await authenticator!.dispose();
+});
+
+test("a member with two-factor on can sign in with a passkey and returns to the chosen destination", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const authenticator = await newVirtualAuthenticator(page);
+  test.skip(!authenticator, "Chromium virtual authenticator is not available");
+
+  const email = newEmail("passkey-signin");
+  await register(page, email, "Synthetic Passkey");
+  await turnOnTwoFactor(page);
+  await addPasskey(page, "Sign-in key");
+
+  await page.context().clearCookies();
+  await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/application")}`);
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page).toHaveURL(/\/app\/application$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Your application" })).toBeVisible();
+  await expect(page.getByLabel("Password")).toHaveCount(0);
+  await expect(page.getByLabel("6-digit code")).toHaveCount(0);
+
+  await authenticator!.dispose();
+});
+
+test("a cancelled passkey sign-in shows a friendly error and stays on the auth page", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/application")}`);
+  await page.evaluate(() => {
+    navigator.credentials.get = () => Promise.reject(new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"));
+  });
+
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Passkey sign-in was cancelled." })).toBeVisible();
+  await expect(page).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("next") === "/app/application");
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).not.toHaveAttribute("aria-busy", "true");
+});
+
+test("staff passkey sign-in opens admin while a password-only session stays locked", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const authenticator = await newVirtualAuthenticator(page);
+  test.skip(!authenticator, "Chromium virtual authenticator is not available");
+
+  const email = newEmail("staff-passkey-signin");
+  await register(page, email, "Synthetic Staff");
+  await grantStaff(email, "super_admin");
+  await addPasskey(page, "Staff sign-in key");
+
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/app\/settings\/security\?required=1$/);
+
+  await page.context().clearCookies();
+  await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/admin")}`);
+  await page.getByRole("button", { name: "Sign in with a passkey" }).click();
+  await expect(page).toHaveURL(/\/admin$/);
+  await expect(page.getByRole("heading", { level: 1, name: "Overview" })).toBeVisible();
+
+  const [counts] = await sql<{ strong: number }[]>`
+    select count(*) filter (where s.second_factor_verified_at is not null)::int as strong
+    from sessions s join users u on u.id = s.user_id where u.email = ${email}
+  `;
+  expect(counts?.strong).toBe(1);
 
   await authenticator!.dispose();
 });

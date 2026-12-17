@@ -82,6 +82,8 @@ const auth = {
     unknownDevice: "Unknown device",
   },
   passkeys: {
+    signIn: "Sign in with a passkey",
+    signingIn: "Waiting for your device…",
     empty: "No passkeys yet.",
     nameLabel: "Passkey name",
     nameHelp: "Optional. For example, the name of this device.",

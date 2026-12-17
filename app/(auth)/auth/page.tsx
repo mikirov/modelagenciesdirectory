@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth/auth-form";
+import { PasskeySignIn } from "@/components/auth/passkey-sign-in";
 import { Notice } from "@/components/ui/primitives";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { safeNext } from "@/lib/auth/next-path";
@@ -78,6 +79,7 @@ export default async function AuthPage({ searchParams }: Props) {
     <>
       <h1 className="display mb-8 text-[2.5rem]">{t("signIn.title")}</h1>
       {notices}
+      <PasskeySignIn next={next} />
       <SocialButtons providers={providers} next={next} />
       <AuthForm
         endpoint="/sign-in/email" next={next} submitLabel={t("signIn.submit")} extra={{ callbackURL: "/app" }}

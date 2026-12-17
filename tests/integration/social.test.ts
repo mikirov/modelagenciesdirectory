@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { createHmac, createVerify, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, createHmac, createVerify, generateKeyPairSync, randomBytes, sign } from "node:crypto";
 import { signJWT } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
@@ -36,13 +36,16 @@ function token(email: string, options: { sub?: string; verified?: boolean; audie
   return `${body}.${sign("sha256", Buffer.from(body), google.privateKey).toString("base64url")}`;
 }
 
-async function post(path: string, body: unknown, cookie = "") {
+async function authRequest(path: string, options: { method?: string; body?: unknown; cookie?: string } = {}) {
   const { getAuth } = await import("@/lib/auth/server");
   const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth${path}`, {
-    method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:3000", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+    method: options.method ?? "POST",
+    headers: { origin: "http://localhost:3000", ...(options.cookie ? { cookie: options.cookie } : {}), ...(options.body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   }));
   return { rawCookies: response.headers.getSetCookie(), status: response.status, data: (await response.json().catch(() => null)) as Record<string, string> | null, cookie: response.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ") };
 }
+const post = (path: string, body: unknown, cookie = "") => authRequest(path, { body, cookie });
 const withGoogle = (email: string, extra: object = {}, options?: Parameters<typeof token>[1]) => post("/sign-in/social", { provider: "google", idToken: { token: token(email, options) }, ...extra });
 const join = { requestSignUp: true, acceptTerms: true };
 const userBy = async (email: string) => (await db.select().from(schema.users).where(eq(schema.users.email, email)))[0];
@@ -199,6 +202,55 @@ describe("signing in with Google or Apple", () => {
     const verified = await post("/two-factor/verify-totp", { code: totp(secret) }, challenge.cookie);
     expect(verified.status).toBe(200);
     const sessions = await db.select().from(schema.sessions);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.secondFactorVerifiedAt).toBeInstanceOf(Date);
+  });
+
+  test("completing passkey sign-in creates a strong session", async () => {
+    const userId = await makeUser({ staff: ["super_admin"] });
+    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+    const x = Buffer.from(jwk.x, "base64url");
+    const y = Buffer.from(jwk.y, "base64url");
+    const credentialID = randomBytes(16).toString("base64url");
+    const cose = Buffer.concat([
+      Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]), x,
+      Buffer.from([0x22, 0x58, 0x20]), y,
+    ]);
+    await db.insert(schema.passkeys).values({
+      id: `pk_${randomBytes(8).toString("hex")}`, name: "Integration key", userId,
+      publicKey: cose.toString("base64"), credentialID, counter: 0, deviceType: "singleDevice", backedUp: false, transports: "internal",
+      aaguid: "00000000-0000-0000-0000-000000000000",
+    });
+
+    const options = await authRequest("/passkey/generate-authenticate-options", { method: "GET" });
+    expect(options.status).toBe(200);
+    const challenge = options.data!.challenge as string;
+    const clientData = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: "http://localhost:3000", crossOrigin: false }));
+    const authenticatorData = Buffer.concat([
+      createHash("sha256").update("localhost").digest(),
+      Buffer.from([0x05]),
+      Buffer.from([0, 0, 0, 1]),
+    ]);
+    const signature = sign("sha256", Buffer.concat([authenticatorData, createHash("sha256").update(clientData).digest()]), privateKey);
+    const verified = await authRequest("/passkey/verify-authentication", {
+      cookie: options.cookie,
+      body: {
+        response: {
+          id: credentialID, rawId: credentialID, type: "public-key", authenticatorAttachment: "platform",
+          clientExtensionResults: {},
+          response: {
+            clientDataJSON: clientData.toString("base64url"),
+            authenticatorData: authenticatorData.toString("base64url"),
+            signature: signature.toString("base64url"),
+            userHandle: null,
+          },
+        },
+      },
+    });
+    expect(verified.status).toBe(200);
+    expect(verified.cookie).toContain("mad.session_token=");
+    const sessions = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId));
     expect(sessions).toHaveLength(1);
     expect(sessions[0]!.secondFactorVerifiedAt).toBeInstanceOf(Date);
   });

@@ -84,7 +84,8 @@ test("the combined auth page defaults to sign-in and switches modes with the sam
   await expect(page.getByRole("heading", { level: 1, name: "Sign in" })).toBeVisible();
   await expect(page.getByLabel("Email address")).toBeVisible();
   await expect(page.getByLabel("Password")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Create an account to apply" })).toHaveAttribute("href", "/auth?mode=sign-up");
 
   await page.getByRole("link", { name: "Create an account to apply" }).click();
@@ -94,6 +95,7 @@ test("the combined auth page defaults to sign-in and switches modes with the sam
   const next = "/app/apply/photographer";
   await page.goto(`/auth?mode=sign-up&next=${encodeURIComponent(next)}`);
   await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveCount(0);
   await expect(page.getByLabel("Full name")).toBeVisible();
   await expect(page.getByLabel(/I have read and accept/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
@@ -167,7 +169,7 @@ test("signing in through the combined page returns to the chosen destination", a
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/apply/photographer")}`);
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
   await expect(page.getByRole("button", { name: "Submit application" })).toBeVisible();
 });

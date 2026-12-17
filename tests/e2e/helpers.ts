@@ -1,6 +1,7 @@
 import { createHmac, randomInt, randomUUID } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
+import type { CDPSession } from "playwright-core";
 import { sql } from "./fixtures";
 import { onStaging, STAGING_PREFIX, STAGING_URL } from "../staging/target";
 
@@ -99,4 +100,39 @@ export async function turnOnTwoFactor(page: Page): Promise<string> {
   await page.getByRole("button", { name: "Confirm and turn on" }).click();
   await expect(page.getByText("Two-factor sign-in is on.")).toBeVisible();
   return secret;
+}
+
+export interface VirtualAuthenticator {
+  id: string;
+  dispose: () => Promise<void>;
+}
+
+/** Chromium's built-in virtual authenticator, so WebAuthn can run in tests. Returns null when unavailable. */
+export async function newVirtualAuthenticator(page: Page): Promise<VirtualAuthenticator | null> {
+  let client: CDPSession | undefined;
+  try {
+    const session = await page.context().newCDPSession(page);
+    client = session;
+    await session.send("WebAuthn.enable");
+    const { authenticatorId } = await session.send("WebAuthn.addVirtualAuthenticator", {
+      options: {
+        protocol: "ctap2",
+        transport: "internal",
+        hasResidentKey: true,
+        hasUserVerification: true,
+        isUserVerified: true,
+        automaticPresenceSimulation: true,
+      },
+    });
+    return {
+      id: authenticatorId,
+      dispose: async () => {
+        await session.send("WebAuthn.removeVirtualAuthenticator", { authenticatorId }).catch(() => {});
+        await session.detach().catch(() => {});
+      },
+    };
+  } catch {
+    await client?.detach().catch(() => {});
+    return null;
+  }
 }

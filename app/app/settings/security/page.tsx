@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { headers } from "next/headers";
 import { AuthForm } from "@/components/auth/auth-form";
+import { PasskeyPanel } from "@/components/auth/passkey-panel";
 import { SessionActions, TwoFactorPanel } from "@/components/auth/security-panels";
 import { SettingsTabs } from "@/components/site/settings-tabs";
 import { ButtonLink } from "@/components/ui/button";
@@ -42,6 +43,9 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       <div className="space-y-6">
         {required && !actor.secondFactorVerified ? <Notice tone="caution" title={s("required")} /> : null}
         <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
+        <Panel title={t("security.passkeysTitle")} intro={t("security.passkeysIntro")}>
+          <PasskeyPanel isStaff={actor.staffRoles.length > 0} twoFactorEnabled={actor.twoFactorEnabled} />
+        </Panel>
         <Panel title={t("security.passwordTitle")}>
           {hasPassword ? <div className="max-w-md">
             <AuthForm

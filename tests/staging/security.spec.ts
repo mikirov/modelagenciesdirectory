@@ -5,7 +5,7 @@ import { sql } from "../e2e/fixtures";
 
 config({ path: ".env.local", quiet: true });
 
-const PAGES = ["/", "/agencies", "/membership", "/how-it-works", "/sign-in", "/sign-up", "/withdraw", "/legal/cookies"];
+const PAGES = ["/", "/agencies", "/membership", "/how-it-works", "/sign-in", "/sign-up", "/legal/cookies"];
 
 test("no secret reaches a browser: pages, scripts and public API answers", async ({ page, request }) => {
   const known = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "DATABASE_URL", "BETTER_AUTH_SECRET", "SMTP_PASSWORD", "FILE_ENCRYPTION_KEY", "CRON_SECRET", "S3_SECRET_ACCESS_KEY", "GOOGLE_CLIENT_SECRET"]

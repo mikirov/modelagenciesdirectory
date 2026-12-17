@@ -23,7 +23,7 @@ export async function GET() {
     "", "## Guides", "",
     ...guides.map((guide) => `${link(guide.title, `/guides/${guide.slug}`)}: ${guide.description} (updated ${guide.updated})`),
     "", "## Policies", "",
-    ...POLICY_SLUGS.map((slug) => link(legal(slug), `/legal/${slug}`)), link("Withdraw from a membership", "/withdraw"),
+    ...POLICY_SLUGS.map((slug) => link(legal(slug), `/legal/${slug}`)),
     "",
   ];
   return new Response(lines.join("\n"), { headers: { "content-type": "text/plain; charset=utf-8" } });

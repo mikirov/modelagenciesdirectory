@@ -69,7 +69,6 @@ export async function SiteFooter() {
   ];
   const policies = ["terms", "privacy", "cookies", "subscriptions", "reviews", "conduct", "child-safety", "data-requests"] as const;
   const legal = await getTranslations("legal");
-  const withdraw = await getTranslations("public.withdraw");
 
   return (
     <footer className="bg-sunken">
@@ -95,7 +94,6 @@ export async function SiteFooter() {
               {policies.map((slug) => (
                 <li key={slug}><Link className="inline-flex min-h-11 items-center py-1.5 hover:underline" href={`/legal/${slug}`}>{legal(`titles.${slug}`)}</Link></li>
               ))}
-              <li><Link className="inline-flex min-h-11 items-center py-1.5 hover:underline" href="/withdraw">{withdraw("link")}</Link></li>
             </ul>
           </nav>
         </div>

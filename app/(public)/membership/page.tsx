@@ -19,7 +19,7 @@ export default async function PublicMembershipPage() {
   const [t, labels, choose, member, legal, site, settings] = await Promise.all([
     getTranslations("public.membership"), getTranslations("labels.role"), getTranslations("apply.choose"), getTranslations("membership"), getTranslations("legal.titles"), getTranslations("site.nav"), getSettings(),
   ]);
-  const [withdraw, prices] = await Promise.all([getTranslations("public.withdraw"), livePrices(settings)]);
+  const prices = await livePrices(settings);
   return (
     <div className={`${WRAP} pb-20`}>
       <JsonLd data={breadcrumbs([{ name: site("home"), path: "/" }, { name: t("title"), path: "/membership" }])} />
@@ -44,7 +44,7 @@ export default async function PublicMembershipPage() {
         })}
       </ul>
       <div className="mt-10">
-        <Split title={t("billingTitle")}><ul className="list-disc space-y-2.5 pl-5">{(t.raw("billing") as string[]).map((item) => <li key={item}>{item}</li>)}</ul><p className="mt-5 flex flex-wrap gap-x-8 gap-y-2"><Link className="link" href="/legal/subscriptions">{legal("subscriptions")}</Link><Link className="link" href="/withdraw">{withdraw("link")}</Link></p></Split>
+        <Split title={t("billingTitle")}><ul className="list-disc space-y-2.5 pl-5">{(t.raw("billing") as string[]).map((item) => <li key={item}>{item}</li>)}</ul><p className="mt-5 flex flex-wrap gap-x-8 gap-y-2"><Link className="link" href="/legal/subscriptions">{legal("subscriptions")}</Link></p></Split>
         <Split title={t("freeTitle")}><p>{t("free")}</p></Split>
       </div>
     </div>

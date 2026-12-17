@@ -12,7 +12,7 @@ import { absolute } from "@/lib/seo";
 export const dynamic = "force-dynamic";
 
 const latestGuideDate = [...guides].map((guide) => guide.updated).sort().at(-1);
-const staticPaths = ["/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw"];
+const staticPaths = ["/how-it-works", "/membership", "/trust", "/about", "/guides"];
 const staticPages = () => staticPaths.map((path) => ({ url: absolute(path), ...(path === "/guides" && latestGuideDate ? { lastModified: latestGuideDate } : {}) }));
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {

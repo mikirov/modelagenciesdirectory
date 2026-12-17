@@ -34,7 +34,7 @@ async function step(name: string, body: () => Promise<void>, needs: string[] = [
 test("1. public pages load without console errors", async ({ browser, baseURL }) => {
   const page = await (await stagingContext(browser, baseURL!)).newPage();
   const errors = collectConsoleErrors(page);
-  const paths = ["/", "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/legal/terms", "/legal/cookies", "/withdraw"];
+  const paths = ["/", "/agencies", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/legal/terms", "/legal/cookies"];
   const failures: string[] = [];
   for (const path of paths) {
     const response = await page.goto(path);
@@ -45,9 +45,6 @@ test("1. public pages load without console errors", async ({ browser, baseURL })
   await page.goto("/membership");
   await expect(page.getByText("€5.99").first()).toBeVisible();
   await expect(page.getByText("€9.95").first()).toBeVisible();
-  await page.goto("/agencies");
-  await page.getByRole("contentinfo").getByRole("link", { name: "Withdraw from contract here" }).click();
-  await expect(page).toHaveURL(/\/withdraw$/);
   console.log(errors.length ? `Public console errors:\n${[...new Set(errors)].join("\n")}` : "Public pages: no console errors");
   expect(failures).toEqual([]);
   expect(errors).toEqual([]);
@@ -152,26 +149,6 @@ test("member journey on staging", async ({ browser, baseURL }) => {
     await expect(page.getByText("MAD. Represented Model membership")).toBeVisible({ timeout: 60_000 });
     await page.screenshot({ path: `${shots}/5-billing-portal.png`, fullPage: true });
   }, ["4."]);
-
-  await step("6. the member withdraws online and billing staff see it", async () => {
-    const page = memberPage;
-    await page.goto("/app/membership");
-    await page.getByRole("link", { name: "Withdraw from contract here" }).first().click();
-    await expect(page).toHaveURL(/\/withdraw$/);
-    await fillIfVisible(page.getByLabel("Your name"), member.name);
-    await expect(page.getByLabel("Email address of the account")).toHaveValue(member.email);
-    await page.getByRole("combobox", { name: /^Membership/ }).selectOption("represented_model");
-    await page.screenshot({ path: `${shots}/6-withdraw-form.png`, fullPage: true });
-    await page.getByRole("button", { name: "Confirm withdrawal here" }).click();
-    await expect(page.getByText("We received your withdrawal")).toBeVisible();
-    await page.screenshot({ path: `${shots}/6-withdraw-done.png`, fullPage: true });
-
-    await staffPage.goto("/admin/billing");
-    const row = staffPage.getByRole("listitem").filter({ hasText: member.email });
-    await expect(row).toBeVisible();
-    await expect(row.getByText("Linked to an account")).toBeVisible();
-    await staffPage.screenshot({ path: `${shots}/6-admin-billing.png`, fullPage: true });
-  }, ["2."]);
 
   await step("7. sign out and sign back in", async () => {
     const page = memberPage;

@@ -25,7 +25,7 @@ test("every public page has its title, description, address, share picture and s
   const brand = await sampleBrandProfile(brandOwner.email);
   const PAGES = [
     "/", "/apply", "/apply/freelance_model", "/apply/represented_model", "/apply/mother_agency", "/apply/local_agency", "/apply/photographer", "/apply/brand_client",
-    "/agencies", "/models", "/photographers", "/brands", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/withdraw", "/guides/how-to-check-a-modelling-agency",
+    "/agencies", "/models", "/photographers", "/brands", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency",
     `/agencies/${agency.slug}`, `/models/${model.slug}`, `/photographers/${photographer.userId}`, `/brands/${brand.userId}`, "/agencies/in/italy",
     ...POLICY_SLUGS.map((slug) => `/legal/${slug}`),
   ];

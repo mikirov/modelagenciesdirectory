@@ -93,7 +93,4 @@ test("staging: Stripe sandbox checkout activates the membership", async ({ brows
   await expect(page.getByText("MAD. Represented Model membership")).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: `${shots}/5-billing-portal.png`, fullPage: true });
 
-  await page.goto("/withdraw");
-  await expect(page.getByLabel(/email/i).first()).toBeVisible();
-  await page.screenshot({ path: `${shots}/6-withdraw.png`, fullPage: true });
 });

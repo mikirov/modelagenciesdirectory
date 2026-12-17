@@ -9,7 +9,7 @@ import { isConfigured } from "@/lib/env";
 import { shareImage } from "@/lib/og";
 import type { ShareCard } from "@/lib/seo";
 
-const PAGES = { agencies: "directory.public.agencies", models: "directory.public.models", photographers: "directory.public.photographers", brands: "directory.public.brands", "how-it-works": "public.how", membership: "public.membership", trust: "public.trust", about: "public.about", guides: "public.guides", withdraw: "public.withdraw", apply: "apply" } as const;
+const PAGES = { agencies: "directory.public.agencies", models: "directory.public.models", photographers: "directory.public.photographers", brands: "directory.public.brands", "how-it-works": "public.how", membership: "public.membership", trust: "public.trust", about: "public.about", guides: "public.guides", apply: "apply" } as const;
 const SITE = "MAD. Model Agencies Directory";
 
 /** Title and line for a card, or null when there is no such page. Shows no score: a shared picture is copied, and would go out of date. */

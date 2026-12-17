@@ -381,30 +381,6 @@ const publicPages = {
     unavailableTitle: "This listing cannot be claimed",
     unavailableBody: "The agency listing is not open to claims. Ask the model to check the listing and make a new link if needed.",
   },
-  withdraw: {
-    link: "Withdraw from contract here",
-    metaTitle: "Withdraw from a membership",
-    metaDescription: "Use your 14-day right of withdrawal from a MAD. membership online, without giving a reason. You get a confirmation by email at once.",
-    title: "Withdraw from your membership",
-    intro: "If you subscribed as a consumer in the European Union, you can withdraw within 14 days, without giving a reason. You do not need to sign in.",
-    formTitle: "Your withdrawal",
-    name: "Your name",
-    accountEmail: "Email address of the account",
-    product: "Membership",
-    productHelp: "Leave it empty to withdraw from every membership you started in the last 14 days.",
-    subscribedOn: "Subscribed on",
-    subscribedOnHelp: "Optional. It helps us find the right payment.",
-    confirmationEmail: "Send the confirmation to",
-    confirmationEmailHelp: "Optional. Leave it empty to use the account address.",
-    submit: "Confirm withdrawal here",
-    done: "We received your withdrawal and sent a confirmation with the date and time by email. If it does not arrive, write to us and mention that you used this page.",
-    afterTitle: "What happens next",
-    after: [
-      "We pay back what you paid, with the same payment method, within 14 days of receiving your withdrawal. If you asked us to start at once, we may keep a share for the days until you withdrew.",
-      "The membership ends and nothing more is charged. Your account, reviews and data stay as they are, and you can delete them separately under Settings, Privacy.",
-      "Members who subscribed for their trade or profession, such as agencies, do not have this right by law. You can still cancel at any time under Membership.",
-    ],
-    terms: "Read the subscription terms",
-  },
+
 };
 export default publicPages;

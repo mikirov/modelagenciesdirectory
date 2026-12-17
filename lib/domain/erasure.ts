@@ -5,7 +5,7 @@ import type { Database, Db, Transaction } from "@/lib/db";
 import {
   accounts, agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandClientProfiles, campaignRecords,
   dataRequests, files, financialReportItems, financialReports, financialReportVersions, guardianApprovals, guardianRelationships, memberships, modelPrivate, modelProfiles, modelReviews,
-  notifications, photographerProfiles, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
+  notifications, passkeys, photographerProfiles, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
   userRoles, users, verificationDocuments, verificationRecords, verifications,
 } from "@/lib/db/schema";
 import { getStorage } from "@/lib/files/storage";
@@ -24,7 +24,7 @@ import { defaultSettings } from "./settings";
 /*
  * Deleting an account on request.
  *
- * REMOVED: sessions, passwords, two-factor records and open email links; the
+ * REMOVED: sessions, passwords, passkeys, two-factor records and open email links; the
  * private profile tables (date of birth, legal name, photographer and brand
  * profiles); answers, dates of birth and messages of applications; campaigns;
  * the contact details of the guardian; saved and viewed agencies;
@@ -128,6 +128,7 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
     await tx.delete(sessions).where(eq(sessions.userId, userId));
     await tx.delete(accounts).where(eq(accounts.userId, userId));
     await tx.delete(twoFactors).where(eq(twoFactors.userId, userId));
+    await tx.delete(passkeys).where(eq(passkeys.userId, userId));
     await tx.delete(verifications).where(or(eq(verifications.identifier, person.email), eq(verifications.value, userId), sql`position(${person.email} in ${verifications.value}) > 0`, sql`position(${userId} in ${verifications.value}) > 0`));
 
     // Unfinished work cannot be finished without its author. Finished work stays.

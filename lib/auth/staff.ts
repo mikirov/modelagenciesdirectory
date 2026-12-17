@@ -7,7 +7,7 @@ import { requireActor } from "./session";
 export async function requireStaff(area?: StaffArea): Promise<Actor> {
   const actor = await requireActor();
   if (actor.staffRoles.length === 0) notFound();
-  if (!actor.twoFactorEnabled) redirect("/app/settings/security?required=1");
+  if (!actor.secondFactorVerified) redirect("/app/settings/security?required=1");
   if (area && !canStaff(actor, area)) notFound();
   return actor;
 }

@@ -5,7 +5,7 @@ import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
-import { agencyProfiles, agencyRepresentatives, applications, auditLogs, brandClientProfiles, memberships, modelProfiles, photographerProfiles, sessions, staffRoles, userRoles, users } from "@/lib/db/schema";
+import { agencyProfiles, agencyRepresentatives, applications, auditLogs, brandClientProfiles, memberships, modelProfiles, passkeys, photographerProfiles, sessions, staffRoles, userRoles, users } from "@/lib/db/schema";
 import { canStaff, type Actor } from "@/lib/permissions/check";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
@@ -37,10 +37,18 @@ async function refuseStaffTarget(tx: Transaction, actor: Actor, id: string): Pro
 const lockSuperAdmins = (tx: Transaction) =>
   tx.select({ userId: staffRoles.userId }).from(staffRoles).where(eq(staffRoles.role, "super_admin")).orderBy(asc(staffRoles.userId)).for("update");
 
-/** Someone who can really work as super administrator has to be left: not suspended, two-factor sign-in on. */
+/** Someone who can really work as super administrator has to be left: not suspended, with two-factor sign-in or a passkey. */
 async function requireSuperAdminBesides(tx: Transaction, id: string): Promise<void> {
   const [other] = await tx.select({ id: users.id }).from(staffRoles).innerJoin(users, eq(users.id, staffRoles.userId))
-    .where(and(eq(staffRoles.role, "super_admin"), ne(users.id, id), isNull(users.suspendedAt), eq(users.twoFactorEnabled, true))).limit(1);
+    .where(and(
+      eq(staffRoles.role, "super_admin"),
+      ne(users.id, id),
+      isNull(users.suspendedAt),
+      or(
+        eq(users.twoFactorEnabled, true),
+        exists(tx.select({ one: sql`1` }).from(passkeys).where(eq(passkeys.userId, users.id))),
+      ),
+    )).limit(1);
   if (!other) throw new DomainError("last_super_admin");
 }
 
@@ -181,15 +189,16 @@ export async function personDetail(db: Db, id: string) {
     id: users.id, name: users.name, email: users.email, emailVerified: users.emailVerified, suspendedAt: users.suspendedAt, createdAt: users.createdAt, twoFactorEnabled: users.twoFactorEnabled,
   }).from(users).where(eq(users.id, id)).limit(1);
   if (!person) return null;
-  const [{ roles, staff, open, paid }, agencies, history, photos] = await Promise.all([
+  const [{ roles, staff, open, paid }, agencies, history, photos, [passkeyTotal]] = await Promise.all([
     standing(db, [id]),
     db.select({ id: agencyProfiles.id, name: agencyProfiles.name }).from(agencyRepresentatives).innerJoin(agencyProfiles, eq(agencyProfiles.id, agencyRepresentatives.agencyId))
       .where(and(eq(agencyRepresentatives.userId, id), isNull(agencyRepresentatives.revokedAt))),
     db.select({ id: auditLogs.id, action: auditLogs.action, reason: auditLogs.reason, details: auditLogs.details, createdAt: auditLogs.createdAt, actor: users.name }).from(auditLogs).leftJoin(users, eq(users.id, auditLogs.actorId))
       .where(and(eq(auditLogs.entityType, "user"), eq(auditLogs.entityId, id), inArray(auditLogs.action, ["account.suspend", "account.restore", "role.revoke", "staff.grant", "staff.revoke"]))).orderBy(desc(auditLogs.createdAt)).limit(50),
     photosOf(db, [id]),
+    db.select({ n: count() }).from(passkeys).where(eq(passkeys.userId, id)),
   ]);
-  return { person, photoFileId: photos.get(id) ?? null, roles, staff, applications: open, memberships: paid, agencies, history };
+  return { person, photoFileId: photos.get(id) ?? null, roles, staff, applications: open, memberships: paid, agencies, history, passkeyCount: passkeyTotal?.n ?? 0 };
 }
 
 const why = z.object({ reason: f.reason });

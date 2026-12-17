@@ -21,7 +21,9 @@ export function membershipGrantsAccess(row: MembershipRow | undefined, settings:
 }
 
 /** Reads everything access decisions depend on, fresh from the database on each request. */
-export async function loadActor(db: Db, userId: string, settings: Settings): Promise<Actor | null> {
+export async function loadActor(
+  db: Db, userId: string, settings: Settings, auth?: { secondFactorVerified?: boolean },
+): Promise<Actor | null> {
   const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
   if (!user) return null;
 
@@ -51,6 +53,7 @@ export async function loadActor(db: Db, userId: string, settings: Settings): Pro
     emailVerified: user.emailVerified,
     suspended: user.suspendedAt !== null,
     twoFactorEnabled: user.twoFactorEnabled === true,
+    secondFactorVerified: auth?.secondFactorVerified === true,
     timeZone: user.timeZone,
     staffRoles: staff.map((row) => row.role),
     roles: granted,

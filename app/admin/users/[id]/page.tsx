@@ -18,7 +18,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const detail = await personDetail(getDb(), (await params).id);
   if (!detail) notFound();
   const [t, common, labels, format] = await Promise.all([getTranslations("platform.people"), getTranslations("admin.common"), getTranslations("labels"), dateFormat(actor)]);
-  const { person, photoFileId, roles, staff, applications, memberships, agencies, history } = detail;
+  const { person, photoFileId, roles, staff, applications, memberships, agencies, history, passkeyCount } = detail;
   const own = person.id === actor.userId;
   const manageStaff = canStaff(actor, "staff");
   const maySuspend = !own && (manageStaff || staff.length === 0);
@@ -57,6 +57,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                 { label: t("email"), value: <>{person.email}<span className="block text-sm text-soft">{person.emailVerified ? t("emailConfirmed") : t("emailOpen")}</span></> },
                 { label: t("joined"), value: format.date(person.createdAt) },
                 { label: t("twoFactor"), value: person.twoFactorEnabled ? t("on") : t("off") },
+                { label: t("passkeys"), value: t("passkeyCount", { count: passkeyCount }) },
                 agencies.length > 0 && { label: t("agencies"), value: <ul>{agencies.map((agency) => <li key={agency.id}>{canStaff(actor, "claims") ? <Link className="link" href={`/admin/agencies/${agency.id}`}>{agency.name}</Link> : agency.name}</li>)}</ul> },
               ]} />
             </Panel>
@@ -111,7 +112,7 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
                       })}
                     </ul>
                   )}
-                  {staff.length > 0 && !person.twoFactorEnabled ? <Notice tone="caution">{t("staffWaiting")}</Notice> : null}
+                  {staff.length > 0 && !person.twoFactorEnabled && passkeyCount === 0 ? <Notice tone="caution">{t("staffWaiting")}</Notice> : null}
                   {manageStaff && !own && given.length < STAFF_ROLES.length ? (
                     <div className="space-y-4 border-t border-line pt-6">
                       <h3 className="heading text-[1.1875rem]">{t("grant")}</h3>

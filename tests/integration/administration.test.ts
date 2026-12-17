@@ -148,6 +148,31 @@ describe("staff roles", () => {
     expect(await outcome(grant(admin, fresh, "billing_admin"))).toBe("person_not_ready");
   });
 
+  test("a weak session cannot use staff areas, even when the account has two-factor or a passkey", async () => {
+    const reviewer = await makeUser({ staff: ["membership_reviewer"] });
+    const path = `/admin/users/${member}/suspend`;
+    expect(await outcome(call(reviewer, "POST", path, { reason }, { secondFactorVerified: false }))).toBe("two_factor_required");
+    await db.insert(schema.passkeys).values({
+      id: "passkey-reviewer", name: "Laptop", publicKey: "public-key", userId: reviewer, credentialID: "credential-reviewer",
+      counter: 0, deviceType: "singleDevice", backedUp: false,
+    });
+    expect(await outcome(call(reviewer, "POST", path, { reason }, { secondFactorVerified: false }))).toBe("two_factor_required");
+    expect(canStaff(await actorFor(reviewer, { secondFactorVerified: false }), "users")).toBe(false);
+    expect(await outcome(call(reviewer, "POST", path, { reason }))).toBe("ok");
+  });
+
+  test("a passkey-only staff account can use staff areas once signed in with its passkey", async () => {
+    const reviewer = await makeUser({ staff: ["membership_reviewer"] });
+    await db.update(schema.users).set({ twoFactorEnabled: false }).where(eq(schema.users.id, reviewer));
+    await db.insert(schema.passkeys).values({
+      id: "passkey-only", name: "Phone", publicKey: "public-key", userId: reviewer, credentialID: "credential-only",
+      counter: 0, deviceType: "singleDevice", backedUp: false,
+    });
+    expect(canStaff(await actorFor(reviewer), "users")).toBe(true);
+    expect(canStaff(await actorFor(reviewer, { secondFactorVerified: false }), "users")).toBe(false);
+    expect(await outcome(call(reviewer, "POST", `/admin/users/${member}/suspend`, { reason }))).toBe("ok");
+  });
+
   for (const [name, remove] of [["taking the role away", (by: string, id: string) => take(by, id, "super_admin")], ["suspending", suspend]] as const) {
     test(`one super administrator always stays: ${name} at the same moment`, async () => {
       for (let round = 0; round < 5; round += 1) {
@@ -161,6 +186,18 @@ describe("staff roles", () => {
       }
     });
   }
+
+  test("another super administrator counts only with two-factor or a passkey", async () => {
+    const other = await makeUser({ staff: ["super_admin"] });
+    await db.update(schema.users).set({ twoFactorEnabled: false }).where(eq(schema.users.id, other));
+    const path = `/admin/users/${admin}/staff-roles/super_admin/revoke`;
+    expect(await outcome(call(other, "POST", path, { reason }, { secondFactorVerified: true }))).toBe("last_super_admin");
+    await db.insert(schema.passkeys).values({
+      id: "passkey-other", name: "Laptop", publicKey: "public-key", userId: other, credentialID: "credential-other",
+      counter: 0, deviceType: "singleDevice", backedUp: false,
+    });
+    expect(await outcome(call(other, "POST", path, { reason }, { secondFactorVerified: true }))).toBe("ok");
+  });
 
   test("the last working super administrator stays, even against a request that started earlier", async () => {
     // Both requests passed the access check, then the first one ended the second person's access.
@@ -187,6 +224,12 @@ describe("people search", () => {
     expect(await find({ status: "suspended" })).toEqual([]);
     const detail = await personDetail(db, member);
     expect(detail!.memberships).toEqual([{ userId: member, product: "represented_model", status: "active" }]);
+    expect(detail!.passkeyCount).toBe(0);
+    await db.insert(schema.passkeys).values({
+      id: "passkey-member", name: "Laptop", publicKey: "public-key", userId: member, credentialID: "credential-member",
+      counter: 0, deviceType: "singleDevice", backedUp: false,
+    });
+    expect((await personDetail(db, member))!.passkeyCount).toBe(1);
     expect(JSON.stringify(detail)).not.toMatch(/1999-05-05|currentPeriodEnd|unitAmount|customer/);
     expect(await personDetail(db, "nobody")).toBeNull();
   });

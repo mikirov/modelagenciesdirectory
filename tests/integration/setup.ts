@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { ROLE_PRODUCT, type MemberRole, type StaffRole } from "@/lib/domain/constants";
 import { loadSettings } from "@/lib/domain/settings";
@@ -53,8 +53,25 @@ export async function makeModel(userId: string, dateOfBirth = "1999-05-05") {
   return model!;
 }
 
-export async function actorFor(userId: string) {
-  return (await loadActor(db, userId, await loadSettings(db)))!;
+interface SimulatedSession {
+  secondFactorVerified?: boolean;
+}
+
+async function accountCanBeStrong(userId: string): Promise<boolean> {
+  const [user] = await db.select({ twoFactorEnabled: schema.users.twoFactorEnabled }).from(schema.users).where(eq(schema.users.id, userId)).limit(1);
+  if (user?.twoFactorEnabled) return true;
+  const [passkey] = await db.select({ id: schema.passkeys.id }).from(schema.passkeys).where(eq(schema.passkeys.userId, userId)).limit(1);
+  return Boolean(passkey);
+}
+
+async function loadSimulatedActor(userId: string, session: SimulatedSession = {}) {
+  const settings = await loadSettings(db);
+  const secondFactorVerified = session.secondFactorVerified ?? await accountCanBeStrong(userId);
+  return loadActor(db, userId, settings, { secondFactorVerified });
+}
+
+export async function actorFor(userId: string, session: SimulatedSession = {}) {
+  return (await loadSimulatedActor(userId, session))!;
 }
 
 export const setSetting = (key: string, value: unknown) =>
@@ -62,14 +79,16 @@ export const setSetting = (key: string, value: unknown) =>
     .onConflictDoUpdate({ target: schema.platformSettings.key, set: { value: value as object } });
 
 /** Runs an API operation as a given person, through the same access checks as a real request. */
-export async function call<T = Record<string, unknown>>(userId: string | null, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body: unknown = {}): Promise<T> {
+export async function call<T = Record<string, unknown>>(
+  userId: string | null, method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body: unknown = {}, session: SimulatedSession = {},
+): Promise<T> {
   const { execute, match } = await import("@/lib/api/dispatch");
   const { routes } = await import("@/lib/api/registry");
   const found = match(routes, method, path.split("/").filter(Boolean));
   if (!found) throw new Error(`No operation ${method} ${path}`);
   const settings = await loadSettings(db);
   return (await execute(found.operation, {
-    db, settings, actor: userId ? await loadActor(db, userId, settings) : null, raw: body, params: found.params,
+    db, settings, actor: userId ? await loadSimulatedActor(userId, session) : null, raw: body, params: found.params,
     request: new Request("http://localhost/api/v1", { headers: { "x-forwarded-for": "127.0.0.1" } }),
   })) as T;
 }

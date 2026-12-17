@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { createHmac, createVerify, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, createHmac, createVerify, generateKeyPairSync, randomBytes, sign } from "node:crypto";
+import { signJWT } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { appleClientSecret, enabledProviders, sessionAllowed } from "@/lib/auth/social";
+import { appleClientSecret, createsStrongSession, enabledProviders, sessionAllowed } from "@/lib/auth/social";
 import { db, makeUser, reset } from "./setup";
 
 /** Stands in for Google: our own key signs the tokens and is served where Google's would be. */
@@ -35,13 +36,16 @@ function token(email: string, options: { sub?: string; verified?: boolean; audie
   return `${body}.${sign("sha256", Buffer.from(body), google.privateKey).toString("base64url")}`;
 }
 
-async function post(path: string, body: unknown, cookie = "") {
+async function authRequest(path: string, options: { method?: string; body?: unknown; cookie?: string } = {}) {
   const { getAuth } = await import("@/lib/auth/server");
   const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth${path}`, {
-    method: "POST", headers: { "content-type": "application/json", origin: "http://localhost:3000", ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body),
+    method: options.method ?? "POST",
+    headers: { origin: "http://localhost:3000", ...(options.cookie ? { cookie: options.cookie } : {}), ...(options.body !== undefined ? { "content-type": "application/json" } : {}) },
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
   }));
   return { rawCookies: response.headers.getSetCookie(), status: response.status, data: (await response.json().catch(() => null)) as Record<string, string> | null, cookie: response.headers.getSetCookie().map((item) => item.split(";")[0]).join("; ") };
 }
+const post = (path: string, body: unknown, cookie = "") => authRequest(path, { body, cookie });
 const withGoogle = (email: string, extra: object = {}, options?: Parameters<typeof token>[1]) => post("/sign-in/social", { provider: "google", idToken: { token: token(email, options) }, ...extra });
 const join = { requestSignUp: true, acceptTerms: true };
 const userBy = async (email: string) => (await db.select().from(schema.users).where(eq(schema.users.email, email)))[0];
@@ -111,36 +115,167 @@ describe("signing in with Google or Apple", () => {
   });
 
   test("cannot be used to skip the second step or a suspension", async () => {
-    const admin = await makeUser({ staff: ["super_admin"] });
-    expect((await withGoogle(`${admin}@example.test`)).data?.code).toBe("TWO_FACTOR_REQUIRED");
+    for (const role of ["super_admin", "membership_reviewer"] as const) {
+      const staff = await makeUser({ staff: [role] });
+      expect((await withGoogle(`${staff}@example.test`)).data?.code).toBe("TWO_FACTOR_REQUIRED");
+    }
     const suspended = await makeUser();
     await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, suspended));
     expect((await withGoogle(`${suspended}@example.test`)).data?.code).toBe("SUSPENDED");
     expect(await db.select().from(schema.sessions)).toHaveLength(0);
   });
 
-  test("only the password routes may open a session once two-factor is on", () => {
-    for (const path of ["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/change-password"]) expect(sessionAllowed(path, true)).toBe(true);
-    for (const path of ["/callback/:id", "/sign-in/social", "/verify-email", "/sign-in/email-otp", undefined]) expect(sessionAllowed(path, true)).toBe(false);
-    expect(sessionAllowed("/callback/:id", false)).toBe(true);
+  test("session creation follows the two-factor policy for staff and members", () => {
+    for (const path of ["/sign-in/email", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/two-factor/enable", "/change-password", "/passkey/verify-authentication"]) {
+      expect(sessionAllowed(path, true)).toBe(true);
+      expect(sessionAllowed(path, true, false)).toBe(true);
+      expect(sessionAllowed(path, true, true)).toBe(true);
+      expect(sessionAllowed(path, false, true)).toBe(true);
+    }
+    for (const path of ["/sign-in/social", "/callback/google", "/callback/:id"]) {
+      expect(sessionAllowed(path, true)).toBe(true);
+      expect(sessionAllowed(path, true, false)).toBe(true);
+      expect(sessionAllowed(path, true, true)).toBe(false);
+      expect(sessionAllowed(path, false, true)).toBe(true);
+    }
+    for (const path of ["/verify-email", "/sign-in/email-otp", "/unknown", undefined]) {
+      expect(sessionAllowed(path, true)).toBe(false);
+      expect(sessionAllowed(path, true, true)).toBe(false);
+      expect(sessionAllowed(path, false)).toBe(true);
+    }
   });
 
-  test("turning on two-factor signs out devices that never used it", async () => {
+  test("only completing a second factor creates a strong session", () => {
+    for (const path of ["/two-factor/verify-totp", "/two-factor/verify-backup-code", "/passkey/verify-authentication"]) expect(createsStrongSession(path)).toBe(true);
+    for (const path of [
+      "/sign-in/email", "/sign-in/social", "/callback/google", "/verify-email", "/two-factor/enable",
+      "/passkey/verify-registration", "/passkey/list-user-passkeys", undefined,
+    ]) expect(createsStrongSession(path)).toBe(false);
+  });
+
+  test("ordinary members with two-factor on can sign in with Google, without making the session strong", async () => {
     const email = "person@example.test", password = "a long synthetic password";
     await post("/sign-up/email", { name: "Synthetic", email, password, acceptTerms: true });
     await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.email, email));
-    await withGoogle(email);
-    const { cookie } = await post("/sign-in/email", { email, password });
+    const google = await withGoogle(email);
+    const signedIn = await post("/sign-in/email", { email, password });
+    expect(signedIn.status).toBe(200);
     expect(await db.select().from(schema.sessions)).toHaveLength(2);
 
-    const setup = await post("/two-factor/enable", { password }, cookie);
+    const user = await userBy(email);
+    const setup = await post("/two-factor/enable", { password }, google.cookie);
     const secret = new URL(setup.data!.totpURI!).searchParams.get("secret")!;
-    const verified = await post("/two-factor/verify-totp", { code: totp(secret) }, cookie);
+    const verified = await post("/two-factor/verify-totp", { code: totp(secret) }, google.cookie);
     expect(verified.status).toBe(200);
     const left = await db.select().from(schema.sessions);
     expect(left).toHaveLength(1);
     expect(verified.cookie).toContain(encodeURIComponent(left[0]!.token).slice(0, 20));
-    expect((await withGoogle(email)).data?.code).toBe("TWO_FACTOR_REQUIRED");
+    expect(left[0]!.secondFactorVerifiedAt).toBeInstanceOf(Date);
+
+    const passwordChallenge = await post("/sign-in/email", { email, password });
+    expect(passwordChallenge.status).toBe(200);
+    expect(passwordChallenge.data).toMatchObject({ twoFactorRedirect: true });
+    expect(await db.select().from(schema.sessions)).toHaveLength(1);
+
+    const googleAgain = await withGoogle(email);
+    expect(googleAgain.status).toBe(200);
+    const sessions = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, user!.id));
+    expect(sessions).toHaveLength(2);
+    expect(sessions.filter((session) => session.secondFactorVerifiedAt instanceof Date)).toHaveLength(1);
+    expect(sessions.filter((session) => session.secondFactorVerifiedAt === null)).toHaveLength(1);
+  });
+
+  test("signing in with password and TOTP creates a strong session", async () => {
+    const email = "totp-signin@example.test", password = "a long synthetic password";
+    await post("/sign-up/email", { name: "Synthetic", email, password, acceptTerms: true });
+    await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.email, email));
+    const first = await post("/sign-in/email", { email, password });
+    const setup = await post("/two-factor/enable", { password }, first.cookie);
+    const secret = new URL(setup.data!.totpURI!).searchParams.get("secret")!;
+    await post("/two-factor/verify-totp", { code: totp(secret) }, first.cookie);
+    await db.delete(schema.sessions);
+
+    const challenge = await post("/sign-in/email", { email, password });
+    expect(challenge.status).toBe(200);
+    expect(challenge.data).toMatchObject({ twoFactorRedirect: true });
+    expect(await db.select().from(schema.sessions)).toHaveLength(0);
+    const verified = await post("/two-factor/verify-totp", { code: totp(secret) }, challenge.cookie);
+    expect(verified.status).toBe(200);
+    const sessions = await db.select().from(schema.sessions);
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.secondFactorVerifiedAt).toBeInstanceOf(Date);
+  });
+
+  test("completing passkey sign-in creates a strong session", async () => {
+    const userId = await makeUser({ staff: ["super_admin"] });
+    const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
+    const jwk = publicKey.export({ format: "jwk" }) as { x: string; y: string };
+    const x = Buffer.from(jwk.x, "base64url");
+    const y = Buffer.from(jwk.y, "base64url");
+    const credentialID = randomBytes(16).toString("base64url");
+    const cose = Buffer.concat([
+      Buffer.from([0xa5, 0x01, 0x02, 0x03, 0x26, 0x20, 0x01, 0x21, 0x58, 0x20]), x,
+      Buffer.from([0x22, 0x58, 0x20]), y,
+    ]);
+    await db.insert(schema.passkeys).values({
+      id: `pk_${randomBytes(8).toString("hex")}`, name: "Integration key", userId,
+      publicKey: cose.toString("base64"), credentialID, counter: 0, deviceType: "singleDevice", backedUp: false, transports: "internal",
+      aaguid: "00000000-0000-0000-0000-000000000000",
+    });
+
+    const options = await authRequest("/passkey/generate-authenticate-options", { method: "GET" });
+    expect(options.status).toBe(200);
+    const challenge = options.data!.challenge as string;
+    const clientData = Buffer.from(JSON.stringify({ type: "webauthn.get", challenge, origin: "http://localhost:3000", crossOrigin: false }));
+    const authenticatorData = Buffer.concat([
+      createHash("sha256").update("localhost").digest(),
+      Buffer.from([0x05]),
+      Buffer.from([0, 0, 0, 1]),
+    ]);
+    const signature = sign("sha256", Buffer.concat([authenticatorData, createHash("sha256").update(clientData).digest()]), privateKey);
+    const verified = await authRequest("/passkey/verify-authentication", {
+      cookie: options.cookie,
+      body: {
+        response: {
+          id: credentialID, rawId: credentialID, type: "public-key", authenticatorAttachment: "platform",
+          clientExtensionResults: {},
+          response: {
+            clientDataJSON: clientData.toString("base64url"),
+            authenticatorData: authenticatorData.toString("base64url"),
+            signature: signature.toString("base64url"),
+            userHandle: null,
+          },
+        },
+      },
+    });
+    expect(verified.status).toBe(200);
+    expect(verified.cookie).toContain("mad.session_token=");
+    const sessions = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, userId));
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0]!.secondFactorVerifiedAt).toBeInstanceOf(Date);
+  });
+
+  test("password sign-in and email confirmation do not create a strong session", async () => {
+    const email = "password@example.test", password = "a long synthetic password";
+    await post("/sign-up/email", { name: "Synthetic", email, password, acceptTerms: true });
+    await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.email, email));
+    const signedIn = await post("/sign-in/email", { email, password });
+    expect(signedIn.status).toBe(200);
+    const afterPassword = await db.select().from(schema.sessions);
+    expect(afterPassword).toHaveLength(1);
+    expect(afterPassword[0]!.secondFactorVerifiedAt).toBeNull();
+    await db.delete(schema.sessions);
+
+    const confirmingEmail = "confirm@example.test";
+    await post("/sign-up/email", { name: "Synthetic", email: confirmingEmail, password, acceptTerms: true });
+    const confirming = await userBy(confirmingEmail);
+    const token = await signJWT({ email: confirmingEmail, userId: confirming!.id }, process.env.BETTER_AUTH_SECRET!, 3600);
+    const { getAuth } = await import("@/lib/auth/server");
+    const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth/verify-email?token=${encodeURIComponent(token)}`, { method: "GET" }));
+    expect(response.status).toBe(200);
+    const afterConfirm = await db.select().from(schema.sessions);
+    expect(afterConfirm).toHaveLength(1);
+    expect(afterConfirm[0]!.secondFactorVerifiedAt).toBeNull();
   });
 });
 

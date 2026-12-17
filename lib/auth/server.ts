@@ -1,20 +1,32 @@
 import "server-only";
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { APIError, createAuthMiddleware } from "better-auth/api";
+import { APIError, createAuthMiddleware, freshSessionMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { audit } from "@/lib/domain/audit";
 import { requireEnv, siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
-import { sessionAllowed, socialConfig } from "./social";
+import { LAST_PASSKEY_ERROR, removingLastPasskeyNeedsTotp } from "./passkey";
+import { createsStrongSession, sessionAllowed, socialConfig } from "./social";
 import { withVercelShare } from "./vercel-share";
 
 /** We only need to know who someone is, so nothing that opens their Google or Apple account is kept. */
 const withoutTokens = async () => ({ data: { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } });
+
+function passkeyPlugin() {
+  const plugin = passkey({ rpName: "MAD.", rpID: new URL(siteUrl()).hostname, registration: { requireSession: true } });
+  // Passkeys can be managed from any signed-in session, so registration does not require a fresh session.
+  for (const endpoint of [plugin.endpoints.generatePasskeyRegistrationOptions, plugin.endpoints.verifyPasskeyRegistration]) {
+    const options = endpoint.options as unknown as { use?: unknown[] };
+    options.use = options.use?.filter((middleware) => middleware !== freshSessionMiddleware);
+  }
+  return plugin;
+}
 
 function createAuth() {
   const db = getDb();
@@ -26,7 +38,7 @@ function createAuth() {
       provider: "pg",
       schema: {
         user: schema.users, session: schema.sessions, account: schema.accounts,
-        verification: schema.verifications, twoFactor: schema.twoFactors, rateLimit: schema.authRateLimits,
+        verification: schema.verifications, twoFactor: schema.twoFactors, rateLimit: schema.authRateLimits, passkey: schema.passkeys,
       },
     }),
     socialProviders: socialConfig(),
@@ -71,6 +83,7 @@ function createAuth() {
         "/send-verification-email": { window: 3600, max: 5 },
         "/two-factor/verify-totp": { window: 300, max: 8 },
         "/two-factor/verify-backup-code": { window: 3600, max: 8 },
+        "/passkey/verify-authentication": { window: 300, max: 20 },
       },
     },
     hooks: {
@@ -78,6 +91,13 @@ function createAuth() {
         const creates = ctx.path === "/sign-up/email" || (ctx.path === "/sign-in/social" && ctx.body?.requestSignUp === true);
         if (creates && ctx.body?.acceptTerms !== true) {
           throw new APIError("BAD_REQUEST", { code: "TERMS_REQUIRED", message: "Terms must be accepted" });
+        }
+        if (ctx.path === "/passkey/delete-passkey") {
+          const session = await getSessionFromCtx(ctx);
+          const id = ctx.body?.id;
+          if (session?.user && typeof id === "string" && await removingLastPasskeyNeedsTotp(db, session.user.id, id)) {
+            throw new APIError("BAD_REQUEST", { code: LAST_PASSKEY_ERROR, message: "Turn on two-factor sign-in before removing your last passkey" });
+          }
         }
       }),
     },
@@ -109,9 +129,18 @@ function createAuth() {
       session: {
         create: {
           before: async (session, ctx) => {
-            const [user] = await db.select({ suspendedAt: schema.users.suspendedAt, twoFactor: schema.users.twoFactorEnabled }).from(schema.users).where(eq(schema.users.id, session.userId));
+            const [[user], [staff]] = await Promise.all([
+              db.select({ suspendedAt: schema.users.suspendedAt, twoFactor: schema.users.twoFactorEnabled }).from(schema.users).where(eq(schema.users.id, session.userId)),
+              db.select({ role: schema.staffRoles.role }).from(schema.staffRoles).where(eq(schema.staffRoles.userId, session.userId)).limit(1),
+            ]);
             if (user?.suspendedAt) throw new APIError("FORBIDDEN", { code: "SUSPENDED", message: "Account suspended" });
-            if (!sessionAllowed(ctx?.path, user?.twoFactor === true)) throw new APIError("FORBIDDEN", { code: "TWO_FACTOR_REQUIRED", message: "Use your password and code" });
+            if (!sessionAllowed(ctx?.path, user?.twoFactor === true, Boolean(staff))) {
+              throw new APIError("FORBIDDEN", { code: "TWO_FACTOR_REQUIRED", message: "Use your password and code, or sign in with a passkey" });
+            }
+          },
+          after: async (session, ctx) => {
+            if (!createsStrongSession(ctx?.path)) return;
+            await db.update(schema.sessions).set({ secondFactorVerifiedAt: new Date() }).where(eq(schema.sessions.id, session.id));
           },
         },
       },
@@ -121,7 +150,7 @@ function createAuth() {
       useSecureCookies: siteUrl().startsWith("https://"),
     },
     // Remembering a device would let staff skip the second step, so it lasts one second.
-    plugins: [twoFactor({ issuer: "MAD.", trustDeviceMaxAge: 1 }), nextCookies()],
+    plugins: [twoFactor({ issuer: "MAD.", trustDeviceMaxAge: 1 }), passkeyPlugin(), nextCookies()],
   });
 }
 

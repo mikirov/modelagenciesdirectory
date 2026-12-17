@@ -10,6 +10,7 @@ export interface Actor {
   emailVerified: boolean;
   suspended: boolean;
   twoFactorEnabled: boolean;
+  secondFactorVerified: boolean;
   timeZone: string;
   staffRoles: StaffRole[];
   /** Roles a reviewer granted. Never inferred from profile data. */
@@ -135,14 +136,14 @@ export const STAFF_AREAS = {
 export type StaffArea = keyof typeof STAFF_AREAS;
 
 export function canStaff(actor: Actor | null, area: StaffArea): boolean {
-  if (!actor || actor.suspended || !actor.twoFactorEnabled) return false;
+  if (!actor || actor.suspended || !actor.secondFactorVerified) return false;
   if (actor.staffRoles.includes("super_admin")) return true;
   return (STAFF_AREAS[area] as readonly StaffRole[]).some((role) => actor.staffRoles.includes(role));
 }
 
 export function authorizeStaff(actor: Actor | null, area: StaffArea): Actor {
   if (!actor) throw new DomainError("not_signed_in");
-  if (actor.staffRoles.length > 0 && !actor.twoFactorEnabled) throw new DomainError("two_factor_required");
+  if (actor.staffRoles.length > 0 && !actor.secondFactorVerified) throw new DomainError("two_factor_required");
   if (!canStaff(actor, area)) throw new DomainError("staff_only");
   return actor;
 }

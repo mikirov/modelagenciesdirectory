@@ -41,12 +41,16 @@ export function socialConfig() {
   };
 }
 
-/** The routes that may start a session for someone with two-factor sign-in on. */
-const TWO_FACTOR_SAFE = ["/sign-in/email", "/two-factor/", "/change-password"];
+/** Routes that may start a session when two-factor sign-in is on. Ordinary members may also use social sign-in; staff may not. */
+const TWO_FACTOR_SAFE = ["/sign-in/email", "/two-factor/", "/change-password", "/passkey/verify-authentication"];
+const isSocial = (path: string | undefined): boolean => path === "/sign-in/social" || path?.startsWith("/callback/") === true;
 
-/**
- * The sign-in library asks for the second step only after a password. Every other
- * way in (Google, Apple, a confirmation link) would skip it, so it is refused.
- */
-export const sessionAllowed = (path: string | undefined, twoFactorEnabled: boolean): boolean =>
-  !twoFactorEnabled || TWO_FACTOR_SAFE.some((safe) => (safe.endsWith("/") ? path?.startsWith(safe) : path === safe));
+export const sessionAllowed = (path: string | undefined, twoFactorEnabled: boolean, isStaff = false): boolean => {
+  if (!twoFactorEnabled) return true;
+  if (TWO_FACTOR_SAFE.some((safe) => (safe.endsWith("/") ? path?.startsWith(safe) : path === safe))) return true;
+  return !isStaff && isSocial(path);
+};
+
+const STRONG_SESSION_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code", "/passkey/verify-authentication"];
+
+export const createsStrongSession = (path: string | undefined): boolean => STRONG_SESSION_PATHS.includes(path ?? "");

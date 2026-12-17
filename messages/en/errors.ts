@@ -14,7 +14,7 @@ const errors = {
   guardian_required: "A verified parent or legal guardian has to be in place first.",
   guardian_only: "Only the parent or legal guardian can do this.",
   staff_only: "You do not have access to this.",
-  two_factor_required: "Turn on two-factor sign-in before using administration.",
+  two_factor_required: "Sign in with your password and code, or with a passkey, before using administration.",
   not_owner: "You can only change your own records.",
   not_found: "This could not be found, or you do not have access to it.",
   rate_limited: "Too many attempts. Wait a few minutes and try again.",

@@ -71,12 +71,12 @@ async function claimableBrand(options: {
 }
 
 async function claimableAgency(options: {
-  name?: string; claimable?: boolean; archived?: boolean;
+  name?: string; claimable?: boolean; archived?: boolean; listed?: boolean;
 } = {}) {
   const name = options.name ?? `Synthetic Claimable Agency ${suffix()}`;
   const slug = `claim-agency-${suffix()}`;
   const [row] = await sql<{ id: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, claimable, archived_at)
-    values (${slug}, ${name}, 'local', 'IT', 'Milan', 'Synthetic claimable agency listing.', '{runway,editorial}', true, true, ${options.claimable ?? true}, ${options.archived ? new Date() : null})
+    values (${slug}, ${name}, 'local', 'IT', 'Milan', 'Synthetic claimable agency listing.', '{runway,editorial}', ${options.listed ?? true}, true, ${options.claimable ?? true}, ${options.archived ? new Date() : null})
     returning id`;
   return { id: row!.id, slug, name };
 }
@@ -213,6 +213,38 @@ test("signed-in members see the claim CTA on member profiles, submit a claim wit
   expect(documents).toHaveLength(1);
 });
 
+test("agency members see only the profile claim CTA on claimable agencies and keep the legacy claim notice elsewhere", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const email = newEmail("agency-claim-viewer");
+  const page = await (await newVisitor(browser)).newPage();
+  await register(page, email, "Synthetic Agency Claim Viewer");
+  await grantRole(email, "local_agency");
+  const claimable = await claimableAgency();
+  const legacy = await claimableAgency({ claimable: false, name: `Legacy Claim Agency ${suffix()}` });
+
+  const claimableResponse = await page.goto(`/app/agencies/${claimable.slug}`);
+  expect(claimableResponse!.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: claimable.name })).toBeVisible();
+  const profileCta = page.getByRole("link", { name: "Claim this profile", exact: true });
+  await expect(profileCta).toBeVisible();
+  await expect(profileCta).toHaveAttribute("href", `/app/claims/new?type=agency&key=${claimable.slug}`);
+  await expect(page.getByRole("link", { name: "Claim this agency", exact: true })).toHaveCount(0);
+  await expect(page.getByText("Do you represent this agency?", { exact: true })).toHaveCount(0);
+
+  const legacyResponse = await page.goto(`/app/agencies/${legacy.slug}`);
+  expect(legacyResponse!.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1, name: legacy.name })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Claim this profile", exact: true })).toHaveCount(0);
+  const legacyLink = page.getByRole("link", { name: "Claim this agency", exact: true });
+  await expect(legacyLink).toBeVisible();
+  await expect(legacyLink).toHaveAttribute("href", `/app/agencies/${legacy.slug}/claim`);
+  await expect(page.getByText("Do you represent this agency?", { exact: true })).toBeVisible();
+  await legacyLink.click();
+  await expect(page).toHaveURL(`/app/agencies/${legacy.slug}/claim`);
+  await expect(page.getByRole("heading", { level: 1, name: `Claim ${legacy.name}` })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send claim" })).toBeVisible();
+});
+
 test("direct claim URLs reject ineligible, archived, private and owned profiles", async ({ browser }) => {
   test.setTimeout(180_000);
   const email = newEmail("ineligible-viewer");
@@ -224,12 +256,14 @@ test("direct claim URLs reject ineligible, archived, private and owned profiles"
   const closed = await claimableModel({ claimable: false });
   const archived = await claimableModel({ archived: true });
   const privateBrand = await claimableBrand({ visibility: "private" });
+  const unlisted = await claimableAgency({ listed: false });
   const own = await claimableModel({ ownerId: me!.id });
 
   for (const [type, key, body] of [
     ["model", closed.slug, "This profile is not open to claims, or it belongs to a verified account."],
     ["model", archived.slug, "This profile is archived, so it cannot be claimed."],
     ["brand", privateBrand.userId, "This profile is not open to claims, or it belongs to a verified account."],
+    ["agency", unlisted.slug, "This profile is not open to claims, or it belongs to a verified account."],
     ["model", own.slug, "You already own this profile."],
   ] as const) {
     const response = await page.goto(`/app/claims/new?type=${type}&key=${key}`);
@@ -244,7 +278,15 @@ test("direct claim URLs reject ineligible, archived, private and owned profiles"
   await expect(page.getByRole("heading", { level: 1, name: own.name })).toBeVisible();
   await expect(page.getByRole("link", { name: "Claim this profile", exact: true })).toHaveCount(0);
 
+  await page.goto(`/app/agencies/${unlisted.slug}`);
+  await expect(page.getByRole("heading", { name: "This page is not here" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Claim this profile", exact: true })).toHaveCount(0);
+  await page.goto(`/app/brands/${privateBrand.userId}`);
+  await expect(page.getByRole("heading", { name: "This page is not here" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Claim this profile", exact: true })).toHaveCount(0);
+
   const visitor = await (await newVisitor(browser)).newPage();
+  expect((await visitor.goto(`/agencies/${unlisted.slug}`))!.status()).toBe(404);
   expect((await visitor.goto(`/brands/${privateBrand.userId}`))!.status()).toBe(404);
   await page.goto("/app/claims/new?type=model&key=not-a-real-key");
   await expect(page.getByRole("heading", { name: "This page is not here" })).toBeVisible();

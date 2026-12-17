@@ -37,7 +37,7 @@ export default async function MemberAgencyPage({ params }: Props) {
   return (
     <AgencyProfileView
       agency={agency} reviews={reviews} minimum={settings["reputation.minimum_reviews"]} backHref="/app/agencies"
-      claimHref={!agency.archived && can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
+      claimHref={!profileClaimHref && !agency.archived && can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
       profileClaimHref={profileClaimHref}
       actions={
         <>

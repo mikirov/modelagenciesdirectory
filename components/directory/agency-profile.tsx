@@ -69,7 +69,7 @@ export async function AgencyProfileView({
               <Notice title={t("profile.membersOnly")} actions={<ButtonLink variant="secondary" href="/membership">{t("profile.seeMembership")}</ButtonLink>}>{t("profile.membersOnlyBody")}</Notice>
             ) : reviews.map((review) => <ReviewCard key={review.id} review={review} actions={reviewActions?.(review)} />)}
         </Panel>
-        {!agency.claimed && claimHref ? (
+        {!profileClaimHref && !agency.claimed && claimHref ? (
           <Notice title={t("profile.claimTitle")} actions={<ButtonLink variant="secondary" href={claimHref}>{t("profile.claim")}</ButtonLink>}>{t("profile.claimBody")}</Notice>
         ) : null}
       </div>

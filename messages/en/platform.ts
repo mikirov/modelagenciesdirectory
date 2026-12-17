@@ -48,7 +48,7 @@ const platform = {
     history: "Decisions about this account", noHistory: "No decisions yet.", by: "By {name}",
     event: { suspend: "Suspended", restore: "Suspension lifted", revoke: "Took away: {role}", grant: "Gave staff role: {role}", unstaff: "Took away staff role: {role}" },
     staffHelp: {
-      super_admin: "Everything, including settings, policies, the audit log and staff roles.", membership_reviewer: "Applications, people and support.", verification_reviewer: "Guardian checks, agency claims, relationships and financial reports.",
+      super_admin: "Everything, including settings, policies, the audit log and staff roles.", membership_reviewer: "Applications, people and support.", verification_reviewer: "Guardian checks, agency and profile claims, relationships and financial reports.",
       content_moderator: "Reviews, replies and abuse reports.", case_reviewer: "Disputes and appeals.", billing_admin: "Billing and support. No access to reviews.",
     },
   },

@@ -290,6 +290,9 @@ test("relationships staff cannot manage a relationship they are part of", async 
 
   const relationshipId = await seedRelationship(adminUser!.id, agency.id);
   await admin.goto(`/admin/relationships/${relationshipId}`);
+  await expect(admin.getByRole("heading", { level: 1, name: `About ${agency.name}`, exact: true })).toBeVisible();
+  await expect(admin.getByRole("heading", { level: 1 })).not.toContainText("Synthetic Relationships Reviewer");
+  await expect(admin.getByText("Synthetic Relationships Reviewer")).toHaveCount(0);
   await expect(admin.getByText("Someone else has to handle this", { exact: true })).toBeVisible();
   await expect(admin.getByRole("button", { name: "Archive", exact: true })).toHaveCount(0);
   await expect(admin.getByRole("button", { name: "Save relationship", exact: true })).toHaveCount(0);
@@ -297,6 +300,8 @@ test("relationships staff cannot manage a relationship they are part of", async 
   await admin.goto(`/admin/relationships?q=${encodeURIComponent(agency.name)}`);
   const panel = admin.locator("section").filter({ hasText: agency.name });
   await expect(panel.getByText("Someone else has to handle this", { exact: true })).toBeVisible();
+  await expect(panel.getByText("Synthetic Relationships Reviewer")).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: /Edit/ })).toHaveCount(0);
   await expect(panel.getByRole("button", { name: "Verify", exact: true })).toHaveCount(0);
 });
 

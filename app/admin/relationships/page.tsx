@@ -74,14 +74,7 @@ async function Relationships({ actor, query }: { actor: Actor; query: Query }) {
               </span>
             );
             if (involved[index]) {
-              return (
-                <Panel key={relationship.id} title={p("aboutOnly", { target })} actions={badges}>
-                  <div className="space-y-4">
-                    <Link className="link" href={`/admin/relationships/${relationship.id}`}>{t("edit")}<span className="sr-only">: {target}</span></Link>
-                    <ConflictNotice />
-                  </div>
-                </Panel>
-              );
+              return <Panel key={relationship.id} title={p("aboutOnly", { target })} actions={badges}><ConflictNotice /></Panel>;
             }
             return (
               <Panel

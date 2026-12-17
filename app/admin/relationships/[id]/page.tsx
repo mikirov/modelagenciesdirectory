@@ -55,7 +55,7 @@ export default async function AdminRelationshipPage({ params }: { params: Promis
     <>
       <PageHeader
         back={<Link className="link" href="/admin/relationships">{t("back")}</Link>}
-        title={p("about", { submitter: row.submitter, target })}
+        title={involved ? p("aboutOnly", { target }) : p("about", { submitter: row.submitter, target })}
         intro={(
           <span className="inline-flex flex-wrap items-center gap-3">
             <Badge tone={toneOf(relationship.status)}>{labels(`decision.${relationship.status}`)}</Badge>

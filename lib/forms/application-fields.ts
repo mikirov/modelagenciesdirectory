@@ -36,6 +36,22 @@ export async function applicationFields(
   let fields: FieldSpec[];
   if (isModel) {
     const minor = { field: "dateOfBirth", under: ADULT_AGE };
+    const answers = saved.answers;
+    const answered = (name: string) => {
+      const value = answers[name];
+      return typeof value === "string" ? value : "";
+    };
+    const legacyName = answered("motherAgencyName");
+    const legacyCountry = answered("motherAgencyCountry");
+    const savedSource = answers.motherAgencySource === "existing" || answers.motherAgencySource === "new" ? answers.motherAgencySource : null;
+    const source = savedSource ?? (legacyName || legacyCountry ? "new" : "");
+    const savedAgencyId = answered("motherAgencyId");
+    const savedNewName = answered("newAgencyName") || (source === "new" ? legacyName : "");
+    const savedNewCountry = answered("newAgencyCountry") || (source === "new" ? legacyCountry : "");
+    const savedNewKind = answers.newAgencyKind === "local" || answers.newAgencyKind === "mother" ? answers.newAgencyKind : "mother";
+    const savedLogo = answers.newAgencyLogo;
+    const logoIds = Array.isArray(savedLogo) ? savedLogo.filter((item): item is string => typeof item === "string")
+      : typeof savedLogo === "string" ? [savedLogo] : [];
     fields = [
       { name: "professionalName", label: t("professionalName"), help: t("professionalNameHelp"), required: true, maxLength: 120, section: { title: t("you") } },
       picture("profileImage", "profile_image", t("profileImage"), t("profileImageHelp")),
@@ -50,8 +66,51 @@ export async function applicationFields(
       { name: "experience", label: t("experienceModel"), help: t("experienceModelHelp"), type: "textarea", required: true, maxLength: 2000 },
       ...(role === "represented_model"
         ? ([
-            { name: "motherAgencyName", label: t("motherAgencyName"), required: true, maxLength: 120 },
-            { name: "motherAgencyCountry", label: t("motherAgencyCountry"), type: "select", options: countries, required: true, half: true },
+            {
+              name: "motherAgencySource", label: t("motherAgencySource"), type: "radio", required: true,
+              section: { title: t("motherAgency"), intro: t("motherAgencyIntro") },
+              options: [
+                { value: "existing", label: t("motherAgencySourceExisting"), help: t("motherAgencySourceExistingHelp") },
+                { value: "new", label: t("motherAgencySourceNew"), help: t("motherAgencySourceNewHelp") },
+              ],
+              defaultValue: source || undefined,
+            },
+            {
+              name: "motherAgencyId", label: t("motherAgencyId"), help: listings.length ? t("motherAgencyIdHelp") : t("noListedAgencies"),
+              type: "select", required: true, showWhen: { field: "motherAgencySource", in: ["existing"] },
+              options: listings.map((item) => ({ value: item.id, label: `${item.name}, ${item.city}` })),
+              defaultValue: savedAgencyId && listings.some((item) => item.id === savedAgencyId) ? savedAgencyId : "",
+            },
+            {
+              name: "newAgencyName", label: t("newAgencyName"), required: true, maxLength: 120,
+              showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: savedNewName,
+            },
+            {
+              name: "newAgencyKind", label: t("newAgencyKind"), type: "select", required: true, half: true,
+              showWhen: { field: "motherAgencySource", in: ["new"] }, options: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })),
+              defaultValue: savedNewKind,
+            },
+            {
+              name: "newAgencyCountry", label: t("newAgencyCountry"), type: "select", options: countries, required: true, half: true,
+              showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: savedNewCountry,
+            },
+            {
+              name: "newAgencyCity", label: t("newAgencyCity"), required: true, half: true, maxLength: 80,
+              showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: answered("newAgencyCity"),
+            },
+            {
+              name: "newAgencyWebsite", label: t("newAgencyWebsite"), type: "url", half: true,
+              showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: answered("newAgencyWebsite"),
+            },
+            {
+              name: "newAgencyInstagram", label: t("newAgencyInstagram"), type: "url", half: true,
+              showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: answered("newAgencyInstagram"),
+            },
+            {
+              name: "newAgencyLogo", label: t("newAgencyLogo"), help: t("newAgencyLogoHelp"), type: "files", purpose: "agency_logo",
+              maxFiles: 1, accept: ".jpg,.jpeg,.png,.webp", showWhen: { field: "motherAgencySource", in: ["new"] },
+              defaultValue: logoIds.map((id) => ({ id, name: t("newAgencyLogo"), size: 0 })),
+            },
             { name: "representedSince", label: t("representedSince"), type: "date", required: true, half: true },
             { ...identity(true), section: evidence },
             proof(t("motherProof"), t("motherProofHelp")),

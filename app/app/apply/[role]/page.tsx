@@ -32,10 +32,13 @@ export default async function ApplyRolePage({ params, searchParams }: Props) {
   const [t, labels, settings, attached, listings, events] = await Promise.all([
     getTranslations("apply"), getTranslations("labels.role"), getSettings(),
     application ? attachedFiles(db, application.id) : [],
-    AGENCY_ROLES.includes(role)
+    role === "represented_model"
       ? db.select({ id: schema.agencyProfiles.id, slug: schema.agencyProfiles.slug, name: schema.agencyProfiles.name, city: schema.agencyProfiles.city }).from(schema.agencyProfiles)
-          .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.claimedAt), isNull(schema.agencyProfiles.archivedAt), eq(schema.agencyProfiles.kind, role === "mother_agency" ? "mother" : "local"))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
-      : [],
+          .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.archivedAt))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
+      : AGENCY_ROLES.includes(role)
+        ? db.select({ id: schema.agencyProfiles.id, slug: schema.agencyProfiles.slug, name: schema.agencyProfiles.name, city: schema.agencyProfiles.city }).from(schema.agencyProfiles)
+            .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.claimedAt), isNull(schema.agencyProfiles.archivedAt), eq(schema.agencyProfiles.kind, role === "mother_agency" ? "mother" : "local"))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
+        : [],
     application ? applicationEventsFor(db, application.id) : [],
   ]);
   const chosen = listings.find((item) => item.slug === agency)?.id ?? application?.existingAgencyId ?? null;

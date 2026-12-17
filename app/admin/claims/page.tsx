@@ -73,6 +73,7 @@ export default async function ClaimsPage({ searchParams }: { searchParams: Promi
                         { label: t("claims.claimant"), value: `${row.claimantName}, ${row.claimantEmail}` },
                         { label: t("claims.status"), value: <Badge tone={toneOf(row.status)}>{t(`claims.statuses.${claimStatusKey(row.status)}`)}</Badge> },
                         { label: common("submitted"), value: format.dateTime(row.createdAt) },
+                        row.position ? { label: t("claims.position"), value: row.position } : null,
                         { label: t("claims.statement"), value: <span className="whitespace-pre-line">{row.statement}</span> },
                         {
                           label: t("claims.evidence"),

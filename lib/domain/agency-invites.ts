@@ -90,6 +90,56 @@ export async function lookupAgencyInvite(db: Db, token: string): Promise<AgencyI
   };
 }
 
+export type OwnerAgencyInviteState = "eligible" | "claimed" | "archived" | "pending_claim" | "unavailable";
+
+export interface OwnerAgencyInviteStatus {
+  state: OwnerAgencyInviteState;
+  agencyName: string | null;
+  hasInvite: boolean;
+  inviteUsed: boolean;
+  inviteExpired: boolean;
+  expiresAt: Date | null;
+}
+
+export async function ownerAgencyInviteStatus(
+  db: Db,
+  application: { id: string; role: string; status: string; answers: Record<string, unknown> },
+): Promise<OwnerAgencyInviteStatus | null> {
+  if (application.role !== "represented_model") return null;
+  if (!(AGENCY_INVITE_APPLICATION_STATUSES as readonly string[]).includes(application.status)) return null;
+  const agencyId = createdAgencyIdFromAnswers(application.answers);
+  if (!agencyId || !z.uuid().safeParse(agencyId).success) return null;
+
+  const [agency] = await db.select({
+    id: agencyProfiles.id, name: agencyProfiles.name, archivedAt: agencyProfiles.archivedAt,
+    claimedAt: agencyProfiles.claimedAt, businessVerifiedAt: agencyProfiles.businessVerifiedAt,
+    claimable: agencyProfiles.claimable, listed: agencyProfiles.listed,
+  }).from(agencyProfiles).where(eq(agencyProfiles.id, agencyId)).limit(1);
+  const [invite] = await db.select({ expiresAt: agencyInvites.expiresAt, usedAt: agencyInvites.usedAt })
+    .from(agencyInvites).where(eq(agencyInvites.applicationId, application.id)).limit(1);
+  const fallbackName = typeof application.answers.newAgencyName === "string" ? application.answers.newAgencyName
+    : typeof application.answers.motherAgencyName === "string" ? application.answers.motherAgencyName : null;
+  const base = {
+    agencyName: agency?.name ?? fallbackName,
+    hasInvite: Boolean(invite),
+    inviteUsed: Boolean(invite?.usedAt),
+    inviteExpired: Boolean(invite && invite.expiresAt.getTime() <= Date.now()),
+    expiresAt: invite?.expiresAt ?? null,
+  };
+  if (!agency) return { ...base, state: "unavailable" };
+  if (agency.archivedAt) return { ...base, state: "archived" };
+  if (agency.claimedAt || agency.businessVerifiedAt) return { ...base, state: "claimed" };
+  const [pendingProfileClaim] = await db.select({ id: profileClaims.id }).from(profileClaims).where(and(
+    eq(profileClaims.targetType, "agency"), eq(profileClaims.targetId, agency.id), eq(profileClaims.status, "pending"),
+  )).limit(1);
+  const [pendingAgencyClaim] = await db.select({ id: agencyClaims.id }).from(agencyClaims).where(and(
+    eq(agencyClaims.agencyId, agency.id), eq(agencyClaims.status, "pending"),
+  )).limit(1);
+  if (pendingProfileClaim || pendingAgencyClaim) return { ...base, state: "pending_claim" };
+  if (!agency.claimable || !agency.listed) return { ...base, state: "unavailable" };
+  return { ...base, state: "eligible" };
+}
+
 export async function generateAgencyInvite(db: Database, actor: Actor, applicationId: string) {
   if (actor.suspended) throw new DomainError("suspended");
   if (!actor.emailVerified) throw new DomainError("email_unverified");

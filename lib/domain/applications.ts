@@ -70,6 +70,10 @@ const representedModel = z.object({
   representedSince: f.pastDate,
   identityFiles: f.requiredFiles, proofFiles: f.requiredFiles,
 }).superRefine((value, ctx) => {
+  if (!value.motherAgencySource && !value.motherAgencyName && !value.motherAgencyCountry) {
+    ctx.addIssue({ code: "custom", path: ["motherAgencySource"], message: f.code("required") });
+    return;
+  }
   const fields = value.motherAgencySource === "existing" ? representedExistingFields
     : value.motherAgencySource === "new" ? representedNewFields : representedLegacyFields;
   const result = fields.safeParse(value);

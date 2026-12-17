@@ -133,8 +133,11 @@ test("under 18: blocked when closed, then the guardian decides", async ({ browse
     await page.getByLabel("City of residence").fill("Plovdiv");
     await page.getByLabel("Portfolio website").fill("https://portfolio.example.test");
     await page.getByLabel("Your professional experience").fill("Synthetic experience used by an automated test.");
-    await page.getByLabel("Name of your mother agency").fill("Sample Mother Agency");
-    await page.getByLabel("Country of your mother agency").selectOption("BG");
+    await page.getByRole("radio", { name: "My agency is not listed yet" }).check();
+    await page.getByLabel("Agency name").fill("Sample Mother Agency");
+    await page.getByLabel("Agency type").selectOption("mother");
+    await page.getByLabel("Country of your agency").selectOption("BG");
+    await page.getByLabel("City of your agency").fill("Sofia");
     await page.getByLabel("Represented since").fill(`${year - 1}-01-01`);
     await page.getByLabel("Proof of identity").setInputFiles(pdf("identity.pdf"));
     await expect(page.getByText("identity.pdf").first()).toBeVisible();

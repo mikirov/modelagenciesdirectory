@@ -32,7 +32,7 @@ const admin = {
     start: "Start review", request: "Request information", requestTitle: "What do you need?", approve: "Approve", approveTitle: "Approve this application?",
     approveBody: "The member can then activate and pay for their membership. Approval alone does not open member features.", reject: "Reject", rejectTitle: "Reject this application?",
     verify: "Verify", rejectCheck: "Reject", rejectCheckTitle: "Reject this check?", listing: "Agency listing", newListing: "Create a new listing", listingHelp: "Link an unclaimed listing if it is the same agency.",
-    guardian: "Guardian", noGuardian: "No guardian has been invited yet.", birthChanged: "The date of birth changed since the previous version.",
+    guardian: "Guardian", noGuardian: "No guardian has been invited yet.", birthChanged: "The date of birth changed since the previous version.", agency: "Agency",
     ownApplication: "This is your own application, so someone else has to review it.", decidedReason: "Reason given", verificationNeeded: "Checks are decided by a verification reviewer.",
   },
   verification: { title: "Guardian checks", intro: "Confirm the guardian’s identity and their legal authority over the named person.", guardianOf: "Guardian of", open: "Documents" },

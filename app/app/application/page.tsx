@@ -1,10 +1,13 @@
+import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { AgencyInvitePanel } from "@/components/applications/agency-invite-panel";
 import { OpButton } from "@/components/form/op-button";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge, EmptyState, Notice, PageHeader, Panel, Timeline } from "@/components/ui/primitives";
 import { requireActor } from "@/lib/auth/session";
-import { getDb } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
+import { AGENCY_INVITE_DAYS, ownerAgencyInviteStatus } from "@/lib/domain/agency-invites";
 import { applicationEventsFor, myApplications } from "@/lib/domain/applications";
 import { dateFormat } from "@/lib/i18n/format";
 import { toneOf } from "@/lib/ui/tones";
@@ -17,7 +20,21 @@ export default async function ApplicationPage() {
   const actor = await requireActor();
   const db = getDb();
   const [t, labels, format, rows] = await Promise.all([getTranslations("apply"), getTranslations("labels"), dateFormat(actor), myApplications(db, actor.userId)]);
-  const withEvents = await Promise.all(rows.map(async (row) => ({ ...row, events: await applicationEventsFor(db, row.id) })));
+  const withEvents = await Promise.all(rows.map(async (row) => {
+    const snapshot = typeof row.answers.motherAgencyName === "string" ? row.answers.motherAgencyName
+      : typeof row.answers.newAgencyName === "string" ? row.answers.newAgencyName : null;
+    const selectedId = typeof row.answers.motherAgencyId === "string" && /^[0-9a-f-]{36}$/i.test(row.answers.motherAgencyId) ? row.answers.motherAgencyId : null;
+    const selected = row.role === "represented_model" && !snapshot && selectedId
+      ? (await db.select({ name: schema.agencyProfiles.name }).from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, selectedId)).limit(1))[0]?.name ?? null
+      : null;
+    const invite = await ownerAgencyInviteStatus(db, row);
+    return {
+      ...row,
+      events: await applicationEventsFor(db, row.id),
+      invite,
+      agencyName: row.role === "represented_model" ? invite?.agencyName ?? snapshot ?? selected : null,
+    };
+  }));
 
   if (rows.length === 0) {
     return (
@@ -33,11 +50,33 @@ export default async function ApplicationPage() {
       <div className="max-w-4xl space-y-6">
         {withEvents.map((row) => {
           const last = row.events.at(-1);
+          const agencyName = row.agencyName;
+          const inviteCopy = row.invite && row.invite.state !== "eligible" ? ({
+            claimed: t("status.invite.claimed"),
+            archived: t("status.invite.archived"),
+            pending_claim: t("status.invite.pending"),
+            unavailable: t("status.invite.unavailable"),
+          } as const)[row.invite.state] : null;
           return (
             <Panel key={row.id} title={labels(`role.${row.role}`)} actions={<Badge tone={toneOf(row.status)}>{labels(`application.${row.status}`)}</Badge>}>
               <div className="space-y-6">
                 <p>{t(`status.messages.${row.status}`)}</p>
+                {agencyName ? <p className="text-soft">{t("status.agency", { name: agencyName })}</p> : null}
                 {last?.message && ["info_requested", "rejected"].includes(row.status) ? <Notice tone="caution" title={t("status.from")}>{last.message}</Notice> : null}
+                {row.invite ? (
+                  row.invite.state === "eligible" ? (
+                    <div className="rounded-control bg-sunken p-5">
+                      <h3 className="font-semibold">{t("status.invite.title")}</h3>
+                      {row.invite.inviteUsed ? <p className="mt-1 text-sm text-soft">{t("status.invite.lastUsed")}</p>
+                        : row.invite.inviteExpired ? <p className="mt-1 text-sm text-soft">{t("status.invite.lastExpired")}</p> : null}
+                      <div className="mt-4">
+                        <AgencyInvitePanel applicationId={row.id} hasLink={row.invite.hasInvite} days={AGENCY_INVITE_DAYS} />
+                      </div>
+                    </div>
+                  ) : (
+                    <Notice tone="caution" title={t("status.invite.title")}>{inviteCopy}</Notice>
+                  )
+                ) : null}
                 <div className="flex flex-wrap gap-3">
                   {row.status === "approved" ? <ButtonLink href="/app/membership">{t("status.activate")}</ButtonLink> : null}
                   {["draft", "info_requested"].includes(row.status) ? <ButtonLink href={`/app/apply/${row.role}`}>{row.status === "draft" ? t("continue") : t("status.respond")}</ButtonLink> : null}

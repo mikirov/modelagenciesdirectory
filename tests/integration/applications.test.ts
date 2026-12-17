@@ -364,6 +364,12 @@ describe("represented model applications", () => {
     expect(await db.$count(schema.agencyProfiles)).toBe(1);
   });
 
+  test("requires an agency source or legacy agency fields", async () => {
+    const user = await makeUser();
+    expect(await outcome(submitRepresented(user))).toBe("invalid:motherAgencySource=required");
+    expect(await outcome(submitRepresented(user, { motherAgencyName: "Legacy Agency" }))).toContain("motherAgencyCountry=required");
+  });
+
   test("validates new agency fields, countries, URLs and logo ownership", async () => {
     const [user, stranger] = [await makeUser(), await makeUser()];
     const missing = await outcome(submitRepresented(user, { motherAgencySource: "new" }));

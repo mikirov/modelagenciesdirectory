@@ -34,6 +34,10 @@ export interface FieldSpec {
   min?: string;
   max?: string;
   suffix?: string;
+  /** For checkboxes: these checkboxes are cleared when this one is unchecked. */
+  clears?: string[];
+  /** For checkboxes: these checkboxes are ticked when this one is checked. */
+  ticks?: string[];
 }
 
 export type ApiError = ProblemDto["error"];

@@ -62,7 +62,7 @@ export default async function AdminModelPage({ params }: { params: Promise<{ id:
           <Panel>
             <OpForm
               action={`/api/v1/admin/models/${id}`} method="PATCH" submitLabel={t("models.save")} success={t("models.saved")}
-              fields={fields}
+              fields={fields} sendEmpty
             />
           </Panel>
         )}

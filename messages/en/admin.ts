@@ -41,12 +41,14 @@ const admin = {
     approve: "Approve claim", reject: "Reject claim", rejectTitle: "Reject this claim?",
   },
   agencies: {
-    title: "Agencies", new: "Add a listing", edit: "Correct listing", intro: "Corrections are recorded in the audit log with your reason.", name: "Name", kind: "Type", country: "Country", city: "City",
+    title: "Agencies", new: "Add a listing", edit: "Correct listing", intro: "Corrections are recorded in the audit log with your reason.",
+    listIntro: "Every agency listing, including hidden, archived and unclaimed records.",
+    createIntro: "Add a listing with its public, status and private details.", name: "Name", kind: "Type", country: "Country", city: "City",
     description: "Description", website: "Website", instagram: "Instagram", logo: "Logo", markets: "Markets", listed: "Show in the public directory", founder: "Belongs to VÈLISHE or one of its partners", founderHelp: "Adds the conflict-of-interest notice to the profile.",
     booking: "Booking arrangements have been checked", save: "Save listing", saved: "Listing saved", hidden: "Hidden", visible: "Listed", representatives: "Representatives", noRepresentatives: "Nobody has claimed this listing.",
     legal: "Private details", legalName: "Registered name", registration: "Registration number", email: "Business email", phone: "Business phone", reasonHelp: "Why this listing is added or changed.",
     claimed: "Claimed by the agency", claimedHelp: "Clearing this also clears verified business.",
-    verifiedBusiness: "Verified business", verifiedBusinessHelp: "Verified businesses show the verified badge. It also marks the listing as claimed; tick claimed as well.",
+    verifiedBusiness: "Verified business", verifiedBusinessHelp: "Verified businesses show the verified badge. Ticking this also marks the listing as claimed.",
   },
   models: {
     title: "Models", intro: "Every model profile, including hidden, archived and suspended profiles. The stored city and review counts are always shown here.",
@@ -54,6 +56,7 @@ const admin = {
     suspended: "Suspended", active: "Active", visible: "Visible", hidden: "Hidden", verified: "Verified", notVerified: "Not verified",
     private: "Private", members: "Members", yes: "Yes",
     new: "Add a model", create: "Create model", save: "Save model", saved: "Model saved",
+    createIntro: "Create a model profile for an existing account or a claimable placeholder. The date of birth stays private.",
     professionalName: "Professional name", dateOfBirth: "Date of birth", dateOfBirthHelp: "Private. Used to check whether guardian consent is needed.",
     country: "Country", city: "City", showCity: "Show city on the profile", bio: "About", experience: "Experience",
     portfolioUrl: "Portfolio website", instagramUrl: "Instagram or other professional profile",
@@ -65,6 +68,7 @@ const admin = {
     name: "Professional name", place: "Place", portfolio: "Portfolio", visibility: "Visibility", account: "Account", relationship: "Relationship",
     hasRelationship: "Has verified", noRelationship: "None", created: "Created", suspended: "Suspended", active: "Active",
     new: "Add a photographer", create: "Create photographer", save: "Save photographer", saved: "Photographer saved",
+    createIntro: "Create a photographer profile for an existing account or a claimable placeholder.",
     professionalName: "Professional name", country: "Country", city: "City", portfolioUrl: "Portfolio website",
   },
   brands: {

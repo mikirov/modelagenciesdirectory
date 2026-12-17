@@ -25,7 +25,7 @@ export default async function AdminAgenciesPage({ searchParams }: { searchParams
   const countryOptions = countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label));
   return (
     <>
-      <PageHeader title={t("agencies.title")} intro={`${t("agencies.intro")} ${common("results", { count: total })}.`} actions={<ButtonLink href="/admin/agencies/new">{t("agencies.new")}</ButtonLink>} />
+      <PageHeader title={t("agencies.title")} intro={`${t("agencies.listIntro")} ${common("results", { count: total })}.`} actions={<ButtonLink href="/admin/agencies/new">{t("agencies.new")}</ButtonLink>} />
       <QueueFilters
         query={query}
         searchLabel={common("search")}

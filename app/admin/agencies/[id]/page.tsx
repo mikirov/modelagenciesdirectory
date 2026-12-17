@@ -9,10 +9,11 @@ import { getDb } from "@/lib/db";
 import { adminAgencyDetail } from "@/lib/domain/admin-profiles";
 import { MARKETS, type JobCategory } from "@/lib/domain/constants";
 import { countryName, countryOptions } from "@/lib/domain/countries";
+import { canStaff } from "@/lib/permissions/check";
 import { isUuid } from "@/lib/ui/query";
 
 export default async function AdminAgencyPage({ params }: { params: Promise<{ id: string }> }) {
-  await requireStaff("claims");
+  const actor = await requireStaff("claims");
   const { id } = await params;
   const isNew = id === "new";
   if (!isNew && !isUuid(id)) notFound();
@@ -25,7 +26,7 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
       <PageHeader
         back={<Link className="link" href="/admin/agencies">{t("agencies.title")}</Link>}
         title={agency?.name ?? t("agencies.new")}
-        intro={t("agencies.intro")}
+        intro={isNew ? t("agencies.createIntro") : t("agencies.intro")}
         actions={agency ? <ProfileArchiveButton apiPath={`/api/v1/admin/agencies/${id}`} archived={archived} /> : null}
       />
       {archived ? <div className="mb-6"><Notice tone="caution" title={t("profiles.archivedTitle")}>{t("profiles.archivedBody")}</Notice></div> : null}
@@ -49,6 +50,7 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
             <OpForm
               action={isNew ? "/api/v1/admin/agencies" : `/api/v1/admin/agencies/${id}`} method={isNew ? "POST" : "PATCH"}
               submitLabel={t("agencies.save")} success={t("agencies.saved")} redirectTo={isNew ? "/admin/agencies/{id}" : undefined}
+              sendEmpty={!isNew}
               fields={[
                 { name: "name", label: t("agencies.name"), required: true, maxLength: 120, defaultValue: agency?.name },
                 { name: "kind", label: t("agencies.kind"), type: "select", required: true, half: true, options: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })), defaultValue: agency?.kind },
@@ -61,8 +63,8 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
                 { name: "listed", label: t("agencies.listed"), type: "checkbox", required: true, defaultValue: agency?.listed ?? false },
                 { name: "bookingVerified", label: t("agencies.booking"), type: "checkbox", required: true, defaultValue: Boolean(agency?.bookingModelVerifiedAt) },
                 { name: "founderAffiliated", label: t("agencies.founder"), help: t("agencies.founderHelp"), type: "checkbox", required: true, defaultValue: agency?.founderAffiliated ?? false },
-                { name: "claimed", label: t("agencies.claimed"), help: t("agencies.claimedHelp"), type: "checkbox", required: true, defaultValue: Boolean(agency?.claimedAt) },
-                { name: "verifiedBusiness", label: t("agencies.verifiedBusiness"), help: t("agencies.verifiedBusinessHelp"), type: "checkbox", required: true, defaultValue: Boolean(agency?.businessVerifiedAt) },
+                { name: "claimed", label: t("agencies.claimed"), help: t("agencies.claimedHelp"), type: "checkbox", required: true, clears: ["verifiedBusiness"], defaultValue: Boolean(agency?.claimedAt) },
+                { name: "verifiedBusiness", label: t("agencies.verifiedBusiness"), help: t("agencies.verifiedBusinessHelp"), type: "checkbox", required: true, ticks: ["claimed"], defaultValue: Boolean(agency?.businessVerifiedAt) },
                 { name: "claimable", label: t("profiles.claimable"), help: t("profiles.claimableHelp"), type: "checkbox", required: true, defaultValue: agency?.claimable ?? false },
                 imageField("logo", t("agencies.logo"), t("profiles.imageHelp"), "agency_logo", agency?.logoFileId),
                 { name: "legalName", label: t("agencies.legalName"), half: true, maxLength: 160, defaultValue: agency?.details?.legalName ?? "" },
@@ -77,7 +79,7 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
         {agency ? (
           <div className="space-y-6">
             <Panel title={t("agencies.representatives")}>
-              {agency.people.length === 0 ? <p className="text-soft">{t("agencies.noRepresentatives")}</p> : <ul className="space-y-3">{agency.people.map((person) => <li key={person.userId}><p className="font-medium"><Link className="link" href={`/admin/users/${person.userId}`}>{person.name}</Link></p><p className="break-all text-sm text-soft">{[person.position, person.email].filter(Boolean).join(", ")}</p></li>)}</ul>}
+              {agency.people.length === 0 ? <p className="text-soft">{t("agencies.noRepresentatives")}</p> : <ul className="space-y-3">{agency.people.map((person) => <li key={person.userId}><p className="font-medium">{canStaff(actor, "users") ? <Link className="link" href={`/admin/users/${person.userId}`}>{person.name}</Link> : person.name}</p><p className="break-all text-sm text-soft">{[person.position, person.email].filter(Boolean).join(", ")}</p></li>)}</ul>}
             </Panel>
             {agency.details ? <Panel title={t("agencies.legal")}><Details items={[{ label: t("agencies.legalName"), value: agency.details.legalName }, { label: t("agencies.registration"), value: agency.details.registrationNumber }, { label: t("agencies.email"), value: agency.details.contactEmail }, { label: t("agencies.phone"), value: agency.details.contactPhone }]} /></Panel> : null}
           </div>

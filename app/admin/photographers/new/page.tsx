@@ -11,7 +11,7 @@ export default async function AdminNewPhotographerPage() {
   const [t, common] = await Promise.all([getTranslations("admin"), getTranslations("admin.common")]);
   return (
     <>
-      <PageHeader back={<Link className="link" href="/admin/photographers">{t("photographers.title")}</Link>} title={t("photographers.new")} intro={t("photographers.intro")} />
+      <PageHeader back={<Link className="link" href="/admin/photographers">{t("photographers.title")}</Link>} title={t("photographers.new")} intro={t("photographers.createIntro")} />
       <Panel>
         <OpForm
           action="/api/v1/admin/photographers" submitLabel={t("photographers.create")} success={t("photographers.saved")} redirectTo="/admin/photographers/{id}"

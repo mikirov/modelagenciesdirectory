@@ -40,7 +40,7 @@ export default async function AdminPhotographerPage({ params }: { params: Promis
           <Panel>
             <OpForm
               action={`/api/v1/admin/photographers/${userId}`} method="PATCH" submitLabel={t("photographers.save")} success={t("photographers.saved")}
-              fields={[
+              sendEmpty fields={[
                 { name: "professionalName", label: t("photographers.professionalName"), required: true, half: true, maxLength: 120, defaultValue: detail.professionalName },
                 { name: "country", label: t("photographers.country"), type: "select", required: true, half: true, options: countryOptions(), defaultValue: detail.country },
                 { name: "city", label: t("photographers.city"), half: true, maxLength: 80, defaultValue: detail.city ?? "" },

@@ -57,7 +57,7 @@ export default async function AdminBrandPage({ params }: { params: Promise<{ use
             <OpForm
               action={isNew ? "/api/v1/admin/brands" : `/api/v1/admin/brands/${userId}`} method={isNew ? "POST" : "PATCH"}
               submitLabel={isNew ? t("brands.create") : t("brands.save")} success={t("brands.saved")}
-              redirectTo={isNew ? "/admin/brands/{id}" : undefined} fields={fields}
+              redirectTo={isNew ? "/admin/brands/{id}" : undefined} fields={fields} sendEmpty={!isNew}
             />
           </Panel>
         )}

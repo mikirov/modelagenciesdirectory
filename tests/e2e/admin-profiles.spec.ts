@@ -8,11 +8,11 @@ import { newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const accessible = async (page: Page) => expect((await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze()).violations.map((item) => [item.id, item.nodes.map((node) => node.target)])).toEqual([]);
 
-async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Page> {
+async function staffPage(browser: Parameters<typeof newVisitor>[0], role: Parameters<typeof grantStaff>[1] = "super_admin"): Promise<Page> {
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("profiles-staff");
   await register(page, email, "Synthetic Records Administrator");
-  await grantStaff(email, "super_admin");
+  await grantStaff(email, role);
   await turnOnTwoFactor(page);
   return page;
 }
@@ -83,6 +83,7 @@ test("brand records: nav, existing and placeholder creation, edit, archive and r
   await admin.getByLabel("Claimable profile").check();
   await admin.getByLabel("Company name").fill(placeholderName);
   await admin.getByLabel("Country").selectOption("DE");
+  await admin.getByLabel("Website").fill("https://placeholder.example.test");
   await admin.getByLabel("Representative").fill("Synthetic Placeholder Representative");
   await admin.getByLabel("Position").fill("Manager");
   await admin.getByLabel("Visibility").selectOption("members");
@@ -103,14 +104,15 @@ test("brand records: nav, existing and placeholder creation, edit, archive and r
   const editedName = `${placeholderName} Edited`;
   const brandForm = formFor(admin, "Save brand");
   await brandForm.getByLabel("Company name").fill(editedName);
+  await brandForm.getByLabel("Website").fill("");
   await brandForm.getByLabel("Visibility").selectOption("private");
   await brandForm.getByLabel("Claimable profile").uncheck();
   await brandForm.getByLabel("Reason").fill("Hide and rename the placeholder brand for the admin test.");
   await admin.getByRole("button", { name: "Save brand" }).click();
   await expect(admin.getByText("Brand saved", { exact: true })).toBeVisible();
 
-  const [edited] = await sql<{ company_name: string; visibility: string; claimable: boolean }[]>`select company_name, visibility, claimable from brand_client_profiles where user_id = ${placeholderId}`;
-  expect(edited).toEqual({ company_name: editedName, visibility: "private", claimable: false });
+  const [edited] = await sql<{ company_name: string; visibility: string; claimable: boolean; website: string | null }[]>`select company_name, visibility, claimable, website from brand_client_profiles where user_id = ${placeholderId}`;
+  expect(edited).toEqual({ company_name: editedName, visibility: "private", claimable: false, website: null });
   expect((await visitor.goto(`/brands/${placeholderId}`))!.status()).toBe(404);
 
   await brandForm.getByLabel("Visibility").selectOption("members");
@@ -177,6 +179,7 @@ test("model records: private date of birth, visibility changes, archive with rev
   await expect(admin.getByRole("heading", { level: 1, name: "Models" })).toBeVisible();
   await admin.getByRole("link", { name: "Add a model" }).click();
   await expect(admin).toHaveURL(/\/admin\/models\/new$/);
+  await expect(admin.getByText("Create a model profile for an existing account or a claimable placeholder. The date of birth stays private.")).toBeVisible();
   await admin.getByLabel("Owner account email").fill(ownerEmail);
   await admin.getByLabel("Professional name").fill(name);
   await admin.getByLabel("Date of birth").fill(dateOfBirth(30));
@@ -185,6 +188,9 @@ test("model records: private date of birth, visibility changes, archive with rev
   await admin.getByLabel("Show city on the profile").check();
   await admin.getByLabel("Visibility").selectOption("members");
   await admin.getByLabel("About").fill("Synthetic admin-created model biography.");
+  await admin.getByLabel("Experience").fill("Synthetic admin-created model experience.");
+  await admin.getByLabel("Portfolio website").fill("https://model.example.test");
+  await admin.getByLabel("Instagram or other professional profile").fill("https://instagram.example.test/model");
   await admin.getByLabel("Reason").fill("Create a model profile for the admin test.");
   await admin.getByRole("button", { name: "Create model" }).click();
   await expect(admin).toHaveURL(/\/admin\/models\/[0-9a-f-]{36}$/);
@@ -201,10 +207,18 @@ test("model records: private date of birth, visibility changes, archive with rev
   expect((await visitor.goto(`/models/${slug}`))!.status()).toBe(200);
 
   const modelForm = formFor(admin, "Save model");
+  await modelForm.getByRole("textbox", { name: "City" }).fill("");
+  await modelForm.getByLabel("About").fill("");
+  await modelForm.getByLabel("Experience").fill("");
+  await modelForm.getByLabel("Portfolio website").fill("");
+  await modelForm.getByLabel("Instagram or other professional profile").fill("");
   await modelForm.getByLabel("Visibility").selectOption("private");
   await modelForm.getByLabel("Reason").fill("Hide the model profile for the admin test.");
   await admin.getByRole("button", { name: "Save model" }).click();
   await expect(admin.getByText("Model saved", { exact: true })).toBeVisible();
+  const [cleared] = await sql<{ city: string | null; bio: string; experience: string; portfolio_url: string | null; instagram_url: string | null; visibility: string }[]>`
+    select city, bio, experience, portfolio_url, instagram_url, visibility from model_profiles where id = ${modelId}`;
+  expect(cleared).toEqual({ city: null, bio: "", experience: "", portfolio_url: null, instagram_url: null, visibility: "private" });
   expect((await visitor.goto(`/models/${slug}`))!.status()).toBe(404);
 
   await modelForm.getByLabel("Visibility").selectOption("members");
@@ -271,6 +285,7 @@ test("photographer records: create, edit, visibility, archive and restore", asyn
   await expect(admin.getByRole("heading", { level: 1, name: "Photographers" })).toBeVisible();
   await admin.getByRole("link", { name: "Add a photographer" }).click();
   await expect(admin).toHaveURL(/\/admin\/photographers\/new$/);
+  await expect(admin.getByText("Create a photographer profile for an existing account or a claimable placeholder.")).toBeVisible();
   await admin.getByLabel("Owner account email").fill(owner.email);
   await admin.getByLabel("Professional name").fill(name);
   await admin.getByLabel("Country").selectOption("FR");
@@ -286,10 +301,14 @@ test("photographer records: create, edit, visibility, archive and restore", asyn
   const updatedName = `${name} Updated`;
   const photographerForm = formFor(admin, "Save photographer");
   await photographerForm.getByLabel("Professional name").fill(updatedName);
+  await photographerForm.getByRole("textbox", { name: "City" }).fill("");
   await photographerForm.getByLabel("Visibility").selectOption("private");
   await photographerForm.getByLabel("Reason").fill("Update the photographer profile for the admin test.");
   await admin.getByRole("button", { name: "Save photographer" }).click();
   await expect(admin.getByText("Photographer saved", { exact: true })).toBeVisible();
+  const [cleared] = await sql<{ city: string | null; visibility: string; professional_name: string }[]>`
+    select city, visibility, professional_name from photographer_profiles where user_id = ${owner.id}`;
+  expect(cleared).toEqual({ city: null, visibility: "private", professional_name: updatedName });
 
   const visitor = await (await newVisitor(browser)).newPage();
   expect((await visitor.goto(`/photographers/${owner.id}`))!.status()).toBe(404);
@@ -334,8 +353,11 @@ test("agency records: verified business toggle updates the badge and audit, arch
   const name = `Synthetic Records Agency ${suffix()}`;
   await admin.goto("/admin/agencies");
   await expect(admin.getByRole("heading", { level: 1, name: "Agencies" })).toBeVisible();
+  await expect(admin.getByText("Every agency listing, including hidden, archived and unclaimed records.")).toBeVisible();
+  await expect(admin.getByText("Corrections are recorded in the audit log with your reason.")).toHaveCount(0);
   await admin.getByRole("link", { name: "Add a listing" }).click();
   await expect(admin).toHaveURL(/\/admin\/agencies\/new$/);
+  await expect(admin.getByText("Add a listing with its public, status and private details.")).toBeVisible();
   await admin.getByLabel("Name", { exact: true }).fill(name);
   await admin.getByLabel("Type").selectOption("local");
   await admin.getByLabel("Country").selectOption("IT");
@@ -366,6 +388,11 @@ test("agency records: verified business toggle updates the badge and audit, arch
   await admin.goto(`/admin/agencies/${agencyId}`);
   const agencyForm = formFor(admin, "Save listing");
   await agencyForm.getByLabel("Verified business").check();
+  await agencyForm.getByLabel("Instagram").fill("");
+  await agencyForm.getByLabel("Registered name").fill("");
+  await agencyForm.getByLabel("Registration number").fill("");
+  await agencyForm.getByLabel("Business email").fill("");
+  await agencyForm.getByLabel("Business phone").fill("");
   const verifyReason = "Verify the agency business for the admin test.";
   await agencyForm.getByLabel("Reason").fill(verifyReason);
   await admin.getByRole("button", { name: "Save listing" }).click();
@@ -378,10 +405,34 @@ test("agency records: verified business toggle updates the badge and audit, arch
   expect(audit).toMatchObject({ action: "agency.correct", as_staff: true, reason: verifyReason });
   expect(audit!.details).toMatchObject({ claimed: true, verifiedBusiness: true });
 
+  const [clearedAgency] = await sql<{ instagram: string | null }[]>`select instagram from agency_profiles where id = ${agencyId}`;
+  expect(clearedAgency).toEqual({ instagram: null });
+  const [clearedPrivate] = await sql<{ legal_name: string | null; registration_number: string | null; contact_email: string | null; contact_phone: string | null }[]>`
+    select legal_name, registration_number, contact_email, contact_phone from agency_private where agency_id = ${agencyId}`;
+  expect(clearedPrivate).toEqual({ legal_name: null, registration_number: null, contact_email: null, contact_phone: null });
+
   await viewer.goto(`/app/agencies/${slug}`);
   await expect(viewer.getByText("Verified business", { exact: true }).first()).toBeVisible();
   await viewer.goto(`/app/agencies?q=${encodeURIComponent(name)}`);
   await expect(viewer.locator("main ul").getByText("Verified business", { exact: true }).first()).toBeVisible();
+
+  await agencyForm.getByLabel("Claimed by the agency").uncheck();
+  await expect(agencyForm.getByLabel("Verified business")).not.toBeChecked();
+  const downgradeReason = "Downgrade the agency listing for the admin test.";
+  await agencyForm.getByLabel("Reason").fill(downgradeReason);
+  await admin.getByRole("button", { name: "Save listing" }).click();
+  await expect(admin.getByText("Listing saved", { exact: true })).toBeVisible();
+  const [downgraded] = await sql<{ claimed_at: Date | null; business_verified_at: Date | null }[]>`
+    select claimed_at, business_verified_at from agency_profiles where id = ${agencyId}`;
+  expect(downgraded).toEqual({ claimed_at: null, business_verified_at: null });
+  const [downgradeAudit] = await sql<{ reason: string; details: { claimed?: boolean; verifiedBusiness?: boolean } }[]>`
+    select reason, details from audit_logs
+    where entity_type = 'agency' and entity_id = ${agencyId} and action = 'agency.correct'
+    order by id desc limit 1`;
+  expect(downgradeAudit?.reason).toBe(downgradeReason);
+  expect(downgradeAudit?.details).toMatchObject({ claimed: false, verifiedBusiness: false });
+  await viewer.goto(`/app/agencies/${slug}`);
+  await expect(viewer.getByText("Not claimed", { exact: true }).first()).toBeVisible();
 
   await admin.getByRole("button", { name: "Archive", exact: true }).click();
   const archiveDialog = admin.getByRole("dialog");
@@ -420,6 +471,18 @@ test("agency records: verified business toggle updates the badge and audit, arch
 
   await visitor.goto(`/agencies?q=${encodeURIComponent(name)}`);
   await expect(visitor.locator(`a[href="/agencies/${slug}"]`)).toBeVisible();
+});
+
+test("claims staff see agency representatives without a users-area link", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const agency = await sampleAgency("local", `Claims Only Agency ${suffix()}`);
+  const representative = await person("claims-rep", "local_agency");
+  await sql`insert into agency_representatives (agency_id, user_id, position) values (${agency.id}, ${representative.id}, 'Director')`;
+  const staff = await staffPage(browser, "verification_reviewer");
+  const response = await staff.goto(`/admin/agencies/${agency.id}`);
+  expect(response?.status()).toBe(200);
+  await expect(staff.getByText("Synthetic claims-rep", { exact: true })).toBeVisible();
+  await expect(staff.getByRole("link", { name: "Synthetic claims-rep" })).toHaveCount(0);
 });
 
 test("admin record pages are accessible and fit a phone", async ({ browser }) => {

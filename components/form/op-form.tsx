@@ -30,14 +30,17 @@ export function isVisible(field: FieldSpec, values: Values): boolean {
   return isIsoDate(value) && ageOn(value, today()) < field.showWhen.under;
 }
 
-/** Turns form state into the JSON the API expects. Empty answers are left out. */
-export function toBody(fields: FieldSpec[], values: Values): Values {
+const CLEARABLE_TEXT_TYPES: ReadonlySet<string> = new Set(["text", "email", "url", "tel", "textarea"]);
+
+/** Turns form state into the JSON the API expects. Empty answers are left out unless asked to send cleared text. */
+export function toBody(fields: FieldSpec[], values: Values, sendEmpty = false): Values {
   const body: Values = {};
   for (const field of fields) {
     if (!isVisible(field, values)) continue;
     const value = values[field.name];
     if (field.type === "files") body[field.name] = ((value as UploadedFile[]) ?? []).map((file) => file.id);
     else if (value !== "" && value !== undefined) body[field.name] = typeof value === "string" ? value.trim() : value;
+    else if (sendEmpty && !field.required && (field.type === undefined || CLEARABLE_TEXT_TYPES.has(field.type))) body[field.name] = "";
   }
   return body;
 }
@@ -55,6 +58,7 @@ export function OpForm({
   resetOnSuccess = false,
   note,
   followUrl = false,
+  sendEmpty = false,
 }: {
   action: string;
   method?: string;
@@ -71,6 +75,8 @@ export function OpForm({
   note?: string;
   /** Sends the browser to `url` from the response, used for hosted checkout. */
   followUrl?: boolean;
+  /** Sends empty optional text fields as "", so edits can clear stored values. */
+  sendEmpty?: boolean;
 }) {
   const t = useTranslations("ui");
   const router = useRouter();
@@ -90,7 +96,7 @@ export function OpForm({
     setDone(null);
     const result = await callApi<FormAnswer>(action, {
       method,
-      body: { ...extra, ...toBody(fields, values), ...(draft ? { intent } : {}) },
+      body: { ...extra, ...toBody(fields, values, sendEmpty), ...(draft ? { intent } : {}) },
       offline: t("offline"),
       unexpected: t("unexpected"),
     });
@@ -164,7 +170,12 @@ export function OpForm({
               spec={field}
               value={values[field.name]}
               error={error?.fields?.[field.name]}
-              onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))}
+              onChange={(value) => setValues((current) => {
+                const next = { ...current, [field.name]: value };
+                if (value === false) for (const name of field.clears ?? []) next[name] = false;
+                if (value === true) for (const name of field.ticks ?? []) next[name] = true;
+                return next;
+              })}
             />
           </div>
         ))}

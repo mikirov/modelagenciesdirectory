@@ -11,7 +11,7 @@ export default async function AdminNewModelPage() {
   const [t, common] = await Promise.all([getTranslations("admin"), getTranslations("admin.common")]);
   return (
     <>
-      <PageHeader back={<Link className="link" href="/admin/models">{t("models.title")}</Link>} title={t("models.new")} intro={t("models.intro")} />
+      <PageHeader back={<Link className="link" href="/admin/models">{t("models.title")}</Link>} title={t("models.new")} intro={t("models.createIntro")} />
       <Panel>
         <OpForm
           action="/api/v1/admin/models" submitLabel={t("models.create")} success={t("models.saved")} redirectTo="/admin/models/{id}"

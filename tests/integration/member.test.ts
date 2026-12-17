@@ -248,6 +248,10 @@ describe("deleting an account", () => {
     await db.insert(schema.accounts).values({ id: "a1", accountId: email, providerId: "credential", userId: user, password: "hash" });
     await db.insert(schema.sessions).values({ id: "s3", token: "t3", userId: user, expiresAt: new Date(Date.now() + 1e6) });
     await db.insert(schema.twoFactors).values({ id: "tf", secret: "x", backupCodes: "y", userId: user });
+    await db.insert(schema.passkeys).values({
+      id: "pk-erasure", name: "Erasable laptop", publicKey: "erasable-public-key", userId: user, credentialID: "erasable-credential",
+      counter: 0, deviceType: "singleDevice", backedUp: false, transports: "internal", aaguid: "00000000-0000-0000-0000-000000000000",
+    });
     await db.insert(schema.verifications).values({ id: "v1", identifier: "reset-password:abc", value: user, expiresAt: new Date(Date.now() + 1e6) });
     const picture = await uploadImage(user, "profile_image");
     const [application] = await db.insert(schema.applications).values({ userId: user, role: "represented_model", status: "approved", dateOfBirth: "1999-05-05", answers: { city: "Erasable City" }, profileImageFileId: picture }).returning();
@@ -285,7 +289,7 @@ describe("deleting an account", () => {
       for (const trace of ["Erasable", email, "1999-05-05", "erasable.example.test"]) expect([name, dump.includes(trace)]).toEqual([name, false]);
       if (["professional_relationships", "booking_records"].includes(name)) expect((await db.execute(sql.raw(`select 1 from "${name}" where user_id = '${user}' and "${name}"::text like '%PRIVATE%'`))).length).toBe(0);
     }
-    for (const table of [schema.sessions, schema.accounts, schema.twoFactors, schema.savedAgencies, schema.notifications, schema.supportCases]) expect(await db.$count(table, eq(table.userId, user))).toBe(0);
+    for (const table of [schema.sessions, schema.accounts, schema.twoFactors, schema.passkeys, schema.savedAgencies, schema.notifications, schema.supportCases]) expect(await db.$count(table, eq(table.userId, user))).toBe(0);
     expect(await db.$count(schema.verifications)).toBe(0);
     expect(await db.$count(schema.modelPrivate)).toBe(0);
     const [erasedApplication] = await db.select().from(schema.applications).where(eq(schema.applications.id, application!.id));

@@ -109,6 +109,11 @@ describe("passkeys", () => {
     expect(response.status).toBe(401);
   });
 
+  test("registration verification requires a signed-in session", async () => {
+    const response = await authRequest("/passkey/verify-registration", { body: { response: {} } });
+    expect(response.status).toBe(401);
+  });
+
   test("passkey management works from an older authenticated session", async () => {
     const account = await newAccount();
     await db.update(schema.sessions).set({ createdAt: new Date(Date.now() - 60 * 60 * 1000) }).where(eq(schema.sessions.userId, account.userId));

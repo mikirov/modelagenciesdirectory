@@ -19,7 +19,7 @@ import { withVercelShare } from "./vercel-share";
 const withoutTokens = async () => ({ data: { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } });
 
 function passkeyPlugin() {
-  const plugin = passkey({ rpName: "MAD.", rpID: new URL(siteUrl()).hostname });
+  const plugin = passkey({ rpName: "MAD.", rpID: new URL(siteUrl()).hostname, registration: { requireSession: true } });
   // Passkeys can be managed from any signed-in session, so registration does not require a fresh session.
   for (const endpoint of [plugin.endpoints.generatePasskeyRegistrationOptions, plugin.endpoints.verifyPasskeyRegistration]) {
     const options = endpoint.options as unknown as { use?: unknown[] };

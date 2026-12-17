@@ -4,9 +4,9 @@ import { newEmail, newVirtualAuthenticator, newVisitor, PASSWORD, register, turn
 
 async function addPasskey(page: Page, name: string) {
   await page.goto("/app/settings/security");
-  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Passkeys/ })).toBeVisible();
   await page.getByLabel(/Passkey name/).fill(name);
-  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("button", { name: "Set up a passkey" }).click();
   await expect(page.getByText(name)).toBeVisible();
 }
 
@@ -20,11 +20,15 @@ test("a member can add and remove a passkey from an older session", async ({ bro
   await sql`update sessions set created_at = now() - interval '1 hour' where user_id = (select id from users where email = ${email})`;
 
   await page.goto("/app/settings/security");
-  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
-  await expect(page.getByText("No passkeys yet.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Passkeys/ })).toBeVisible();
+  await expect(page.getByText("Recommended", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set up a passkey" })).toBeVisible();
+  const passkeyBox = await page.getByRole("heading", { name: /Passkeys/ }).boundingBox();
+  const twoFactorBox = await page.getByRole("heading", { name: "Two-factor sign-in" }).boundingBox();
+  expect(passkeyBox!.y).toBeLessThan(twoFactorBox!.y);
 
   await page.getByLabel(/Passkey name/).fill("Test laptop");
-  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("button", { name: "Set up a passkey" }).click();
   await expect(page.getByText("Passkey added.")).toBeVisible();
   await expect(page.getByText("Test laptop")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Test laptop" })).toBeVisible();
@@ -33,7 +37,7 @@ test("a member can add and remove a passkey from an older session", async ({ bro
   await expect(page.getByText("Remove this passkey? You will not be able to sign in with it on this device.")).toBeVisible();
   await page.getByRole("button", { name: "Remove passkey" }).click();
   await expect(page.getByText("Passkey removed.")).toBeVisible();
-  await expect(page.getByText("No passkeys yet.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Set up a passkey" })).toBeVisible();
 
   await authenticator!.dispose();
 });
@@ -125,13 +129,13 @@ test("a network failure while adding a passkey clears busy and shows an error", 
   await register(page, email, "Synthetic Offline");
 
   await page.goto("/app/settings/security");
-  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Passkeys/ })).toBeVisible();
   const pattern = "**/api/auth/passkey/generate-register-options*";
   await page.route(pattern, (route) => route.abort());
-  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("button", { name: "Set up a passkey" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "The connection dropped" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Add a passkey" })).toBeEnabled();
-  await expect(page.getByRole("button", { name: "Add a passkey" })).not.toHaveAttribute("aria-busy", "true");
+  await expect(page.getByRole("button", { name: "Set up a passkey" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Set up a passkey" })).not.toHaveAttribute("aria-busy", "true");
   await page.unroute(pattern);
 });
 
@@ -146,7 +150,7 @@ test("staff without TOTP are told to turn it on before removing their last passk
 
   await page.goto("/app/settings/security");
   await page.getByLabel(/Passkey name/).fill("Staff key");
-  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await page.getByRole("button", { name: "Set up a passkey" }).click();
   await expect(page.getByText("Staff key")).toBeVisible();
   await expect(page.getByText("Turn on TOTP first to remove your last passkey.")).toBeVisible();
   await expect(page.getByRole("button", { name: "Remove Staff key" })).toBeDisabled();

@@ -42,10 +42,14 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       <SettingsTabs current="security" />
       <div className="space-y-6">
         {required && !actor.secondFactorVerified ? <Notice tone="caution" title={s("required")} /> : null}
-        <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
-        <Panel title={t("security.passkeysTitle")} intro={t("security.passkeysIntro")}>
+        <Panel
+          title={<span className="flex flex-wrap items-center gap-3">{t("security.passkeysTitle")}<span className="rounded-full bg-ink px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.12em] text-on-ink">{t("security.recommended")}</span></span>}
+          intro={t("security.passkeysIntro")}
+          className="ring-2 ring-gold"
+        >
           <PasskeyPanel isStaff={actor.staffRoles.length > 0} twoFactorEnabled={actor.twoFactorEnabled} />
         </Panel>
+        <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
         <Panel title={t("security.passwordTitle")}>
           {hasPassword ? <div className="max-w-md">
             <AuthForm

@@ -76,7 +76,10 @@ const platform = {
       membership: { pending: "Membership pending", active: "Membership active", past_due: "Membership past due", cancelled: "Membership cancelled", expired: "Membership expired", refunded: "Membership refunded", cancel_requested: "Cancellation requested by staff", refund_requested: "Refund requested by staff" },
       model: { create: "Model profile added", update: "Model profile updated", visibility: "Model profile visibility changed", archive: "Model profile archived", unarchive: "Model profile restored" },
       policy: { draft: "Policy draft created", edit_draft: "Policy draft edited", publish: "Policy published" },
-      relationship: { submit: "Relationship submitted", evidence: "Relationship evidence added", verified: "Relationship verified", rejected: "Relationship rejected", info_requested: "Relationship evidence requested" },
+      relationship: {
+        submit: "Relationship submitted", evidence: "Relationship evidence added", verified: "Relationship verified", rejected: "Relationship rejected",
+        info_requested: "Relationship evidence requested", create: "Relationship added", update: "Relationship updated", archive: "Relationship archived", unarchive: "Relationship restored",
+      },
       response: { submit: "Reply submitted", publish: "Reply published", reject: "Reply rejected" },
       review: {
         submit: "Review submitted", amend: "Review amended", withdraw: "Review withdrawn", approve: "Review approved", reject: "Review rejected", publish: "Review published", restrict: "Review hidden", restore: "Review shown again", dispute: "Review disputed",

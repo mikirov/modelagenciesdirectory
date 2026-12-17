@@ -8,11 +8,12 @@ import { countryName } from "@/lib/domain/countries";
 import type { JobCategory } from "@/lib/domain/constants";
 import type { PublishedReview } from "@/lib/domain/published-reviews";
 import { dateFormat } from "@/lib/i18n/format";
+import { ClaimCta } from "./claim-cta";
 import { ReputationPanel } from "./reputation-panel";
 import { ReviewCard } from "./review-card";
 
 export async function AgencyProfileView({
-  agency, reviews, minimum, backHref, actions, claimHref, reviewActions,
+  agency, reviews, minimum, backHref, actions, claimHref, profileClaimHref, reviewActions,
 }: {
   agency: PublicAgency;
   /** null when this visitor may not read full reviews. */
@@ -21,6 +22,7 @@ export async function AgencyProfileView({
   backHref: string;
   actions?: ReactNode;
   claimHref?: string;
+  profileClaimHref?: string;
   reviewActions?: (review: PublishedReview) => ReactNode;
 }) {
   const [t, labels, format] = await Promise.all([getTranslations("directory"), getTranslations("labels"), dateFormat()]);
@@ -44,6 +46,7 @@ export async function AgencyProfileView({
       <div className="space-y-6">
         {agency.archived ? <Notice title={t("profile.archivedTitle")}>{t("profile.archivedBody")}</Notice> : null}
         {agency.founderAffiliated ? <Notice>{t("profile.founder")}</Notice> : null}
+        <ClaimCta href={profileClaimHref} namespace="member.profileClaim" />
         <Panel title={t("profile.reputation")}><ReputationPanel reputation={agency.reputation} minimum={minimum} /></Panel>
         <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">
           <Panel title={t("profile.about")}>

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { ClaimCta } from "@/components/directory/claim-cta";
 import { ReportButton } from "@/components/directory/report-button";
 import { ReputationPanel } from "@/components/directory/reputation-panel";
 import { ReviewCard } from "@/components/directory/review-card";
@@ -11,6 +12,7 @@ import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { countryName } from "@/lib/domain/countries";
 import { modelBySlug, provenCampaigns } from "@/lib/domain/models";
+import { claimCtaHrefFor } from "@/lib/domain/profile-claim-links";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { can } from "@/lib/permissions/check";
 
@@ -24,6 +26,7 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
   const db = getDb();
   const model = await modelBySlug(db, actor, settings, slug);
   if (!model) notFound();
+  const claimHref = await claimCtaHrefFor(db, "model", slug, actor);
   const [t, d, labels, campaigns, reviews] = await Promise.all([
     getTranslations("profile.models"), getTranslations("directory"), getTranslations("labels"), provenCampaigns(db, model.id), model.reputation ? publishedReviews(db, "model", model.id) : null,
   ]);
@@ -37,6 +40,7 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
       />
       <div className="space-y-6">
         {model.archived ? <Notice title={d("profile.archivedTitle")}>{d("profile.archivedBody")}</Notice> : null}
+        <ClaimCta href={claimHref} namespace="member.profileClaim" />
         <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr]">
           {model.profileImageFileId ? <img src={`/api/media/${model.profileImageFileId}`} alt={t("photoAlt", { name: model.professionalName })} width={272} height={340} className="aspect-[4/5] w-full bg-sunken object-cover" /> : <div className="grid aspect-[4/5] place-items-center bg-sunken text-sm text-soft">{t("noImage")}</div>}
           <Panel>

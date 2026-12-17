@@ -60,6 +60,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     {
       title: t("account"),
       items: [
+        ...item("/app/claims", m("claims.title")),
         ...item("/app/notifications", t("notifications")),
         ...item("/app/membership", t("membership")),
         ...item("/app/settings", t("settings")),

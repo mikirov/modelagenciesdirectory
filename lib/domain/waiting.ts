@@ -3,7 +3,7 @@ import { and, count, eq, inArray, isNull, min, ne, type SQL } from "drizzle-orm"
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "@/lib/db";
 import {
-  abuseReports, agencyClaims, agencyReviews, applications, campaignRecords, dataRequests, financialReports, guardianRelationships, modelReviews, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, supportCases, verificationRecords,
+  abuseReports, agencyClaims, agencyReviews, applications, campaignRecords, dataRequests, financialReports, guardianRelationships, modelReviews, professionalRelationships, profileClaims, reviewAppeals, reviewDisputes, reviewResponses, supportCases, verificationRecords,
 } from "@/lib/db/schema";
 
 export interface Waiting {
@@ -24,7 +24,10 @@ const QUEUES: Record<Queue, (db: Db) => Array<Promise<Waiting>>> = {
     eq(verificationRecords.kind, "guardian"), eq(verificationRecords.status, "pending"),
     inArray(verificationRecords.guardianRelationshipId, db.select({ id: guardianRelationships.id }).from(guardianRelationships).where(eq(guardianRelationships.status, "consented"))),
   ))],
-  claims: (db) => [tally(db, agencyClaims, agencyClaims.createdAt, eq(agencyClaims.status, "pending"))],
+  claims: (db) => [
+    tally(db, agencyClaims, agencyClaims.createdAt, eq(agencyClaims.status, "pending")),
+    tally(db, profileClaims, profileClaims.createdAt, eq(profileClaims.status, "pending")),
+  ],
   relationships: (db) => [
     tally(db, professionalRelationships, professionalRelationships.createdAt, and(eq(professionalRelationships.status, "pending"), isNull(professionalRelationships.archivedAt))), tally(db, campaignRecords, campaignRecords.createdAt, eq(campaignRecords.status, "pending")),
   ],

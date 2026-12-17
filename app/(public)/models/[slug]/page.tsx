@@ -8,6 +8,7 @@ import { WRAP } from "@/components/site/public-page";
 import { getActor, getSettings } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { myApplications } from "@/lib/domain/applications";
+import { claimCtaHrefFor } from "@/lib/domain/profile-claim-links";
 import { countryName } from "@/lib/domain/countries";
 import {
   memberProfilePath, paywallTarget, publicDirectoryPath, publicSummary, publicSummaryPath, summaryCapability,
@@ -43,12 +44,14 @@ export default async function PublicModelPage({ params }: Props) {
   if (can(actor, summaryCapability("model"), settings)) redirect(memberProfilePath("model", summary.key));
   const path = publicSummaryPath(summary);
   const hasApplications = actor && actor.roles.length === 0 ? (await myApplications(getDb(), actor.userId)).length > 0 : false;
+  const db = getDb();
+  const claimHref = await claimCtaHrefFor(db, "model", slug, actor);
   const paywall = paywallTarget(actor, hasApplications, path);
   return (
     <div className={`${WRAP} py-10 md:py-14`}>
       <JsonLd data={breadcrumbs([{ name: tab("tabs.models"), path: publicDirectoryPath("model") }, { name: summary.name, path }])} />
       <JsonLd data={webPage(summaryTitle(summary.name), summaryDescription(summary.name, summary.country), path)} />
-      <PublicMemberSummary summary={summary} paywall={paywall} backHref={publicDirectoryPath("model")} />
+      <PublicMemberSummary summary={summary} paywall={paywall} backHref={publicDirectoryPath("model")} claimHref={claimHref} />
     </div>
   );
 }

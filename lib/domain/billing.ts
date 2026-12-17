@@ -49,11 +49,12 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   const customer = await customerFor(db, userId, actor);
   const metadata = { userId, product };
   const back = `${siteUrl()}${userId === actor.userId ? "/app/membership" : "/app/guardian"}`;
+  const success = userId === actor.userId ? `${siteUrl()}/app/agencies?checkout=done` : `${back}?checkout=done`;
   const session = await getStripe().checkout.sessions.create({
     // MAD. is the merchant of record. Accounts that default to Stripe Managed Payments reject products without a tax code.
     managed_payments: { enabled: false },
     mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], metadata, subscription_data: { metadata },
-    success_url: `${back}?checkout=done`, cancel_url: `${back}?checkout=cancelled`,
+    success_url: success, cancel_url: `${back}?checkout=cancelled`,
     ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
   });
   if (!session.url) throw new DomainError("billing_unavailable");

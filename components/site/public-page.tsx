@@ -4,9 +4,9 @@ export const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
 
 export function PublicTitle({ title, intro, children }: { title: string; intro?: string; children?: ReactNode }) {
   return (
-    <div className="pb-12 pt-10 md:pb-16 md:pt-20">
-      <h1 className="display max-w-[18ch] text-[clamp(2.5rem,10vw,4.75rem)]">{title}</h1>
-      {intro ? <p className="mt-6 max-w-[58ch] text-[1.0625rem] leading-relaxed text-soft md:text-[1.1875rem]">{intro}</p> : null}
+    <div className="pb-8 pt-8 md:pb-16 md:pt-20">
+      <h1 className="display max-w-[18ch] text-[clamp(2.35rem,9vw,4.75rem)]">{title}</h1>
+      {intro ? <p className="mt-4 max-w-[58ch] text-base leading-relaxed text-soft md:mt-6 md:text-[1.1875rem]">{intro}</p> : null}
       {children}
     </div>
   );

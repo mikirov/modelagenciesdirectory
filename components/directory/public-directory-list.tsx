@@ -39,14 +39,15 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
 
   return (
     <>
-      <form method="get" action={path} role="search" aria-label={copy("title")} className="mb-10">
-        <div className={`grid items-end gap-4 ${country ? "md:grid-cols-[minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_16rem_auto]"}`}>
-          <label className="space-y-1.5">
+      <form method="get" action={path} role="search" aria-label={copy("title")} className="mb-6 sm:mb-10">
+        <div className={`flex flex-wrap items-end gap-2 md:grid md:gap-4 ${country ? "md:grid-cols-[minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_16rem_auto]"}`}>
+          <label className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] space-y-1.5 md:basis-auto md:order-1">
             <span className="block text-sm">{shared("name")}</span>
             <input type="search" name="q" defaultValue={filter.q} placeholder={copy("searchPlaceholder")} maxLength={100} enterKeyHint="search" className="control" />
           </label>
+          <Button type="submit" aria-label={shared("search")} className="order-2 shrink-0 px-3 md:order-3 md:px-5"><SearchIcon className="size-4" /><span className="hidden md:inline">{shared("search")}</span></Button>
           {country ? null : (
-            <label className="space-y-1.5">
+            <label className="order-3 w-full space-y-1.5 md:order-2 md:w-auto">
               <span className="block text-sm">{shared("country")}</span>
               <select name="country" defaultValue={filter.country ?? ""} className="control">
                 <option value="">{shared("any")}</option>
@@ -54,37 +55,43 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
               </select>
             </label>
           )}
-          <Button type="submit"><SearchIcon className="size-4" />{shared("search")}</Button>
         </div>
       </form>
 
-      <div className="mb-6 flex flex-wrap items-baseline justify-between gap-4">
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-3 sm:mb-6">
         <p role="status" className="figures font-medium">{shared("results", { count: total })}</p>
         {filtered ? <Link className="link" href={path}>{shared("clear")}</Link> : null}
       </div>
 
       {rows.length === 0 ? <EmptyState title={copy("emptyTitle")}>{copy("emptyBody")}</EmptyState> : (
-        <ul className="grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-          {rows.map((summary) => (
-            <li key={summary.id}>
-              <Link href={publicSummaryPath(summary)} className="group block rounded-card bg-surface p-3 ring-1 ring-line transition-colors hover:ring-ink">
-                <div className="overflow-hidden rounded-control bg-sunken">
-                  {summary.imageFileId ? (
-                    <img
-                      src={`/api/media/${summary.imageFileId}`}
-                      alt={summary.name}
-                      width={320}
-                      height={400}
-                      loading="lazy"
-                      className="aspect-[4/5] w-full object-cover"
-                    />
-                  ) : <div aria-hidden className="aspect-[4/5] w-full" />}
-                </div>
-                <h2 className="heading mt-4 text-[1.375rem] decoration-gold underline-offset-4 group-hover:underline">{summary.name}</h2>
-                <p className="mt-1 text-soft">{countryName(summary.country)}</p>
-              </Link>
-            </li>
-          ))}
+        <ul className="grid grid-cols-2 gap-3 sm:gap-x-6 sm:gap-y-8 lg:grid-cols-4">
+          {rows.map((summary) => {
+            const logo = type === "agency" || type === "brand";
+            return (
+              <li key={summary.id}>
+                <Link href={publicSummaryPath(summary)} className="group block h-full rounded-[1.1rem] bg-surface p-2.5 ring-1 ring-line transition-colors hover:ring-ink sm:rounded-card sm:p-3">
+                  <div className="overflow-hidden rounded-control bg-sunken">
+                    {summary.imageFileId ? (
+                      <img
+                        src={`/api/media/${summary.imageFileId}`}
+                        alt={summary.name}
+                        width={320}
+                        height={400}
+                        loading="lazy"
+                        className={logo ? "aspect-[4/3] w-full object-contain p-2.5 sm:p-3" : "aspect-[4/5] w-full object-cover"}
+                      />
+                    ) : (
+                      <div aria-hidden className={`grid w-full place-items-center bg-sunken ${logo ? "aspect-[4/3]" : "aspect-[4/5]"}`}>
+                        <span className="display text-[2.25rem] text-control/60 sm:text-[3rem]">{summary.name.trim().charAt(0).toUpperCase()}</span>
+                      </div>
+                    )}
+                  </div>
+                  <h2 className="heading mt-2.5 text-[1.05rem] leading-tight decoration-gold underline-offset-4 group-hover:underline sm:mt-4 sm:text-[1.375rem]">{summary.name}</h2>
+                  <p className="mt-0.5 text-sm text-soft sm:mt-1 sm:text-base">{countryName(summary.country)}</p>
+                </Link>
+              </li>
+            );
+          })}
         </ul>
       )}
 

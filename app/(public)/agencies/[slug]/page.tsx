@@ -51,7 +51,7 @@ export default async function AgencyPage({ params }: Props) {
     <div className={`${WRAP} py-10 md:py-14`}>
       <JsonLd data={breadcrumbs([{ name: tab("tabs.agencies"), path: publicDirectoryPath("agency") }, { name: summary.name, path }])} />
       <JsonLd data={webPage(summaryTitle(summary.name), summaryDescription(summary.name, summary.country), path)} />
-      <PublicMemberSummary summary={summary} paywall={paywall} backHref={publicDirectoryPath("agency")} claimHref={claimHref} />
+      <PublicMemberSummary type="agency" summary={summary} paywall={paywall} backHref={publicDirectoryPath("agency")} claimHref={claimHref} />
     </div>
   );
 }

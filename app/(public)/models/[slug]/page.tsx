@@ -51,7 +51,7 @@ export default async function PublicModelPage({ params }: Props) {
     <div className={`${WRAP} py-10 md:py-14`}>
       <JsonLd data={breadcrumbs([{ name: tab("tabs.models"), path: publicDirectoryPath("model") }, { name: summary.name, path }])} />
       <JsonLd data={webPage(summaryTitle(summary.name), summaryDescription(summary.name, summary.country), path)} />
-      <PublicMemberSummary summary={summary} paywall={paywall} backHref={publicDirectoryPath("model")} claimHref={claimHref} />
+      <PublicMemberSummary type="model" summary={summary} paywall={paywall} backHref={publicDirectoryPath("model")} claimHref={claimHref} />
     </div>
   );
 }

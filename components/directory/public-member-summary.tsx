@@ -3,18 +3,20 @@ import { getTranslations } from "next-intl/server";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/primitives";
 import { countryName } from "@/lib/domain/countries";
-import type { PaywallTarget, PublicSummary } from "@/lib/domain/public-directory";
+import type { PaywallTarget, PublicMemberType, PublicSummary } from "@/lib/domain/public-directory";
 import { ClaimCta } from "./claim-cta";
 
 export async function PublicMemberSummary({
-  summary, paywall, backHref, claimHref,
+  type, summary, paywall, backHref, claimHref,
 }: {
+  type: PublicMemberType;
   summary: PublicSummary;
   paywall: PaywallTarget;
   backHref: string;
   claimHref?: string;
 }) {
   const t = await getTranslations("directory.public.shared");
+  const logo = type === "agency" || type === "brand";
   return (
     <>
       <p className="mb-6"><Link className="link" href={backHref}>{t("back")}</Link></p>
@@ -26,11 +28,11 @@ export async function PublicMemberSummary({
             alt={summary.name}
             width={240}
             height={300}
-            className="aspect-[4/5] w-40 rounded-control bg-sunken object-cover md:w-56"
+            className={logo ? "aspect-[4/3] w-32 rounded-control bg-sunken object-contain p-2 md:w-48" : "aspect-[4/5] w-28 rounded-control bg-sunken object-cover md:w-56"}
           />
         ) : null}
         <div>
-          <h1 className="display text-[2.5rem] md:text-[3.5rem]">{summary.name}</h1>
+          <h1 className="display text-[2.25rem] md:text-[3.5rem]">{summary.name}</h1>
           <p className="mt-3 text-base text-soft">{countryName(summary.country)}</p>
         </div>
       </div>

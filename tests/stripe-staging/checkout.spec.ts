@@ -71,17 +71,19 @@ test("staging: Stripe sandbox checkout activates the membership", async ({ brows
   await page.screenshot({ path: `${shots}/2-stripe-checkout.png`, fullPage: true });
 
   await form.getByRole("button", { name: /^(Pay and subscribe|Subscribe)$/ }).click();
-  await page.waitForURL(/\/app\/membership\?checkout=done/, { timeout: 90_000 });
+  await page.waitForURL(/\/app\/(?:agencies|membership)/, { timeout: 90_000 });
   await page.screenshot({ path: `${shots}/3-returned.png`, fullPage: true });
 
   const deadline = Date.now() + 90_000;
-  while (!(await page.getByText("Membership active").isVisible())) {
+  while (!(await page.getByRole("heading", { name: "Agency directory" }).isVisible().catch(() => false))) {
     if (Date.now() > deadline) break;
-    await page.waitForTimeout(4_000);
-    await page.reload();
+    if (await page.getByText("Membership active").isVisible().catch(() => false)) await page.goto("/app/agencies");
+    else { await page.waitForTimeout(4_000); await page.reload(); }
   }
   const rows = await sql`select status, product, current_period_end from memberships where user_id = ${userId}`;
   console.log("memberships rows:", JSON.stringify(rows));
+  await expect(page.getByRole("heading", { name: "Agency directory" })).toBeVisible();
+  await page.goto("/app/membership");
   await expect(page.getByText("Membership active")).toBeVisible();
   await expect(page.getByText(/Renews on /)).toBeVisible();
   await page.screenshot({ path: `${shots}/4-active.png`, fullPage: true });

@@ -42,14 +42,16 @@ test("real Stripe sandbox checkout activates the membership", async ({ browser }
   await page.screenshot({ path: `${shots}/2-stripe-checkout.png`, fullPage: true });
 
   await form.getByRole("button", { name: /^(Pay and subscribe|Subscribe)$/ }).click();
-  await page.waitForURL(/localhost:3000\/app\/membership\?checkout=done/, { timeout: 90_000 });
+  await page.waitForURL(/localhost:3000\/app\/(?:agencies|membership)/, { timeout: 90_000 });
 
   const deadline = Date.now() + 60_000;
-  while (!(await page.getByText("Membership active").isVisible())) {
+  while (!(await page.getByRole("heading", { name: "Agency directory" }).isVisible().catch(() => false))) {
     if (Date.now() > deadline) break;
-    await page.waitForTimeout(3_000);
-    await page.reload();
+    if (await page.getByText("Membership active").isVisible().catch(() => false)) await page.goto("/app/agencies");
+    else { await page.waitForTimeout(3_000); await page.reload(); }
   }
+  await expect(page.getByRole("heading", { name: "Agency directory" })).toBeVisible();
+  await page.goto("/app/membership");
   await expect(page.getByText("Membership active")).toBeVisible();
   await expect(page.getByText(/Renews on /)).toBeVisible();
   await page.screenshot({ path: `${shots}/3-active.png`, fullPage: true });

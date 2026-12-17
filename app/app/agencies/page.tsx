@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
 import { AgencySearch } from "@/components/directory/agency-search";
 import { PageHeader } from "@/components/ui/primitives";
 import { requireCapability } from "@/lib/auth/guards";
@@ -10,12 +11,16 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MemberDirectoryPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const { actor } = await requireCapability("browse_directory");
+  const query = await searchParams;
+  const { actor } = await requireCapability("browse_directory", {
+    membershipPending: query.checkout === "done" ? "/app/membership?checkout=done" : undefined,
+  });
+  if (query.checkout === "done") redirect("/app/agencies");
   const t = await getTranslations("directory");
   return (
     <>
       <PageHeader title={t("title")} intro={t("intro")} />
-      <AgencySearch query={await searchParams} path="/app/agencies" roles={actor.activeRoles.length ? actor.activeRoles : actor.roles} />
+      <AgencySearch query={query} path="/app/agencies" roles={actor.activeRoles.length ? actor.activeRoles : actor.roles} />
     </>
   );
 }

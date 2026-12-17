@@ -236,14 +236,14 @@ export function Tabs({
   label: string;
 }) {
   return (
-    <nav aria-label={label} className="mb-7 overflow-x-auto border-b border-line">
-      <ul className="flex gap-7">
+    <nav aria-label={label} className="mb-5 overflow-x-auto border-b border-line [scrollbar-width:none] sm:mb-7 [&::-webkit-scrollbar]:hidden">
+      <ul className="flex gap-5 sm:gap-7">
         {items.map((item) => (
           <li key={item.key}>
             <a
               href={item.href}
               aria-current={item.key === current ? "page" : undefined}
-              className="-mb-px block whitespace-nowrap border-b-2 border-transparent py-3 text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:font-medium aria-[current=page]:text-ink"
+              className="-mb-px block whitespace-nowrap border-b-2 border-transparent py-2.5 text-[0.9375rem] text-soft hover:text-ink aria-[current=page]:border-ink aria-[current=page]:font-medium aria-[current=page]:text-ink sm:py-3 sm:text-base"
             >
               {item.label}
             </a>

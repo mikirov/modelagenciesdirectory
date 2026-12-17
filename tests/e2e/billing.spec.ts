@@ -33,9 +33,10 @@ test("pay after approval, get access, lose it when the subscription ends", async
   await expect(page.getByText("nothing was charged")).toBeVisible();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.getByRole("button", { name: "Pay" }).click();
-  await expect(page.getByText("Membership active")).toBeVisible();
-  await page.goto("/app/agencies");
+  await expect(page).toHaveURL(/\/app\/agencies$/);
   await expect(page.getByRole("heading", { name: "Agency directory" })).toBeVisible();
+  await page.goto("/app/membership");
+  await expect(page.getByText("Membership active")).toBeVisible();
 
   const [subscription] = [...stripe.subscriptions.values()].slice(-1);
   Object.assign(subscription!, { status: "canceled", cancellation_details: { reason: "cancellation_requested" } });

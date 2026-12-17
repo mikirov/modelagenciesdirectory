@@ -51,7 +51,7 @@ export default async function PublicPhotographerPage({ params }: Props) {
     <div className={`${WRAP} py-10 md:py-14`}>
       <JsonLd data={breadcrumbs([{ name: tab("tabs.photographers"), path: publicDirectoryPath("photographer") }, { name: summary.name, path }])} />
       <JsonLd data={webPage(summaryTitle(summary.name), summaryDescription(summary.name, summary.country), path)} />
-      <PublicMemberSummary summary={summary} paywall={paywall} backHref={publicDirectoryPath("photographer")} claimHref={claimHref} />
+      <PublicMemberSummary type="photographer" summary={summary} paywall={paywall} backHref={publicDirectoryPath("photographer")} claimHref={claimHref} />
     </div>
   );
 }

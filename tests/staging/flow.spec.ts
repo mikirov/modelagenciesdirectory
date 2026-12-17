@@ -132,12 +132,15 @@ test("member journey on staging", async ({ browser, baseURL }) => {
     await fillIfVisible(form.locator("#payment-postalCodeInput"), "10115");
     await page.screenshot({ path: `${shots}/5-stripe-checkout.png`, fullPage: true });
     await form.getByRole("button", { name: /^(Pay and subscribe|Subscribe)$/ }).click();
-    await page.waitForURL(/\/app\/membership\?checkout=done/, { timeout: 90_000 });
+    await page.waitForURL(/\/app\/(?:agencies|membership)/, { timeout: 90_000 });
     const deadline = Date.now() + 90_000;
-    while (!(await page.getByText("Membership active").isVisible()) && Date.now() < deadline) {
-      await page.waitForTimeout(4_000);
-      await page.reload();
+    while (!(await page.getByRole("heading", { name: "Agency directory" }).isVisible().catch(() => false)) && Date.now() < deadline) {
+      if (await page.getByText("Membership active").isVisible().catch(() => false)) await page.goto("/app/agencies");
+      else { await page.waitForTimeout(4_000); await page.reload(); }
     }
+    await expect(page.getByRole("heading", { name: "Agency directory" })).toBeVisible();
+    await expect(page.getByText(/Renews on /)).toHaveCount(0);
+    await page.goto("/app/membership");
     await expect(page.getByText("Membership active")).toBeVisible();
     await expect(page.getByText(/Renews on /)).toBeVisible();
     await page.screenshot({ path: `${shots}/5-active.png`, fullPage: true });

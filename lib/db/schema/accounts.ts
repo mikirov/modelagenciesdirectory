@@ -30,6 +30,7 @@ export const sessions = pgTable("sessions", {
   ipAddress: text("ip_address"),
   userAgent: text("user_agent"),
   userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  secondFactorVerifiedAt: at("second_factor_verified_at"),
 }, (t) => [index("sessions_user_idx").on(t.userId)]);
 
 export const accounts = pgTable("accounts", {
@@ -66,6 +67,23 @@ export const twoFactors = pgTable("two_factors", {
   failedVerificationCount: integer("failed_verification_count").default(0),
   lockedUntil: at("locked_until"),
 }, (t) => [index("two_factors_user_idx").on(t.userId)]);
+
+export const passkeys = pgTable("passkeys", {
+  id: text("id").primaryKey(),
+  name: text("name"),
+  publicKey: text("public_key").notNull(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  credentialID: text("credential_id").notNull(),
+  counter: integer("counter").notNull(),
+  deviceType: text("device_type").notNull(),
+  backedUp: boolean("backed_up").notNull(),
+  transports: text("transports"),
+  createdAt: createdAt(),
+  aaguid: text("aaguid"),
+}, (t) => [
+  index("passkeys_user_idx").on(t.userId),
+  unique("passkeys_credential_unique").on(t.credentialID),
+]);
 
 export const authRateLimits = pgTable("auth_rate_limits", {
   id: text("id").primaryKey(),

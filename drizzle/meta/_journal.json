@@ -36,6 +36,13 @@
       "when": 1797432108403,
       "tag": "0004_chubby_black_crow",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797485951290,
+      "tag": "0005_mysterious_squirrel_girl",
+      "breakpoints": true
     }
   ]
 }

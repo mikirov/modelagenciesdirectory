@@ -4,6 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { passkey } from "@better-auth/passkey";
 import { and, desc, eq } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { audit } from "@/lib/domain/audit";
@@ -26,7 +27,7 @@ function createAuth() {
       provider: "pg",
       schema: {
         user: schema.users, session: schema.sessions, account: schema.accounts,
-        verification: schema.verifications, twoFactor: schema.twoFactors, rateLimit: schema.authRateLimits,
+        verification: schema.verifications, twoFactor: schema.twoFactors, rateLimit: schema.authRateLimits, passkey: schema.passkeys,
       },
     }),
     socialProviders: socialConfig(),
@@ -121,7 +122,7 @@ function createAuth() {
       useSecureCookies: siteUrl().startsWith("https://"),
     },
     // Remembering a device would let staff skip the second step, so it lasts one second.
-    plugins: [twoFactor({ issuer: "MAD.", trustDeviceMaxAge: 1 }), nextCookies()],
+    plugins: [twoFactor({ issuer: "MAD.", trustDeviceMaxAge: 1 }), passkey({ rpName: "MAD.", rpID: new URL(siteUrl()).hostname }), nextCookies()],
   });
 }
 

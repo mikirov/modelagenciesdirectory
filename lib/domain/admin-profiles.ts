@@ -37,7 +37,6 @@ const optionalEmail = z.string().trim().toLowerCase().max(254, f.code("too_long"
   .refine((value) => !value || z.email().safeParse(value).success, f.code("bad_email"));
 const ownerEmailField = optionalEmail.transform((value) => value || null);
 const privateEmailPatch = optionalEmail.transform((value) => (value === undefined ? undefined : value || null));
-const imagePatch = z.array(z.uuid(f.code("bad_file"))).max(1, f.code("bad_file")).optional();
 const archiveInput = z.object({ reason: f.reason });
 
 const modelCreateSchema = z.object({
@@ -68,7 +67,7 @@ const modelUpdateSchema = z.object({
   instagramUrl: nullableUrlPatch,
   visibility: z.enum(["private", "members"]).optional(),
   claimable: z.boolean().optional(),
-  image: imagePatch,
+  image: f.imagePatch,
   reason: f.reason,
 });
 
@@ -90,7 +89,7 @@ const photographerUpdateSchema = z.object({
   portfolioUrl: f.url.optional(),
   visibility: z.enum(["private", "members"]).optional(),
   claimable: z.boolean().optional(),
-  image: imagePatch,
+  image: f.imagePatch,
   reason: f.reason,
 });
 
@@ -114,7 +113,7 @@ const brandUpdateSchema = z.object({
   position: f.text(80).optional(),
   visibility: z.enum(["private", "members"]).optional(),
   claimable: z.boolean().optional(),
-  image: imagePatch,
+  image: f.imagePatch,
   reason: f.reason,
 });
 
@@ -135,7 +134,7 @@ const agencySchema = z.object({
   claimed: z.boolean().optional(),
   verifiedBusiness: z.boolean().optional(),
   claimable: z.boolean().optional(),
-  logo: imagePatch,
+  logo: f.imagePatch,
   legalName: nullableText(160),
   registrationNumber: nullableText(60),
   contactEmail: privateEmailPatch,

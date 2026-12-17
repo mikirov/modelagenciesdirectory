@@ -49,7 +49,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     {
       title: t("work"),
       items: [
-        ...item("/app/profile", t("modelProfile"), actor.modelProfileId !== null),
+        ...item("/app/profile", t("modelProfile"), actor.hasIndividualProfile),
         ...item("/app/organisation", t("organisation"), isAgency),
         ...item("/app/relationships", t("relationships"), member && canReview),
         ...item(reviewsItem.href, reviewsItem.label, member && (canReview || actor.modelProfileId !== null)),

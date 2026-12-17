@@ -1,10 +1,16 @@
 import "server-only";
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import type { Db } from "@/lib/db";
+import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
+import * as f from "@/lib/api/fields";
+import type { Database, Db } from "@/lib/db";
 import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { adminPhotographerOperations } from "./admin-profiles";
+import { audit } from "./audit";
+import { DomainError } from "./errors";
+import { ownFiles } from "./files";
 import { isUnclaimedEmail } from "./people";
 import type { Settings } from "./settings";
 
@@ -126,4 +132,56 @@ export async function photographerCountriesForStaff(db: Db): Promise<string[]> {
   return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles)).map((row) => row.country);
 }
 
-export const photographerOperations = [...adminPhotographerOperations];
+// --- Own profile ------------------------------------------------------------
+
+export async function ownPhotographerProfile(db: Db, actor: Actor) {
+  const [profile] = await db.select().from(photographerProfiles).where(eq(photographerProfiles.userId, actor.userId)).limit(1);
+  return profile ?? null;
+}
+
+const ownProfileInput = z.object({
+  professionalName: f.text(120),
+  country: f.country,
+  city: f.optionalText(80),
+  portfolioUrl: f.url,
+  image: f.imagePatch,
+});
+
+async function updateOwnProfile(db: Database, actor: Actor, input: z.output<typeof ownProfileInput>) {
+  const [current] = await db.select().from(photographerProfiles).where(eq(photographerProfiles.userId, actor.userId)).limit(1);
+  if (!current) throw new DomainError("not_found");
+  if (current.archivedAt) throw new DomainError("wrong_state");
+  const image = input.image === undefined ? current.profileImageFileId : input.image[0] ?? null;
+  if (image && image !== current.profileImageFileId) await ownFiles(db, actor.userId, [image], "profile_image", "image");
+  await db.transaction(async (tx) => {
+    await tx.update(photographerProfiles).set({
+      professionalName: input.professionalName, country: input.country, city: input.city,
+      portfolioUrl: input.portfolioUrl, profileImageFileId: image,
+    }).where(eq(photographerProfiles.userId, actor.userId));
+    await audit(tx, { actorId: actor.userId, action: "photographer.update", entityType: "photographer", entityId: actor.userId });
+  });
+}
+
+async function setOwnVisibility(db: Database, actor: Actor, visibility: "private" | "members") {
+  const [current] = await db.select({ archivedAt: photographerProfiles.archivedAt }).from(photographerProfiles).where(eq(photographerProfiles.userId, actor.userId)).limit(1);
+  if (!current) throw new DomainError("not_found");
+  if (current.archivedAt) throw new DomainError("wrong_state");
+  await db.transaction(async (tx) => {
+    await tx.update(photographerProfiles).set({ visibility }).where(eq(photographerProfiles.userId, actor.userId));
+    await audit(tx, { actorId: actor.userId, action: "photographer.visibility", entityType: "photographer", entityId: actor.userId, details: { visibility } });
+  });
+}
+
+const ownOperations = [
+  op({
+    method: "PATCH", path: "/photographers/me", tag: "Profiles", summary: "Update your own photographer profile", auth: "user", output: dto.emptyDto,
+    input: ownProfileInput, handler: ({ db, actor, input }) => updateOwnProfile(db, actor, input),
+  }),
+  op({
+    method: "PATCH", path: "/photographers/me/visibility", tag: "Profiles", summary: "Show or hide your photographer profile", auth: "user", output: dto.emptyDto,
+    input: z.object({ visibility: f.choice(["private", "members"]) }),
+    handler: ({ db, actor, input }) => setOwnVisibility(db, actor, input.visibility),
+  }),
+];
+
+export const photographerOperations = [...ownOperations, ...adminPhotographerOperations];

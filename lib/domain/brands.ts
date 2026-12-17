@@ -1,10 +1,16 @@
 import "server-only";
 import { and, asc, count, desc, eq, ilike, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
-import type { Db } from "@/lib/db";
+import { op } from "@/lib/api/define";
+import * as dto from "@/lib/api/dto";
+import * as f from "@/lib/api/fields";
+import type { Database, Db } from "@/lib/db";
 import { brandClientProfiles, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { adminBrandOperations } from "./admin-profiles";
+import { audit } from "./audit";
+import { DomainError } from "./errors";
+import { ownFiles } from "./files";
 import { isUnclaimedEmail } from "./people";
 import type { Settings } from "./settings";
 
@@ -129,4 +135,57 @@ export async function brandCountriesForStaff(db: Db): Promise<string[]> {
   return (await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles)).map((row) => row.country);
 }
 
-export const brandOperations = [...adminBrandOperations];
+// --- Own profile ------------------------------------------------------------
+
+export async function ownBrandProfile(db: Db, actor: Actor) {
+  const [profile] = await db.select().from(brandClientProfiles).where(eq(brandClientProfiles.userId, actor.userId)).limit(1);
+  return profile ?? null;
+}
+
+const ownProfileInput = z.object({
+  companyName: f.text(120),
+  country: f.country,
+  website: f.optionalUrl,
+  representativeName: f.text(120),
+  position: f.text(80),
+  image: f.imagePatch,
+});
+
+async function updateOwnProfile(db: Database, actor: Actor, input: z.output<typeof ownProfileInput>) {
+  const [current] = await db.select().from(brandClientProfiles).where(eq(brandClientProfiles.userId, actor.userId)).limit(1);
+  if (!current) throw new DomainError("not_found");
+  if (current.archivedAt) throw new DomainError("wrong_state");
+  const image = input.image === undefined ? current.profileImageFileId : input.image[0] ?? null;
+  if (image && image !== current.profileImageFileId) await ownFiles(db, actor.userId, [image], "profile_image", "image");
+  await db.transaction(async (tx) => {
+    await tx.update(brandClientProfiles).set({
+      companyName: input.companyName, country: input.country, website: input.website,
+      representativeName: input.representativeName, position: input.position, profileImageFileId: image,
+    }).where(eq(brandClientProfiles.userId, actor.userId));
+    await audit(tx, { actorId: actor.userId, action: "brand.update", entityType: "brand", entityId: actor.userId });
+  });
+}
+
+async function setOwnVisibility(db: Database, actor: Actor, visibility: "private" | "members") {
+  const [current] = await db.select({ archivedAt: brandClientProfiles.archivedAt }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, actor.userId)).limit(1);
+  if (!current) throw new DomainError("not_found");
+  if (current.archivedAt) throw new DomainError("wrong_state");
+  await db.transaction(async (tx) => {
+    await tx.update(brandClientProfiles).set({ visibility }).where(eq(brandClientProfiles.userId, actor.userId));
+    await audit(tx, { actorId: actor.userId, action: "brand.visibility", entityType: "brand", entityId: actor.userId, details: { visibility } });
+  });
+}
+
+const ownOperations = [
+  op({
+    method: "PATCH", path: "/brands/me", tag: "Profiles", summary: "Update your own brand profile", auth: "user", output: dto.emptyDto,
+    input: ownProfileInput, handler: ({ db, actor, input }) => updateOwnProfile(db, actor, input),
+  }),
+  op({
+    method: "PATCH", path: "/brands/me/visibility", tag: "Profiles", summary: "Show or hide your brand profile", auth: "user", output: dto.emptyDto,
+    input: z.object({ visibility: f.choice(["private", "members"]) }),
+    handler: ({ db, actor, input }) => setOwnVisibility(db, actor, input.visibility),
+  }),
+];
+
+export const brandOperations = [...ownOperations, ...adminBrandOperations];

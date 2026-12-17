@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import type { MemberRole } from "../../lib/domain/constants";
-import { grantRole, grantStaff, sampleAgency, sql } from "./fixtures";
+import { grantRole, grantStaff, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sql } from "./fixtures";
 import { newEmail, newVisitor, PASSWORD, register, turnOnTwoFactor } from "./helpers";
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
 const accessible = async (page: Page) => expect(
   (await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa", "wcag22aa"]).analyze())
@@ -495,4 +496,147 @@ test("claim CTA, claim pages and admin profile claims are accessible and fit a p
   await expect(panelFor(admin, pendingTarget.name)).toBeVisible();
   await accessible(admin);
   await fitsWidth(admin);
+});
+
+test("photographer and brand owners edit their profiles and toggle visibility on /app/profile", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const photographerEmail = newEmail("self-photographer");
+  const photographerPage = await (await newVisitor(browser)).newPage();
+  await register(photographerPage, photographerEmail, "Synthetic Photographer Owner");
+  await grantRole(photographerEmail, "photographer");
+  const photographer = await samplePhotographerProfile(photographerEmail);
+
+  await photographerPage.goto("/app/profile");
+  await expect(photographerPage.getByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+  await expect(photographerPage.locator("aside").getByRole("link", { name: "My profile", exact: true })).toHaveAttribute("href", "/app/profile");
+  const photographerPanel = panelFor(photographerPage, "Photographer profile");
+  await expect(photographerPanel).toBeVisible();
+  await expect(photographerPanel.getByLabel("Professional name")).toHaveValue(photographer.name);
+  await photographerPanel.getByLabel("Professional name").fill("Edited Photographer Name");
+  await photographerPanel.getByLabel("Country").selectOption("DE");
+  await photographerPanel.getByLabel("City").fill("Berlin");
+  await photographerPanel.getByLabel("Portfolio website").fill("https://edited-photographer.example.test");
+  await photographerPanel.getByLabel("Profile photo").setInputFiles({ name: "portrait.png", mimeType: "image/png", buffer: PNG });
+  await expect(photographerPanel.getByRole("button", { name: "Remove portrait.png" })).toBeVisible();
+  await photographerPanel.getByRole("button", { name: "Save profile", exact: true }).click();
+  await expect(photographerPanel.getByText("Profile saved", { exact: true })).toBeVisible();
+  const [photographerRow] = await sql<{
+    professional_name: string; country: string; city: string | null; portfolio_url: string; profile_image_file_id: string | null; visibility: string;
+  }[]>`select professional_name, country, city, portfolio_url, profile_image_file_id, visibility from photographer_profiles where user_id = ${photographer.userId}`;
+  expect(photographerRow).toMatchObject({
+    professional_name: "Edited Photographer Name", country: "DE", city: "Berlin",
+    portfolio_url: "https://edited-photographer.example.test", visibility: "members",
+  });
+  expect(photographerRow!.profile_image_file_id).not.toBeNull();
+
+  await photographerPanel.getByRole("button", { name: "Hide my profile: Photographer profile", exact: true }).click();
+  await expect(photographerPanel.getByText("Your photographer profile is hidden from other members.", { exact: true })).toBeVisible();
+  let [state] = await sql<{ visibility: string }[]>`select visibility from photographer_profiles where user_id = ${photographer.userId}`;
+  expect(state!.visibility).toBe("private");
+  await photographerPanel.getByRole("button", { name: "Show my profile: Photographer profile", exact: true }).click();
+  await expect(photographerPanel.getByText("Your photographer profile is visible to approved agencies, photographers and brands.", { exact: true })).toBeVisible();
+  [state] = await sql<{ visibility: string }[]>`select visibility from photographer_profiles where user_id = ${photographer.userId}`;
+  expect(state!.visibility).toBe("members");
+
+  const brandEmail = newEmail("self-brand");
+  const brandPage = await (await newVisitor(browser)).newPage();
+  await register(brandPage, brandEmail, "Synthetic Brand Owner");
+  await grantRole(brandEmail, "brand_client");
+  const brand = await sampleBrandProfile(brandEmail);
+
+  await brandPage.goto("/app/profile");
+  await expect(brandPage.getByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+  await expect(brandPage.locator("aside").getByRole("link", { name: "My profile", exact: true })).toBeVisible();
+  const brandPanel = panelFor(brandPage, "Brand profile");
+  await expect(brandPanel).toBeVisible();
+  await expect(brandPanel.getByLabel("Company name")).toHaveValue(brand.name);
+  await brandPanel.getByLabel("Company name").fill("Edited Brand Name");
+  await brandPanel.getByLabel("Country").selectOption("ES");
+  await brandPanel.getByLabel("Website").fill("https://edited-brand.example.test");
+  await brandPanel.getByLabel("Representative").fill("Edited Representative");
+  await brandPanel.getByLabel("Position").fill("Manager");
+  await brandPanel.getByRole("button", { name: "Save profile", exact: true }).click();
+  await expect(brandPanel.getByText("Profile saved", { exact: true })).toBeVisible();
+  const [brandRow] = await sql<{
+    company_name: string; country: string; website: string | null; representative_name: string; position: string; visibility: string;
+  }[]>`select company_name, country, website, representative_name, position, visibility from brand_client_profiles where user_id = ${brand.userId}`;
+  expect(brandRow).toEqual({
+    company_name: "Edited Brand Name", country: "ES", website: "https://edited-brand.example.test",
+    representative_name: "Edited Representative", position: "Manager", visibility: "members",
+  });
+
+  await brandPanel.getByRole("button", { name: "Hide my profile: Brand profile", exact: true }).click();
+  await expect(brandPanel.getByText("Your brand profile is hidden from other members.", { exact: true })).toBeVisible();
+  [state] = await sql<{ visibility: string }[]>`select visibility from brand_client_profiles where user_id = ${brand.userId}`;
+  expect(state!.visibility).toBe("private");
+  await brandPanel.getByRole("button", { name: "Show my profile: Brand profile", exact: true }).click();
+  await expect(brandPanel.getByText("Your brand profile is visible to approved agencies, photographers and brands.", { exact: true })).toBeVisible();
+  [state] = await sql<{ visibility: string }[]>`select visibility from brand_client_profiles where user_id = ${brand.userId}`;
+  expect(state!.visibility).toBe("members");
+});
+
+test("the model profile panel still edits and toggles visibility on /app/profile", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const email = newEmail("self-model");
+  const page = await (await newVisitor(browser)).newPage();
+  await register(page, email, "Synthetic Model Owner");
+  await grantRole(email, "represented_model");
+  const model = await sampleModelProfile(email);
+
+  await page.goto("/app/profile");
+  await expect(page.getByRole("heading", { level: 1, name: "My profile" })).toBeVisible();
+  await expect(page.getByLabel("Professional name")).toHaveValue(model.name);
+  await page.getByLabel("Professional name").fill("Edited Model Name");
+  await page.getByLabel("Professional experience").fill("Synthetic experience edited by an automated browser test.");
+  await page.getByLabel("Portfolio website").fill("https://edited-model.example.test");
+  await page.getByRole("button", { name: "Save profile", exact: true }).click();
+  await expect(page.getByText("Profile saved", { exact: true })).toBeVisible();
+  const [row] = await sql<{ professional_name: string; experience: string; portfolio_url: string | null }[]>`
+    select professional_name, experience, portfolio_url from model_profiles where id = ${model.id}`;
+  expect(row).toMatchObject({ professional_name: "Edited Model Name", portfolio_url: "https://edited-model.example.test" });
+
+  await page.getByRole("button", { name: "Hide my profile", exact: true }).click();
+  await expect(page.getByText("Your profile is hidden from other members.", { exact: true })).toBeVisible();
+  let [state] = await sql<{ visibility: string }[]>`select visibility from model_profiles where id = ${model.id}`;
+  expect(state!.visibility).toBe("private");
+  await page.getByRole("button", { name: "Show my profile", exact: true }).click();
+  await expect(page.getByText("Your profile is visible to approved agencies, photographers and brands.", { exact: true })).toBeVisible();
+  [state] = await sql<{ visibility: string }[]>`select visibility from model_profiles where id = ${model.id}`;
+  expect(state!.visibility).toBe("members");
+});
+
+test("archived photographer and brand panels show a notice without forms, and /app/profile needs a profile", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const plainPage = await (await newVisitor(browser)).newPage();
+  await register(plainPage, newEmail("no-profile"), "Synthetic No Profile");
+  await plainPage.goto("/app/profile");
+  await expect(plainPage.getByRole("heading", { name: "This page is not here" })).toBeVisible();
+  await expect(plainPage.locator("aside").getByRole("link", { name: "My profile", exact: true })).toHaveCount(0);
+
+  const photographerEmail = newEmail("archived-self-photographer");
+  const photographerPage = await (await newVisitor(browser)).newPage();
+  await register(photographerPage, photographerEmail, "Synthetic Archived Photographer Owner");
+  await grantRole(photographerEmail, "photographer");
+  const photographer = await samplePhotographerProfile(photographerEmail);
+  await sql`update photographer_profiles set archived_at = now() where user_id = ${photographer.userId}`;
+  await photographerPage.goto("/app/profile");
+  await expect(photographerPage.locator("aside").getByRole("link", { name: "My profile", exact: true })).toBeVisible();
+  const photographerPanel = panelFor(photographerPage, "Photographer profile");
+  await expect(photographerPanel).toBeVisible();
+  await expect(photographerPanel.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(photographerPanel.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
+  await expect(photographerPanel.getByRole("button", { name: /Hide my profile|Show my profile/ })).toHaveCount(0);
+
+  const brandEmail = newEmail("archived-self-brand");
+  const brandPage = await (await newVisitor(browser)).newPage();
+  await register(brandPage, brandEmail, "Synthetic Archived Brand Owner");
+  await grantRole(brandEmail, "brand_client");
+  const brand = await sampleBrandProfile(brandEmail);
+  await sql`update brand_client_profiles set archived_at = now() where user_id = ${brand.userId}`;
+  await brandPage.goto("/app/profile");
+  const brandPanel = panelFor(brandPage, "Brand profile");
+  await expect(brandPanel).toBeVisible();
+  await expect(brandPanel.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(brandPanel.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
+  await expect(brandPanel.getByRole("button", { name: /Hide my profile|Show my profile/ })).toHaveCount(0);
 });

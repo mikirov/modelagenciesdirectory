@@ -5,7 +5,7 @@ import { APIError, createAuthMiddleware, freshSessionMiddleware, getSessionFromC
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { audit } from "@/lib/domain/audit";
 import { requireEnv, siteUrl } from "@/lib/env";
@@ -129,18 +129,21 @@ function createAuth() {
       session: {
         create: {
           before: async (session, ctx) => {
-            const [[user], [staff]] = await Promise.all([
+            const [[user], [staff], [passkey]] = await Promise.all([
               db.select({ suspendedAt: schema.users.suspendedAt, twoFactor: schema.users.twoFactorEnabled }).from(schema.users).where(eq(schema.users.id, session.userId)),
               db.select({ role: schema.staffRoles.role }).from(schema.staffRoles).where(eq(schema.staffRoles.userId, session.userId)).limit(1),
+              db.select({ id: schema.passkeys.id }).from(schema.passkeys).where(eq(schema.passkeys.userId, session.userId)).limit(1),
             ]);
             if (user?.suspendedAt) throw new APIError("FORBIDDEN", { code: "SUSPENDED", message: "Account suspended" });
-            if (!sessionAllowed(ctx?.path, user?.twoFactor === true, Boolean(staff))) {
+            if (!sessionAllowed(ctx?.path, user?.twoFactor === true, Boolean(staff), Boolean(passkey))) {
               throw new APIError("FORBIDDEN", { code: "TWO_FACTOR_REQUIRED", message: "Use your password and code, or sign in with a passkey" });
             }
           },
           after: async (session, ctx) => {
             if (!createsStrongSession(ctx?.path)) return;
             await db.update(schema.sessions).set({ secondFactorVerifiedAt: new Date() }).where(eq(schema.sessions.id, session.id));
+            const [staff] = await db.select({ role: schema.staffRoles.role }).from(schema.staffRoles).where(eq(schema.staffRoles.userId, session.userId)).limit(1);
+            if (staff) await db.delete(schema.sessions).where(and(eq(schema.sessions.userId, session.userId), ne(schema.sessions.id, session.id), isNull(schema.sessions.secondFactorVerifiedAt)));
           },
         },
       },

@@ -119,6 +119,18 @@ describe("signing in with Google or Apple", () => {
       const staff = await makeUser({ staff: [role] });
       expect((await withGoogle(`${staff}@example.test`)).data?.code).toBe("TWO_FACTOR_REQUIRED");
     }
+    const staffWithPasskey = await makeUser({ staff: ["super_admin"] });
+    await db.insert(schema.passkeys).values({
+      id: `pk_${randomBytes(8).toString("hex")}`, name: "Step-up key", userId: staffWithPasskey,
+      publicKey: "cose-key", credentialID: randomBytes(16).toString("base64url"), counter: 0,
+      deviceType: "singleDevice", backedUp: false, transports: "internal", aaguid: "00000000-0000-0000-0000-000000000000",
+    });
+    const stepUp = await withGoogle(`${staffWithPasskey}@example.test`);
+    expect(stepUp.status).toBe(200);
+    const stepUpSessions = await db.select().from(schema.sessions).where(eq(schema.sessions.userId, staffWithPasskey));
+    expect(stepUpSessions).toHaveLength(1);
+    expect(stepUpSessions[0]!.secondFactorVerifiedAt).toBeNull();
+    await db.delete(schema.sessions);
     const suspended = await makeUser();
     await db.update(schema.users).set({ suspendedAt: new Date() }).where(eq(schema.users.id, suspended));
     expect((await withGoogle(`${suspended}@example.test`)).data?.code).toBe("SUSPENDED");
@@ -136,6 +148,7 @@ describe("signing in with Google or Apple", () => {
       expect(sessionAllowed(path, true)).toBe(true);
       expect(sessionAllowed(path, true, false)).toBe(true);
       expect(sessionAllowed(path, true, true)).toBe(false);
+      expect(sessionAllowed(path, true, true, true)).toBe(true);
       expect(sessionAllowed(path, false, true)).toBe(true);
     }
     for (const path of ["/verify-email", "/sign-in/email-otp", "/unknown", undefined]) {
@@ -221,6 +234,9 @@ describe("signing in with Google or Apple", () => {
       id: `pk_${randomBytes(8).toString("hex")}`, name: "Integration key", userId,
       publicKey: cose.toString("base64"), credentialID, counter: 0, deviceType: "singleDevice", backedUp: false, transports: "internal",
       aaguid: "00000000-0000-0000-0000-000000000000",
+    });
+    await db.insert(schema.sessions).values({
+      id: "weak-social", token: "weak-social-token", userId, expiresAt: new Date(Date.now() + 3_600_000),
     });
 
     const options = await authRequest("/passkey/generate-authenticate-options", { method: "GET" });

@@ -61,6 +61,9 @@ const auth = {
     submit: "Continue",
     useBackup: "Use a backup code instead",
     useApp: "Use your authenticator app instead",
+    stepUpTitle: "Finish signing in",
+    stepUpIntro: "Use your passkey to finish signing in.",
+    stepUpOther: "Use your password and code instead",
   },
   security: {
     passwordTitle: "Password",

@@ -45,10 +45,11 @@ export function socialConfig() {
 const TWO_FACTOR_SAFE = ["/sign-in/email", "/two-factor/", "/change-password", "/passkey/verify-authentication"];
 const isSocial = (path: string | undefined): boolean => path === "/sign-in/social" || path?.startsWith("/callback/") === true;
 
-export const sessionAllowed = (path: string | undefined, twoFactorEnabled: boolean, isStaff = false): boolean => {
+export const sessionAllowed = (path: string | undefined, twoFactorEnabled: boolean, isStaff = false, hasPasskey = false): boolean => {
   if (!twoFactorEnabled) return true;
   if (TWO_FACTOR_SAFE.some((safe) => (safe.endsWith("/") ? path?.startsWith(safe) : path === safe))) return true;
-  return !isStaff && isSocial(path);
+  if (!isSocial(path)) return false;
+  return !isStaff || hasPasskey;
 };
 
 const STRONG_SESSION_PATHS = ["/two-factor/verify-totp", "/two-factor/verify-backup-code", "/passkey/verify-authentication"];

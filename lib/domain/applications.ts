@@ -121,6 +121,7 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     // Drafts keep only known questions, as short plain values.
     const known = Object.keys(schema.shape);
     const answers = Object.fromEntries(Object.entries(body).filter(([key, value]) => known.includes(key) && JSON.stringify(value).length < 4000));
+    if (existing && typeof existing.answers.createdAgencyId === "string") answers.createdAgencyId = existing.answers.createdAgencyId;
     const { dateOfBirth, ...rest } = answers;
     const birth = f.pastDate.safeParse(dateOfBirth);
     const values = { answers: rest, dateOfBirth: birth.success ? birth.data : (existing?.dateOfBirth ?? null), updatedAt: new Date() };

@@ -144,7 +144,9 @@ async function cleanupAgencyById(
   if (!agency) {
     return { agencyId: null, archived: false, inviteInvalidated: await invalidateAgencyInvite(tx, applicationId) };
   }
-  if (!(await agencyIsUnclaimed(tx, agency))) return { agencyId: agency.id, archived: false, inviteInvalidated: false };
+  if (!(await agencyIsUnclaimed(tx, agency))) {
+    return { agencyId: agency.id, archived: false, inviteInvalidated: await invalidateAgencyInvite(tx, applicationId) };
+  }
   let archived = false;
   if (!agency.archivedAt) {
     const now = new Date();

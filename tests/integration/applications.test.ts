@@ -406,6 +406,30 @@ describe("represented model applications", () => {
     expect(await db.$count(schema.agencyProfiles)).toBe(1);
   });
 
+  test("saving a draft on an info_requested application keeps its created agency for resubmission", async () => {
+    const user = await makeUser();
+    const first = await submitRepresented(user, NEW_AGENCY);
+    const agencyId = (await applicationOf(user)).answers.createdAgencyId as string;
+    await startAndRequestInfo(first.id);
+
+    const draft = await call<{ id: string; status: string }>(user, "POST", "/applications", await representedPayload(user, {
+      ...NEW_AGENCY, newAgencyName: "Renamed Draft Agency", intent: "draft",
+    }));
+    expect(draft).toEqual({ id: first.id, status: "info_requested" });
+    let app = await applicationOf(user);
+    expect(app.answers.createdAgencyId).toBe(agencyId);
+    expect(app.answers.newAgencyName).toBe("Renamed Draft Agency");
+    expect(await db.$count(schema.agencyProfiles)).toBe(1);
+
+    const submitted = await submitRepresented(user, { ...NEW_AGENCY, newAgencyName: "Renamed Draft Agency" });
+    expect(submitted.status).toBe("submitted");
+    app = await applicationOf(user);
+    expect(app.answers.createdAgencyId).toBe(agencyId);
+    expect(await db.$count(schema.agencyProfiles)).toBe(1);
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(agency).toMatchObject({ name: "Renamed Draft Agency", archivedAt: null });
+  });
+
   test("adult submission creates a listed claimable unclaimed agency and audit entry", async () => {
     const user = await makeUser();
     const logo = await uploadImage(user, "agency_logo");

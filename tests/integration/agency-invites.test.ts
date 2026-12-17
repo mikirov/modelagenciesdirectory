@@ -191,6 +191,10 @@ describe("migration 0008", () => {
 
 
 describe("application agency cleanup and invites", () => {
+  beforeEach(async () => {
+    await reset();
+  });
+
   const newAgencyPayload = async (user: string) => ({
     role: "represented_model", professionalName: "Synthetic Model", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
     portfolioUrl: "https://portfolio.example.test", experience: "Synthetic experience for an automated test.",
@@ -222,7 +226,7 @@ describe("application agency cleanup and invites", () => {
     expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
   });
 
-  test("rejecting leaves a created agency with a pending claim and its invite available", async () => {
+  test("rejecting preserves a created agency with a pending claim while invalidating its invite", async () => {
     const reviewer = await makeUser({ staff: ["membership_reviewer"] });
     const user = await makeUser();
     const { id } = await submitNewApplication(user);
@@ -239,6 +243,48 @@ describe("application agency cleanup and invites", () => {
     const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
     expect(agency).toMatchObject({ archivedAt: null });
     expect(agency!.claimedAt).toBeNull();
-    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(1);
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
+  });
+
+  test("saving a draft on an info_requested application keeps the agency reachable for withdrawal cleanup", async () => {
+    const reviewer = await makeUser({ staff: ["membership_reviewer"] });
+    const user = await makeUser();
+    const { id } = await submitNewApplication(user);
+    const agencyId = await createdAgencyId(user, id);
+    await db.insert(schema.agencyInvites).values({
+      applicationId: id, agencyId, tokenHash: `hash-${randomUUID()}`, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await call(reviewer, "POST", `/admin/applications/${id}/start`);
+    await call(reviewer, "POST", `/admin/applications/${id}/request-information`, { message: "Please update the agency details." });
+    await call(user, "POST", "/applications", { ...(await newAgencyPayload(user)), newAgencyName: "Renamed Draft Agency", intent: "draft" });
+    await call(user, "POST", `/applications/${id}/withdraw`, {});
+    const [app] = await db.select().from(schema.applications).where(eq(schema.applications.id, id));
+    expect(app).toMatchObject({ id, userId: user, status: "withdrawn" });
+    expect(app!.answers.createdAgencyId).toBe(agencyId);
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(agency).toMatchObject({ archivedAt: expect.any(Date), claimable: false });
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
+  });
+
+  test("switching to an existing agency preserves a claimed old agency but invalidates the invite", async () => {
+    const reviewer = await makeUser({ staff: ["membership_reviewer"] });
+    const user = await makeUser();
+    const { id } = await submitNewApplication(user);
+    const agencyId = await createdAgencyId(user, id);
+    await db.update(schema.agencyProfiles).set({ claimedAt: new Date() }).where(eq(schema.agencyProfiles.id, agencyId));
+    await db.insert(schema.agencyInvites).values({
+      applicationId: id, agencyId, tokenHash: `hash-${randomUUID()}`, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await call(reviewer, "POST", `/admin/applications/${id}/start`);
+    await call(reviewer, "POST", `/admin/applications/${id}/request-information`, { message: "Please use your listed agency." });
+    const listing = await makeAgency("local");
+    const result = await call<{ id: string; status: string }>(user, "POST", "/applications", {
+      ...(await newAgencyPayload(user)), motherAgencySource: "existing", motherAgencyId: listing.id,
+    });
+    expect(result.status).toBe("submitted");
+    const [old] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(old).toMatchObject({ archivedAt: null });
+    expect(old!.claimedAt).not.toBeNull();
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
   });
 });

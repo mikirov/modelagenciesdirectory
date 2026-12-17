@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import {
@@ -899,5 +900,235 @@ describe("profile claim queries and helpers", () => {
     expect((await adminProfileClaims(db, { status: "pending", page: 1 })).total).toBe(0);
     expect((await adminProfileClaims(db, { status: "all", page: 1 })).rows.map((item) => item.id)).toEqual([id]);
     expect((await myProfileClaims(db, claimant))[0]).toMatchObject({ status: "rejected", reason: "The document could not be read.", editHref: null });
+  });
+});
+
+async function seedVelisheRadi(options: { claimable?: boolean } = {}) {
+  const agency = await makeAgency("mother");
+  await db.update(schema.agencyProfiles).set({
+    slug: "velishe-model-management", name: "Velishe Model Management", country: "BG", city: "Sofia",
+    listed: true, claimedAt: new Date(), businessVerifiedAt: new Date(),
+  }).where(eq(schema.agencyProfiles.id, agency.id));
+  const staff = await makeUser({ staff: ["verification_reviewer"], name: "Staging Moderator" });
+  await db.update(schema.users).set({ email: "moderator@staging.example.test" }).where(eq(schema.users.id, staff));
+
+  const rosterUser = async (slug: string, name: string) => {
+    const userId = `seed_${randomUUID()}`;
+    await db.insert(schema.users).values({ id: userId, name, email: `model-${slug}@staging.example.test`, emailVerified: true });
+    await db.insert(schema.userRoles).values({ userId, role: "represented_model", grantedBy: "seed-staging" });
+    await db.insert(schema.memberships).values({ userId, product: "represented_model", status: "active" });
+    return userId;
+  };
+  const rosterRelationship = (userId: string) => db.insert(schema.professionalRelationships).values({
+    userId, role: "represented_model", targetAgencyId: agency.id, kind: "representation", startedOn: "2025-02-01",
+    description: "Representation by Velishe Model Management, seeded from the agency's published mainboard board.",
+    status: "verified", decidedBy: staff, decidedAt: new Date(),
+  }).returning();
+
+  const radiUser = await rosterUser("radi", "Radi");
+  const photo = await uploadImage(radiUser, "profile_image");
+  const [target] = await db.insert(schema.modelProfiles).values({
+    userId: radiUser, slug: "radi", professionalName: "Radi", country: "BG", city: "Sofia",
+    motherAgencyId: agency.id, visibility: "members", synthetic: false, claimable: options.claimable ?? true,
+    bio: "Radi is represented by Velishe Model Management on the mainboard board.",
+    experience: "Mainboard", instagramUrl: "https://www.instagram.com/radi.model/", profileImageFileId: photo,
+  }).returning();
+  const [relationship] = await rosterRelationship(radiUser);
+
+  const rayaUser = await rosterUser("raya", "Raya");
+  const [raya] = await db.insert(schema.modelProfiles).values({
+    userId: rayaUser, slug: "raya", professionalName: "Raya", country: "BG", city: "Sofia",
+    motherAgencyId: agency.id, visibility: "members", synthetic: false, claimable: false,
+    bio: "Raya is represented by Velishe Model Management on the mainboard board.", experience: "Mainboard",
+  }).returning();
+  await rosterRelationship(rayaUser);
+
+  const claimant = await makeUser({ name: "Radi Radev" });
+  await db.update(schema.users).set({ email: "radevrk@gmail.com" }).where(eq(schema.users.id, claimant));
+  await db.insert(schema.accounts).values({ id: randomUUID(), accountId: claimant, providerId: "credential", userId: claimant, password: "hash" });
+  await db.insert(schema.userRoles).values({ userId: claimant, role: "represented_model", grantedBy: "application-review" });
+  await db.insert(schema.applications).values({
+    userId: claimant, role: "represented_model", status: "approved", dateOfBirth: "1998-07-14",
+    answers: {
+      professionalName: "Radi Radev", country: "BG", city: "Sofia", portfolioUrl: "https://portfolio.example.com/radi-radev",
+      experience: "Private application experience.", motherAgencyName: "Velishe Model Management",
+      motherAgencyCountry: "BG", representedSince: "2024-01-01",
+    },
+    submittedAt: new Date(), decidedAt: new Date(), decidedBy: staff,
+  });
+  const [survivor] = await db.insert(schema.modelProfiles).values({
+    userId: claimant, slug: "radi-radev-3f9a1c", professionalName: "Radi Radev", country: "BG", city: "Sofia",
+    showCity: false, bio: "", experience: "Private application experience.",
+    portfolioUrl: "https://portfolio.example.com/radi-radev", instagramUrl: null,
+    motherAgencyId: null, visibility: "private", synthetic: false,
+  }).returning();
+  await db.insert(schema.modelPrivate).values({ modelProfileId: survivor!.id, dateOfBirth: "1998-07-14" });
+
+  return { agency, staff, radiUser, target: target!, relationship: relationship!, photo, raya: raya!, claimant, survivor: survivor! };
+}
+
+describe("Radi-style Velishe roster merge", () => {
+  beforeEach(reset);
+
+  test("merges the seeded placeholder into the private application profile through claim approval", async () => {
+    const seeded = await seedVelisheRadi();
+    const { id } = await submitClaim(seeded.claimant, "model", seeded.target.id);
+    await decideClaim(seeded.staff, id, { approve: true });
+
+    const [after] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, seeded.survivor.id));
+    expect(after).toMatchObject({
+      userId: seeded.claimant, slug: "radi", professionalName: "Radi Radev", country: "BG", city: "Sofia",
+      bio: "Radi is represented by Velishe Model Management on the mainboard board.",
+      experience: "Private application experience.", portfolioUrl: "https://portfolio.example.com/radi-radev",
+      instagramUrl: "https://www.instagram.com/radi.model/", profileImageFileId: seeded.photo,
+      motherAgencyId: seeded.agency.id, visibility: "members", claimable: false, showCity: false,
+    });
+    expect(await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, seeded.target.id))).toEqual([]);
+    expect(await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.slug, "radi-radev-3f9a1c"))).toEqual([]);
+    expect(await db.select().from(schema.modelPrivate).where(eq(schema.modelPrivate.modelProfileId, seeded.target.id))).toEqual([]);
+    expect((await db.select().from(schema.modelPrivate).where(eq(schema.modelPrivate.modelProfileId, seeded.survivor.id)))[0])
+      .toMatchObject({ dateOfBirth: "1998-07-14", legalName: null });
+
+    const relationships = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.userId, seeded.claimant));
+    expect(relationships).toHaveLength(1);
+    expect(relationships[0]).toMatchObject({
+      id: seeded.relationship.id, userId: seeded.claimant, role: "represented_model",
+      targetAgencyId: seeded.agency.id, status: "verified", archivedAt: null,
+    });
+    expect((await db.select().from(schema.files).where(eq(schema.files.id, seeded.photo)))[0]!.ownerId).toBe(seeded.claimant);
+    expect(await db.select().from(schema.files).where(eq(schema.files.ownerId, seeded.radiUser))).toEqual([]);
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, seeded.radiUser))).toEqual([]);
+    expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, seeded.radiUser))).toEqual([]);
+    expect(await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, seeded.radiUser))).toEqual([]);
+    const roles = await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, seeded.claimant));
+    expect(roles).toHaveLength(1);
+    expect(roles[0]).toMatchObject({ role: "represented_model", grantedBy: seeded.staff, revokedAt: null });
+    expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, seeded.claimant))).toEqual([]);
+    expect((await db.select().from(schema.applications).where(eq(schema.applications.userId, seeded.claimant)))[0]!.status).toBe("approved");
+
+    expect((await audits("profile_claim.approve"))[0]).toMatchObject({
+      actorId: seeded.staff, asStaff: true, entityType: "profile_claim", entityId: id,
+      details: {
+        targetType: "model", outcome: "merged", survivorId: seeded.survivor.id, role: "represented_model",
+        duplicateRelationshipsArchived: 0, placeholderDeleted: true,
+      },
+    });
+    expect((await audits("model.claim"))[0]).toMatchObject({
+      actorId: seeded.staff, asStaff: true, entityType: "model", entityId: seeded.survivor.id,
+      details: { claimId: id, targetId: seeded.target.id, outcome: "merged", role: "represented_model" },
+    });
+    expect((await notificationsFor(seeded.claimant)).map((notice) => notice.type)).toContain("profile_claim_approved");
+    expect(await resolveClaimTarget(db, "model", "radi")).toMatchObject({
+      id: seeded.survivor.id, displayName: "Radi Radev", link: "/models/radi",
+      claimable: false, ownerIsPlaceholder: false,
+    });
+    expect((await myProfileClaims(db, seeded.claimant))[0]).toMatchObject({
+      id, status: "verified", editHref: "/app/profile",
+      target: { id: seeded.survivor.id, displayName: "Radi Radev", link: "/models/radi" },
+    });
+  });
+});
+
+const repoRoot = fileURLToPath(new URL("../../", import.meta.url));
+const stageScript = fileURLToPath(new URL("../../scripts/stage-velishe-claims.ts", import.meta.url));
+
+async function runStageScript(args: string[]) {
+  const host = new URL(process.env.DATABASE_URL!).hostname;
+  const remote = ["localhost", "127.0.0.1", "::1"].includes(host) ? [] : ["--allow-remote"];
+  const proc = Bun.spawn([process.execPath, "run", stageScript, ...remote, ...args], {
+    cwd: repoRoot,
+    env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL!, SMTP_HOST: "" },
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [stdout, stderr, code] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text(), proc.exited]);
+  return { code, stdout, stderr };
+}
+
+describe("stage-velishe-claims script", () => {
+  beforeEach(reset);
+
+  const args = (overrides: Record<string, string> = {}) => {
+    const values = {
+      "--claimant-email": "radevrk@gmail.com", "--model-slug": "radi", "--staff-email": "moderator@staging.example.test",
+      ...overrides,
+    };
+    return Object.entries(values).flat();
+  };
+
+  test("prints a dry-run plan by default, then applies idempotently and skips real owners", async () => {
+    const seeded = await seedVelisheRadi({ claimable: false });
+    const realOwner = await makeUser({ name: "Real Owner" });
+    await db.update(schema.users).set({ email: "real.owner@people.com" }).where(eq(schema.users.id, realOwner));
+    await db.insert(schema.accounts).values({ id: randomUUID(), accountId: realOwner, providerId: "credential", userId: realOwner, password: "hash" });
+    const [realProfile] = await db.insert(schema.modelProfiles).values({
+      userId: realOwner, slug: "real-claimed", professionalName: "Real Claimed", country: "BG",
+      motherAgencyId: seeded.agency.id, visibility: "members", claimable: false,
+    }).returning();
+
+    const dry = await runStageScript(args());
+    expect(dry.code).toBe(0);
+    expect(dry.stdout).toContain("DRY RUN");
+    expect(dry.stdout).toContain("mark claimable: radi");
+    expect(dry.stdout).toContain("mark claimable: raya");
+    expect(dry.stdout).toContain("skip non-placeholder: real-claimed");
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.slug, "radi")))[0]!.claimable).toBe(false);
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, seeded.raya.id)))[0]!.claimable).toBe(false);
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, seeded.radiUser))).toHaveLength(1);
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, seeded.target.id)))[0]).toMatchObject({ claimable: false });
+    expect(await audits("model.claim")).toEqual([]);
+
+    const applied = await runStageScript(["--apply", ...args()]);
+    expect(applied.code).toBe(0);
+    expect(applied.stdout).toContain("APPLIED");
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.slug, "radi")))[0]).toMatchObject({
+      id: seeded.survivor.id, userId: seeded.claimant, claimable: false,
+      instagramUrl: "https://www.instagram.com/radi.model/", profileImageFileId: seeded.photo,
+      motherAgencyId: seeded.agency.id, visibility: "members",
+    });
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, seeded.raya.id)))[0]!.claimable).toBe(true);
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, realProfile!.id)))[0]!.claimable).toBe(false);
+    expect((await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, seeded.agency.id)))[0]!.claimable).toBe(false);
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, seeded.radiUser))).toEqual([]);
+    expect((await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, seeded.relationship.id)))[0]!.userId).toBe(seeded.claimant);
+    expect((await db.select().from(schema.modelPrivate).where(eq(schema.modelPrivate.modelProfileId, seeded.survivor.id)))[0])
+      .toMatchObject({ dateOfBirth: "1998-07-14" });
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, seeded.claimant))).map((row) => row.role)).toEqual(["represented_model"]);
+    const auditsAfterApply = await audits("model.claim");
+    expect(auditsAfterApply).toHaveLength(1);
+
+    const again = await runStageScript(["--apply", ...args()]);
+    expect(again.code).toBe(0);
+    expect(again.stdout).toContain("already merged");
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.slug, "radi")))[0]!.userId).toBe(seeded.claimant);
+    expect(await audits("model.claim")).toHaveLength(auditsAfterApply.length);
+    expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, seeded.claimant)))).toHaveLength(1);
+  });
+
+  test("approves the claimant's existing pending claim when applying", async () => {
+    const seeded = await seedVelisheRadi({ claimable: true });
+    const { id: claimId } = await submitClaim(seeded.claimant, "model", seeded.target.id);
+    const applied = await runStageScript(["--apply", ...args()]);
+    expect(applied.code).toBe(0);
+    expect(applied.stdout).toContain("approve pending claim");
+    expect((await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, claimId)))[0]).toMatchObject({
+      status: "verified", decidedBy: seeded.staff,
+    });
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.slug, "radi")))[0]).toMatchObject({
+      id: seeded.survivor.id, userId: seeded.claimant,
+    });
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, seeded.radiUser))).toEqual([]);
+    expect(await audits("profile_claim.approve")).toHaveLength(1);
+    expect(await audits("model.claim")).toHaveLength(1);
+  });
+
+  test("refuses a missing claimant account clearly without making changes", async () => {
+    const seeded = await seedVelisheRadi({ claimable: false });
+    const response = await runStageScript(["--apply", ...args({ "--claimant-email": "nobody@people.com" })]);
+    expect(response.code).toBe(1);
+    expect(response.stderr).toContain("No account exists for nobody@people.com");
+    expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, seeded.target.id)))[0]).toMatchObject({ claimable: false });
+    expect(await db.select().from(schema.users).where(eq(schema.users.id, seeded.radiUser))).toHaveLength(1);
+    expect(await audits("model.claim")).toEqual([]);
   });
 });

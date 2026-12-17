@@ -134,7 +134,7 @@ test("archived profiles are omitted from member lists, while direct pages show a
   await expect(page.getByText(privateBrand.name)).toHaveCount(0);
 });
 
-test("archived own profile and organisation pages show the archived notice without edit forms", async ({ browser }) => {
+test("archived own profile, organisation and photo settings pages show the archived notice without edit forms", async ({ browser }) => {
   test.setTimeout(120_000);
   const modelPage = await (await newVisitor(browser)).newPage();
   const modelEmail = newEmail("archived-owner-model");
@@ -163,6 +163,17 @@ test("archived own profile and organisation pages show the archived notice witho
   await expect(organisationPage.getByRole("heading", { level: 1 })).toHaveText("My agency");
   await expect(organisationPage.getByText("Archived profile", { exact: true })).toBeVisible();
   await expect(organisationPage.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(0);
+
+  const settingsPage = await (await newVisitor(browser)).newPage();
+  const photoEmail = newEmail("archived-owner-photo");
+  await register(settingsPage, photoEmail, "Synthetic Archived Photographer");
+  await grantRole(photoEmail, "photographer");
+  const [photoOwner] = await sql<{ id: string }[]>`select id from users where email = ${photoEmail}`;
+  await sql`insert into photographer_profiles (user_id, professional_name, country, city, portfolio_url, archived_at)
+    values (${photoOwner!.id}, 'Archived Own Photographer', 'FR', 'Paris', 'https://portfolio.example.test', now())`;
+  await settingsPage.goto("/app/settings");
+  await expect(settingsPage.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(settingsPage.getByRole("button", { name: "Save photo", exact: true })).toHaveCount(0);
 });
 
 test("a member of every role can open every member list and detail page and sees the brands menu item", async ({ browser }) => {

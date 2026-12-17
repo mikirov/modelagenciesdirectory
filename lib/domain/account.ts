@@ -43,11 +43,11 @@ export async function notificationsOf(db: Db, userId: string, page = 1, size = N
   return { rows, total: total?.n ?? 0, unread: unread?.n ?? 0 };
 }
 
-export async function myPhoto(db: Db, userId: string): Promise<{ fileId: string | null } | null> {
-  const [photographer] = await db.select({ fileId: photographerProfiles.profileImageFileId }).from(photographerProfiles).where(eq(photographerProfiles.userId, userId)).limit(1);
-  const [brand] = await db.select({ fileId: brandClientProfiles.profileImageFileId }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, userId)).limit(1);
+export async function myPhoto(db: Db, userId: string): Promise<{ fileId: string | null; archived: boolean } | null> {
+  const [photographer] = await db.select({ fileId: photographerProfiles.profileImageFileId, archivedAt: photographerProfiles.archivedAt }).from(photographerProfiles).where(eq(photographerProfiles.userId, userId)).limit(1);
+  const [brand] = await db.select({ fileId: brandClientProfiles.profileImageFileId, archivedAt: brandClientProfiles.archivedAt }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, userId)).limit(1);
   if (!photographer && !brand) return null;
-  return { fileId: photographer?.fileId ?? brand?.fileId ?? null };
+  return { fileId: photographer?.fileId ?? brand?.fileId ?? null, archived: Boolean(photographer?.archivedAt || brand?.archivedAt) };
 }
 
 export const accountOperations = [
@@ -57,9 +57,10 @@ export const accountOperations = [
     handler: async ({ db, actor, input }) => {
       const image = input.image[0] ?? null;
       if (image) await ownFiles(db, actor.userId, [image], "profile_image", "image");
-      const [photographer] = await db.select({ id: photographerProfiles.userId }).from(photographerProfiles).where(eq(photographerProfiles.userId, actor.userId)).limit(1);
-      const [brand] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, actor.userId)).limit(1);
+      const [photographer] = await db.select({ id: photographerProfiles.userId, archivedAt: photographerProfiles.archivedAt }).from(photographerProfiles).where(eq(photographerProfiles.userId, actor.userId)).limit(1);
+      const [brand] = await db.select({ id: brandClientProfiles.userId, archivedAt: brandClientProfiles.archivedAt }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, actor.userId)).limit(1);
       if (!photographer && !brand) throw new DomainError("not_found");
+      if (photographer?.archivedAt || brand?.archivedAt) throw new DomainError("wrong_state");
       await db.transaction(async (tx) => {
         if (photographer) await tx.update(photographerProfiles).set({ profileImageFileId: image }).where(eq(photographerProfiles.userId, actor.userId));
         if (brand) await tx.update(brandClientProfiles).set({ profileImageFileId: image }).where(eq(brandClientProfiles.userId, actor.userId));

@@ -18,7 +18,7 @@ export default async function NewReviewPage({ searchParams }: { searchParams: Pr
   const actor = await requireActor();
   const id = one(await searchParams, "relationship");
   const relationship = (await myRelationships(getDb(), actor.userId)).find((row) => row.id === id);
-  if (!relationship || relationship.status !== "verified" || relationship.hasReview) notFound();
+  if (!relationship || relationship.targetArchived || relationship.status !== "verified" || relationship.hasReview) notFound();
   const type = relationship.targetAgencyId ? "agency" : "model";
   const [t, r, fields] = await Promise.all([getTranslations("reviews.write"), getTranslations("reviews.relationships"), reviewFields(type)]);
   return (

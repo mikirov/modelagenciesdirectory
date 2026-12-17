@@ -117,7 +117,7 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
 
   if (input.existingAgencyId) {
     const [listing] = await db.select({ id: agencyProfiles.id }).from(agencyProfiles)
-      .where(and(eq(agencyProfiles.id, parse(f.uuid, input.existingAgencyId)), eq(agencyProfiles.listed, true), isNull(agencyProfiles.claimedAt))).limit(1);
+      .where(and(eq(agencyProfiles.id, parse(f.uuid, input.existingAgencyId)), eq(agencyProfiles.listed, true), isNull(agencyProfiles.claimedAt), isNull(agencyProfiles.archivedAt))).limit(1);
     if (!listing) throw invalidField("existingAgencyId", "bad_choice");
   }
 

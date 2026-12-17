@@ -8,7 +8,7 @@ import type { Database, Db, Transaction } from "@/lib/db";
 import {
   agencyProfiles, agencyRepresentatives, agencyReviews, guardianRelationships, modelPrivate, modelProfiles, modelReviews, moderationEvents, professionalRelationships, reviewDisputes, reviewResponses, reviewScores, users,
 } from "@/lib/db/schema";
-import { authorizeReview, type Actor } from "@/lib/permissions/check";
+import { authorizeReview, type Actor, type ReviewTarget } from "@/lib/permissions/check";
 import { audit } from "./audit";
 import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, REVIEW_STATUSES, type ReviewStatus } from "./constants";
 import { contentFlags, hasContactDetails, mentionsAppearance, normalise } from "./content-check";
@@ -150,9 +150,18 @@ async function submitReview(db: Database, actor: Actor, settings: Settings, inpu
   if (!relationship) throw new DomainError("relationship_required");
   const type: ReviewType = relationship.targetAgencyId ? "agency" : "model";
   const targetId = (relationship.targetAgencyId ?? relationship.targetModelId)!;
-  const target = type === "agency"
-    ? await db.select({ kind: agencyProfiles.kind }).from(agencyProfiles).where(eq(agencyProfiles.id, targetId)).then(([row]) => ({ type, id: targetId, kind: row?.kind }))
-    : await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, targetId)).then(([row]) => ({ type, id: targetId, userId: row?.userId }));
+  let target: ReviewTarget;
+  if (type === "agency") {
+    const [row] = await db.select({ kind: agencyProfiles.kind, archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, targetId)).limit(1);
+    if (!row) throw new DomainError("not_found");
+    if (row.archivedAt) throw new DomainError("wrong_state");
+    target = { type, id: targetId, kind: row.kind };
+  } else {
+    const [row] = await db.select({ userId: modelProfiles.userId, archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, targetId)).limit(1);
+    if (!row) throw new DomainError("not_found");
+    if (row.archivedAt) throw new DomainError("wrong_state");
+    target = { type, id: targetId, userId: row.userId };
+  }
   const role = authorizeReview(actor, target, relationship, settings);
   const scores = scoresFor(type, input.scores);
   const flags = [...checkText(type, input.title, input.body), ...(await abuseFlags(db, actor, type, targetId, input.body))];

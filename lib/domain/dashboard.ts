@@ -75,7 +75,7 @@ export async function nextSteps(db: Db, actor: Actor, settings: Settings, wardMo
   }
   for (const row of relationships.filter((item) => item.status === "info_requested")) steps.push({ key: "evidence", href: "/app/relationships", name: row.targetName });
   if (actor.agencyIds.length === 0 && can(actor, "claim_agency", settings)) steps.push({ key: "claim", href: "/app/organisation" });
-  for (const row of relationships.filter((item) => item.status === "verified" && !item.hasReview).slice(0, 2)) steps.push({ key: "review", href: `/app/reviews/new?relationship=${row.id}`, name: row.targetName });
+  for (const row of relationships.filter((item) => item.status === "verified" && !item.hasReview && !item.targetArchived).slice(0, 2)) steps.push({ key: "review", href: `/app/reviews/new?relationship=${row.id}`, name: row.targetName });
 
   if (agencies.some((agency) => agency.logo === null)) steps.push({ key: "agencyLogo", href: "/app/organisation" });
   if (profile[0] && !profile[0].bio) steps.push({ key: "profileText", href: "/app/profile" });

@@ -64,7 +64,11 @@ async function createRelationship(db: Database, actor: Actor, settings: Settings
 const columns = { relationship: professionalRelationships, agencyName: agencyProfiles.name, modelName: modelProfiles.professionalName };
 
 export async function myRelationships(db: Db, userId: string) {
-  const rows = await db.select(columns).from(professionalRelationships)
+  const rows = await db.select({
+    ...columns,
+    agencyArchivedAt: agencyProfiles.archivedAt,
+    modelArchivedAt: modelProfiles.archivedAt,
+  }).from(professionalRelationships)
     .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
     .where(and(eq(professionalRelationships.userId, userId), isNull(professionalRelationships.archivedAt))).orderBy(desc(professionalRelationships.createdAt)).limit(200);
   const ids = rows.map((row) => row.relationship.id);
@@ -74,7 +78,12 @@ export async function myRelationships(db: Db, userId: string) {
     ...(await db.select({ id: agencyReviews.relationshipId, status: agencyReviews.status }).from(agencyReviews).where(inArray(agencyReviews.relationshipId, ids))),
     ...(await db.select({ id: modelReviews.relationshipId, status: modelReviews.status }).from(modelReviews).where(inArray(modelReviews.relationshipId, ids))),
   ].filter((row) => live(row.status)).map((row) => row.id);
-  return rows.map((row) => ({ ...row.relationship, targetName: row.agencyName ?? row.modelName ?? "", hasReview: reviewed.includes(row.relationship.id) }));
+  return rows.map((row) => ({
+    ...row.relationship,
+    targetName: row.agencyName ?? row.modelName ?? "",
+    targetArchived: row.relationship.targetAgencyId !== null ? row.agencyArchivedAt !== null : row.modelArchivedAt !== null,
+    hasReview: reviewed.includes(row.relationship.id),
+  }));
 }
 
 export async function relationshipEvidence(db: Db, relationshipIds: string[]) {

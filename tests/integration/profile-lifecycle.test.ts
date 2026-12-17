@@ -457,6 +457,48 @@ describe("profile archive and visibility semantics", () => {
     expect((await searchPublicDirectory(db, "agency", { page: 1 })).rows.map((row) => row.id)).toEqual([agency.id]);
     expect(await outcome(call(modelOwner, "POST", "/models/me/visibility", { visibility: "private" }))).toBe("ok");
   });
+
+  test("new reviews are refused for archived targets and archived relationships while existing reviews remain", async () => {
+    const archivedAt = new Date();
+    const agency = await makeAgency("local");
+    const agencyReviewer = await makeUser({ roles: ["represented_model"] });
+    const [agencyRelationship] = await db.insert(schema.professionalRelationships).values({
+      userId: agencyReviewer, role: "represented_model", targetAgencyId: agency.id, kind: "placement",
+      startedOn: "2026-01-01", description: "Synthetic relationship for an automated test.", status: "verified",
+    }).returning();
+    await db.update(schema.agencyProfiles).set({ archivedAt }).where(eq(schema.agencyProfiles.id, agency.id));
+    expect(await myRelationships(db, agencyReviewer)).toMatchObject([{ id: agencyRelationship!.id, targetArchived: true }]);
+    const agencyPayload = {
+      relationshipId: agencyRelationship!.id, title: "Synthetic review title",
+      body: "Synthetic review body written by an automated test. It describes the work and nothing else.",
+      scores: Object.fromEntries(AGENCY_DIMENSIONS.map((dimension) => [dimension, 4])), truthful: true,
+    };
+    expect(await outcome(call(agencyReviewer, "POST", "/reviews", agencyPayload))).toBe("wrong_state");
+    expect(await publishedReviews(db, "agency", agency.id)).toEqual([]);
+
+    const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
+    const modelReviewer = await makeUser({ roles: ["photographer"] });
+    const [modelRelationship] = await db.insert(schema.professionalRelationships).values({
+      userId: modelReviewer, role: "photographer", targetModelId: model.id, kind: "photoshoot",
+      startedOn: "2026-01-01", description: "Synthetic relationship for an automated test.", status: "verified",
+    }).returning();
+    await db.update(schema.modelProfiles).set({ archivedAt }).where(eq(schema.modelProfiles.id, model.id));
+    expect(await myRelationships(db, modelReviewer)).toMatchObject([{ id: modelRelationship!.id, targetArchived: true }]);
+    const modelPayload = {
+      ...agencyPayload, relationshipId: modelRelationship!.id,
+      scores: Object.fromEntries(MODEL_DIMENSIONS.map((dimension) => [dimension, 4])),
+    };
+    expect(await outcome(call(modelReviewer, "POST", "/reviews", modelPayload))).toBe("wrong_state");
+    expect(await publishedReviews(db, "model", model.id)).toEqual([]);
+
+    const archivedRelationshipAgency = await makeAgency("local");
+    const archivedRelationshipReviewer = await makeUser({ roles: ["represented_model"] });
+    const [archivedRelationship] = await db.insert(schema.professionalRelationships).values({
+      userId: archivedRelationshipReviewer, role: "represented_model", targetAgencyId: archivedRelationshipAgency.id, kind: "placement",
+      startedOn: "2026-01-01", description: "Synthetic archived relationship.", status: "verified", archivedAt,
+    }).returning();
+    expect(await outcome(call(archivedRelationshipReviewer, "POST", "/reviews", { ...agencyPayload, relationshipId: archivedRelationship!.id }))).toBe("relationship_required");
+  });
 });
 
 interface SnapshotTable {

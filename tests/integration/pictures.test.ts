@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
+import { myPhoto } from "@/lib/domain/account";
 import { buildExport } from "@/lib/domain/data-export";
 import { today } from "@/lib/domain/dates";
 import { openImage } from "@/lib/domain/files";
@@ -180,6 +181,26 @@ describe("account photo", () => {
     await db.insert(schema.photographerProfiles).values({ userId: user, professionalName: "P", country: "BG", portfolioUrl: "https://p.example.test" });
     const document = await upload(user, "identity");
     expect(await outcome(call(user, "PATCH", "/account/photo", { image: [document] }))).toBe("invalid:image=bad_file");
+  });
+
+  test("an archived photographer or brand profile cannot change its photo", async () => {
+    const photographerUser = await makeUser();
+    const originalImage = await uploadImage(photographerUser, "profile_image");
+    await db.insert(schema.photographerProfiles).values({
+      userId: photographerUser, professionalName: "Archived P", country: "BG", portfolioUrl: "https://p.example.test",
+      profileImageFileId: originalImage, archivedAt: new Date(),
+    });
+    const replacement = await uploadImage(photographerUser, "profile_image");
+    expect(await outcome(call(photographerUser, "PATCH", "/account/photo", { image: [replacement] }))).toBe("wrong_state");
+    expect(await myPhoto(db, photographerUser)).toEqual({ fileId: originalImage, archived: true });
+
+    const brandUser = await makeUser();
+    await db.insert(schema.brandClientProfiles).values({
+      userId: brandUser, companyName: "Archived B", country: "BG", representativeName: "R", position: "Director", archivedAt: new Date(),
+    });
+    const brandImage = await uploadImage(brandUser, "profile_image");
+    expect(await outcome(call(brandUser, "PATCH", "/account/photo", { image: [brandImage] }))).toBe("wrong_state");
+    expect(await myPhoto(db, brandUser)).toEqual({ fileId: null, archived: true });
   });
 });
 

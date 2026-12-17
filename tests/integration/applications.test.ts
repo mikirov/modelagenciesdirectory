@@ -102,6 +102,18 @@ describe("applications", () => {
     expect((await actorFor(user)).agencyIds).toEqual([listing.id]);
     expect(await db.$count(schema.agencyProfiles)).toBe(1);
   });
+
+  test("an archived agency listing cannot be selected for an application", async () => {
+    const user = await makeUser();
+    const listing = await makeAgency("local");
+    await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
+    const result = await outcome(call(user, "POST", "/applications", {
+      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
+      businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
+    }));
+    expect(result).toBe("invalid:existingAgencyId=bad_choice");
+  });
 });
 
 describe("applicants under 18", () => {
@@ -185,6 +197,27 @@ describe("applicants under 18", () => {
       expect(profile!.visibility).toBe("private");
       // Five first decisions, one change, five on withdrawal: history is never overwritten.
       expect(await db.$count(schema.guardianConsents)).toBe(11);
+    });
+
+    test("a guardian cannot change visibility of an archived model profile", async () => {
+      const minorUser = await makeUser({ roles: ["represented_model"] });
+      const guardian = await makeUser();
+      const [guardianAccount] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, guardian));
+      const [profile] = await db.insert(schema.modelProfiles).values({
+        userId: minorUser, slug: `archived-minor-${minorUser}`, professionalName: "Archived Young Model", country: "FR", city: "Paris",
+        visibility: "members", archivedAt: new Date(),
+      }).returning();
+      await db.insert(schema.modelPrivate).values({ modelProfileId: profile!.id, dateOfBirth: bornYearsAgo(16) });
+      const [relationship] = await db.insert(schema.guardianRelationships).values({
+        minorUserId: minorUser, guardianUserId: guardian, guardianName: "Synthetic Guardian", guardianEmail: guardianAccount!.email,
+        relationship: "Mother", status: "verified", verifiedAt: new Date(),
+      }).returning();
+      await db.insert(schema.guardianConsents).values({ guardianRelationshipId: relationship!.id, type: "profile_visibility", granted: true, recordedBy: guardian });
+
+      expect(await outcome(call(guardian, "POST", `/guardian/relationships/${relationship!.id}/visibility`, { visibility: "private" }))).toBe("wrong_state");
+      expect(await outcome(call(guardian, "POST", `/guardian/relationships/${relationship!.id}/consents`, { type: "profile_visibility", granted: false }))).toBe("wrong_state");
+      const [stored] = await db.select({ visibility: schema.modelProfiles.visibility }).from(schema.modelProfiles).where(eq(schema.modelProfiles.id, profile!.id));
+      expect(stored!.visibility).toBe("members");
     });
 
     test("expired invitations do not work, and a new one replaces the old", async () => {

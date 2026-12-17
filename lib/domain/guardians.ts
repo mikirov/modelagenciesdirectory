@@ -227,6 +227,10 @@ export const guardianOperations = [
       // Withdrawing a required consent means withdrawing from MAD. altogether, which has its own step.
       if (REQUIRED_CONSENTS.includes(input.type)) throw new DomainError("wrong_state");
       if (!(await isUnder18(db, relationship.minorUserId))) throw new DomainError("wrong_state");
+      if (input.type === "profile_visibility") {
+        const [profile] = await db.select({ archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.userId, relationship.minorUserId)).limit(1);
+        if (profile?.archivedAt) throw new DomainError("wrong_state");
+      }
       await db.transaction(async (tx) => {
         await tx.insert(guardianConsents).values({ guardianRelationshipId: relationship.id, type: input.type, granted: input.granted, recordedBy: actor.userId });
         if (input.type === "profile_visibility" && !input.granted) await tx.update(modelProfiles).set({ visibility: "private" }).where(eq(modelProfiles.userId, relationship.minorUserId));
@@ -240,6 +244,8 @@ export const guardianOperations = [
     handler: async ({ db, actor, params, input }) => {
       const relationship = await ownRelationship(db, actor, params.id!, ["verified"]);
       if (!(await isUnder18(db, relationship.minorUserId))) throw new DomainError("wrong_state");
+      const [profile] = await db.select({ archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.userId, relationship.minorUserId)).limit(1);
+      if (profile?.archivedAt) throw new DomainError("wrong_state");
       if (input.visibility === "members" && !(await currentConsents(db, relationship.id)).profile_visibility) throw new DomainError("consent_required");
       await db.transaction(async (tx) => {
         await tx.update(modelProfiles).set({ visibility: input.visibility, updatedAt: new Date() }).where(eq(modelProfiles.userId, relationship.minorUserId));

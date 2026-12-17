@@ -43,6 +43,7 @@ describe("checkout", () => {
     expect(await outcome(call(await makeUser({ roles: ["freelance_model"], paid: false }), "POST", "/billing/checkout", { product: "represented_model" }))).toBe("not_approved");
   });
   test("is closed while a price is unconfirmed", async () => {
+    await setSetting("pricing.photographer", "closed");
     expect(await outcome(call(await makeUser({ roles: ["photographer"], paid: false }), "POST", "/billing/checkout", { product: "photographer" }))).toBe("price_unconfirmed");
   });
   test("the price comes from Stripe, and only a monthly price in euros can be sold", async () => {

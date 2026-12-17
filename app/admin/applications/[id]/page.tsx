@@ -32,6 +32,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
     : null;
   const isMinor = application.dateOfBirth ? ageOn(application.dateOfBirth, today()) < ADULT_AGE : false;
   const own = application.userId === actor.userId;
+  const selfReviewBlocked = own && !actor.staffRoles.includes("super_admin");
   const path = `/api/v1/admin/applications/${id}`;
 
   const hiddenAnswers = new Set(["motherAgencyId", "createdAgencyId", "newAgencyLogo"]);
@@ -61,7 +62,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
           </span>
         )}
         intro={<span className="flex flex-wrap items-center gap-4">{labels(`role.${application.role}`)}<Badge tone={toneOf(application.status)}>{labels(`application.${application.status}`)}</Badge>{isMinor ? <Chip>{t("applications.under18")}</Chip> : null}</span>}
-        actions={own ? null : application.status === "submitted" ? (
+        actions={selfReviewBlocked ? null : application.status === "submitted" ? (
           <OpButton action={`${path}/start`} label={t("applications.start")} variant="primary" />
         ) : application.status === "under_review" ? (
           <>
@@ -81,7 +82,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
         ) : null}
       />
       <div className="space-y-6">
-        {own ? <Notice tone="caution" title={t("applications.ownApplication")} /> : null}
+        {selfReviewBlocked ? <Notice tone="caution" title={t("applications.ownApplication")} /> : null}
         <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
           <div className="space-y-6">
             <Panel title={t("applications.answers")}>
@@ -117,7 +118,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
                   <li key={check.id} className="space-y-3 py-4 first:pt-0 last:pb-0">
                     <div className="flex flex-wrap justify-between gap-3"><span className="font-medium">{labels(`check.${check.kind}`)}</span><Badge tone={toneOf(check.status)}>{labels(`decision.${check.status}`)}</Badge></div>
                     {check.reason ? <p className="text-sm text-soft">{check.reason}</p> : null}
-                    {canStaff(actor, "verification") && !own && ["under_review", "submitted"].includes(application.status) ? (
+                    {canStaff(actor, "verification") && !selfReviewBlocked && ["under_review", "submitted"].includes(application.status) ? (
                       <div className="flex flex-wrap gap-3">
                         {check.status !== "verified" ? <OpButton action={`/api/v1/admin/verifications/${check.id}/decide`} body={{ status: "verified" }} label={t("applications.verify")} /> : null}
                         {check.status !== "rejected" ? <OpButton action={`/api/v1/admin/verifications/${check.id}/decide`} body={{ status: "rejected" }} label={t("applications.rejectCheck")} variant="tertiary" confirm={{ title: t("applications.rejectCheckTitle"), confirmLabel: t("applications.rejectCheck"), fields: [{ name: "reason", label: t("common.reason"), type: "textarea", required: true, maxLength: 2000 }] }} /> : null}

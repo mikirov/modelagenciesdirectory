@@ -65,6 +65,7 @@ test("subscriptions state VAT, withdrawal and what ending means", () => {
   expect(text).toContain("basic access");
   expect(text).toContain("14 days");
   expect(text).toContain("Confirm withdrawal here");
+  expect(text).toContain("non-refundable");
   expect(text).not.toContain("to be confirmed");
 });
 

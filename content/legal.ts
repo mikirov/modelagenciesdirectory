@@ -94,7 +94,7 @@ A cancelled membership runs to the end of the month you have paid for. After tha
 
 You can close your account at any time, under Settings, Privacy. A running membership has to end first, and open disputes have to be decided.
 
-We may limit or suspend an account that breaks these terms. We choose the mildest step that works, and consider how serious the breach is and whether it happened before. We give notice first unless waiting could cause harm or the law does not allow it. If we close an account without a breach on your side, we refund the unused part of a paid month.
+We may limit or suspend an account that breaks these terms. We choose the mildest step that works, and consider how serious the breach is and whether it happened before. We give notice first unless waiting could cause harm or the law does not allow it. Memberships are non-refundable, and if we close an account without a breach on your side we do not refund unused paid time except where the law requires it.
 
 ## What we are responsible for
 
@@ -360,13 +360,12 @@ Members who subscribe for their trade or profession, such as agencies, do not ha
 
 ## Refunds
 
-Outside the right of withdrawal, a month that has started is normally not refunded. We do refund:
+MAD. memberships are a non-refundable service. A month that has started is not refunded, and no credit or partial refund is given for time not used. We refund only:
 
 - a payment taken by mistake or twice
-- the unused part of the month if we close your account without a breach on your side
-- the time during which a main feature did not work through our fault, if it was more than short
+- any amount that the law requires us to refund
 
-Ask under Help within a reasonable time. A full refund ends the membership at once. Your rights under consumer law for faulty digital services stay as they are.
+Ask under Help within a reasonable time. Where a refund is due, we pay it with the same payment method. A full refund ends the membership at once. Your statutory rights, including the right of withdrawal described above and rights for faulty digital services, stay as they are.
 
 ## If a payment fails
 

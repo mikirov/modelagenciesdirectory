@@ -255,6 +255,9 @@ async function lockPlaceholderOwner(tx: Db, ownerId: string) {
 }
 
 async function grantClaimRole(tx: Db, userId: string, role: MemberRole, grantedBy: string, now: Date) {
+  const active = await tx.select({ role: userRoles.role }).from(userRoles)
+    .where(and(eq(userRoles.userId, userId), isNull(userRoles.revokedAt))).for("update");
+  if (active.some((row) => row.role !== role)) throw new DomainError("role_exists");
   await tx.insert(userRoles).values({ userId, role, grantedBy }).onConflictDoUpdate({
     target: [userRoles.userId, userRoles.role],
     set: { grantedBy, grantedAt: now, revokedAt: null },

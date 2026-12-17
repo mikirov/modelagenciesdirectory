@@ -1,4 +1,5 @@
-import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uuid, date } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { bigint, boolean, index, integer, jsonb, pgTable, primaryKey, text, timestamp, unique, uniqueIndex, uuid, date } from "drizzle-orm/pg-core";
 import * as e from "./enums";
 import { agencyProfiles } from "./profiles";
 import { files } from "./platform";
@@ -100,7 +101,7 @@ export const userRoles = pgTable("user_roles", {
   grantedBy: text("granted_by").notNull(),
   grantedAt: at("granted_at").notNull().defaultNow(),
   revokedAt: at("revoked_at"),
-}, (t) => [primaryKey({ columns: [t.userId, t.role] })]);
+}, (t) => [primaryKey({ columns: [t.userId, t.role] }), uniqueIndex("user_roles_one_active_idx").on(t.userId).where(sql`${t.revokedAt} is null`)]);
 
 export const staffRoles = pgTable("staff_roles", {
   userId: text("user_id").notNull().references(() => users.id),

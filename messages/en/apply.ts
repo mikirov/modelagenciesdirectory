@@ -30,6 +30,7 @@ const apply = {
   start: "Start application",
   continue: "Continue application",
   view: "View status",
+  openAccount: "Open your account",
   wizard: {
     step: "Step {step} of {total}",
     question: "Choose your profile",
@@ -173,6 +174,9 @@ const apply = {
     withdraw: "Withdraw application",
     withdrawTitle: "Withdraw this application?",
     withdrawBody: "We stop reviewing it. You can apply again later.",
+    discard: "Discard draft",
+    discardTitle: "Discard this draft?",
+    discardBody: "We remove the saved answers. You can start again whenever you like.",
     activate: "Activate membership",
     messages: {
       draft: "Your draft is saved. It is not with us yet.",

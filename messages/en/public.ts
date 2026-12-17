@@ -242,6 +242,7 @@ const publicPages = {
       "You pay nothing to apply. Checkout opens only after a person has approved your application.",
       "Memberships renew every month at the price shown until you cancel.",
       "When you cancel, access continues until the end of the month you have paid for.",
+      "Memberships are non-refundable except where the law requires a refund.",
       "Any tax is shown before you confirm the payment.",
       "Payments are processed by Stripe. Card numbers never reach MAD.",
       "Cancelling never removes your reviews, and never changes anyone’s reputation.",

@@ -44,9 +44,10 @@ export default async function ApplicationPage() {
       </>
     );
   }
+  const canStartAnother = actor.roles.length === 0 && rows.every((row) => ["rejected", "withdrawn"].includes(row.status));
   return (
     <>
-      <PageHeader title={t("status.title")} actions={<ButtonLink variant="secondary" href="/app/apply">{t("status.applyMore")}</ButtonLink>} />
+      <PageHeader title={t("status.title")} actions={canStartAnother ? <ButtonLink variant="secondary" href="/app/apply">{t("status.applyMore")}</ButtonLink> : undefined} />
       <div className="max-w-4xl space-y-6">
         {withEvents.map((row) => {
           const last = row.events.at(-1);
@@ -80,10 +81,15 @@ export default async function ApplicationPage() {
                 <div className="flex flex-wrap gap-3">
                   {row.status === "approved" ? <ButtonLink href="/app/membership">{t("status.activate")}</ButtonLink> : null}
                   {["draft", "info_requested"].includes(row.status) ? <ButtonLink href={`/app/apply/${row.role}`}>{row.status === "draft" ? t("continue") : t("status.respond")}</ButtonLink> : null}
-                  {["rejected", "withdrawn"].includes(row.status) ? <ButtonLink variant="secondary" href={`/app/apply/${row.role}`}>{t("status.reapply")}</ButtonLink> : null}
+                  {actor.roles.length === 0 && ["rejected", "withdrawn"].includes(row.status) ? <ButtonLink variant="secondary" href={`/app/apply/${row.role}`}>{t("status.reapply")}</ButtonLink> : null}
                   {row.status === "awaiting_guardian" ? <OpButton action="/api/v1/guardian/invitations/resend" label={t("status.resend")} /> : null}
-                  {["awaiting_guardian", "submitted", "under_review", "info_requested"].includes(row.status) ? (
-                    <OpButton action={`/api/v1/applications/${row.id}/withdraw`} label={t("status.withdraw")} variant="tertiary" confirm={{ title: t("status.withdrawTitle"), body: t("status.withdrawBody"), confirmLabel: t("status.withdraw") }} />
+                  {row.status === "draft" ? (
+                    <OpButton
+                      action={`/api/v1/applications/${row.id}/withdraw`}
+                      label={t("status.discard")}
+                      variant="tertiary"
+                      confirm={{ title: t("status.discardTitle"), body: t("status.discardBody"), confirmLabel: t("status.discard") }}
+                    />
                   ) : null}
                 </div>
                 {row.events.length > 0 ? (

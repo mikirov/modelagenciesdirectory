@@ -49,12 +49,15 @@ export default async function PublicApplyRolePage({ params }: Props) {
   ]);
   const prices = await livePrices(settings);
   const application = actor ? (await myApplications(getDb(), actor.userId)).find((item) => item.role === role) : undefined;
-  const editable = !application || EDITABLE_STATUSES.includes(application.status);
+  const hasRole = Boolean(actor?.roles.length);
+  const editable = !hasRole && (!application || EDITABLE_STATUSES.includes(application.status));
   const primary = !actor
     ? { href: `/auth?mode=sign-up&next=${encodeURIComponent(nextPath)}`, label: apply("start") }
-    : editable
-      ? { href: nextPath, label: application ? apply("continue") : apply("start") }
-      : { href: "/app/application", label: t("viewApplication") };
+    : hasRole
+      ? { href: "/app", label: apply("openAccount") }
+      : editable
+        ? { href: nextPath, label: application ? apply("continue") : apply("start") }
+        : { href: "/app/application", label: t("viewApplication") };
   const notice = MODEL_ROLES.includes(role)
     ? !settings["minors.registration_open"] || settings["minors.minimum_age"] === null
       ? apply("form.minorsClosed")

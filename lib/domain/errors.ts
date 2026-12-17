@@ -10,6 +10,8 @@ const STATUS: Partial<Record<ErrorCode, number>> = {
   invalid: 422,
   conflict: 409,
   already_exists: 409,
+  role_exists: 409,
+  application_exists: 409,
   wrong_state: 409,
   has_staff_role: 409,
   last_super_admin: 409,

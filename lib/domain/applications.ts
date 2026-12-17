@@ -111,13 +111,18 @@ export const REQUIRED_CHECKS: Record<MemberRole, VerificationKind[]> = {
 
 const FILE_FIELDS: Record<string, FilePurpose> = { identityFiles: "identity", businessFiles: "business", proofFiles: "professional_proof" };
 const EDITABLE: ApplicationStatus[] = ["draft", "info_requested", "rejected", "withdrawn"];
+const BLOCKING: ApplicationStatus[] = ["draft", "awaiting_guardian", "submitted", "under_review", "info_requested", "approved"];
+
+const ownReviewConflict = (actor: Actor, userId: string) => userId === actor.userId && !actor.staffRoles.includes("super_admin");
 
 export * from "./application-agencies";
 
 async function saveApplication(db: Database, actor: Actor, settings: Settings, body: Record<string, unknown>) {
   const role = parse(f.choice(MEMBER_ROLES), body.role);
-  if (actor.roles.includes(role)) throw new DomainError("already_exists");
-  const [existing] = await db.select().from(applications).where(and(eq(applications.userId, actor.userId), eq(applications.role, role))).limit(1);
+  if (actor.roles.length > 0) throw new DomainError("role_exists");
+  const mine = await db.select().from(applications).where(eq(applications.userId, actor.userId));
+  if (mine.some((item) => item.role !== role && BLOCKING.includes(item.status))) throw new DomainError("application_exists");
+  const existing = mine.find((item) => item.role === role);
   if (existing && !EDITABLE.includes(existing.status)) throw new DomainError("wrong_state");
   const schema = APPLICATION_SCHEMAS[role];
 
@@ -222,6 +227,9 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     }
   }
   const result = await db.transaction(async (tx) => {
+    const blocking = await tx.select({ id: applications.id }).from(applications)
+      .where(and(eq(applications.userId, actor.userId), ne(applications.role, role), inArray(applications.status, [...BLOCKING]))).limit(1);
+    if (blocking.length > 0) throw new DomainError("application_exists");
     const current = existing
       ? await lockApplication(tx, existing.id)
       : (await tx.insert(applications).values({ userId: actor.userId, role }).returning())[0]!;
@@ -304,8 +312,12 @@ async function lockApplication(db: Db, id: string) {
 async function approveApplication(db: Database, staff: Actor, id: string, agencyId: string | null, internalNote: string | null) {
   const application = await db.transaction(async (tx) => {
     const row = await lockApplication(tx, id);
-    if (row.userId === staff.userId) throw new DomainError("conflict_of_interest");
+    if (ownReviewConflict(staff, row.userId)) throw new DomainError("conflict_of_interest");
     if (row.status !== "under_review") throw new DomainError("wrong_state");
+
+    const activeRoles = await tx.select({ role: userRoles.role }).from(userRoles)
+      .where(and(eq(userRoles.userId, row.userId), isNull(userRoles.revokedAt))).for("update");
+    if (activeRoles.some((item) => item.role !== row.role)) throw new DomainError("role_exists");
 
     const checks = await tx.select().from(verificationRecords).where(eq(verificationRecords.applicationId, id));
     if (!REQUIRED_CHECKS[row.role].every((kind) => checks.some((check) => check.kind === kind && check.status === "verified"))) throw new DomainError("checks_incomplete");
@@ -522,7 +534,7 @@ export const applicationOperations = [
     method: "POST", path: "/admin/applications/:id/start", tag: "Administration", summary: "Take an application into review", auth: { staff: "applications" }, output: dto.emptyDto, input: z.object({}),
     handler: ({ db, actor, params }) => db.transaction(async (tx) => {
       const row = await lockApplication(tx, params.id!);
-      if (row.userId === actor.userId) throw new DomainError("conflict_of_interest");
+      if (ownReviewConflict(actor, row.userId)) throw new DomainError("conflict_of_interest");
       if (row.status !== "submitted") throw new DomainError("wrong_state");
       await moveApplication(tx, row, "under_review", { actorId: actor.userId, asStaff: true }, { assignedTo: actor.userId });
     }),
@@ -533,6 +545,7 @@ export const applicationOperations = [
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const current = await lockApplication(tx, params.id!);
+        if (ownReviewConflict(actor, current.userId)) throw new DomainError("conflict_of_interest");
         if (current.status !== "under_review") throw new DomainError("wrong_state");
         return moveApplication(tx, current, "info_requested", { actorId: actor.userId, asStaff: true, ...input });
       });
@@ -545,7 +558,7 @@ export const applicationOperations = [
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const current = await lockApplication(tx, params.id!);
-        if (current.userId === actor.userId) throw new DomainError("conflict_of_interest");
+        if (ownReviewConflict(actor, current.userId)) throw new DomainError("conflict_of_interest");
         if (current.status !== "under_review") throw new DomainError("wrong_state");
         const rejected = await moveApplication(tx, current, "rejected", { actorId: actor.userId, asStaff: true, ...input }, { decidedAt: new Date(), decidedBy: actor.userId, decisionReason: input.message });
         await cleanupUnclaimedCreatedAgency(tx, { id: rejected.id, userId: rejected.userId, answers: rejected.answers }, {
@@ -567,7 +580,7 @@ export const applicationOperations = [
     handler: async ({ db, actor, params, input }) => {
       const [record] = await db.select().from(verificationRecords).where(eq(verificationRecords.id, params.id!)).limit(1);
       if (!record) throw new DomainError("not_found");
-      if (record.userId === actor.userId) throw new DomainError("conflict_of_interest");
+      if (ownReviewConflict(actor, record.userId)) throw new DomainError("conflict_of_interest");
       if (input.status === "rejected" && !input.reason) throw invalidField("reason", "required");
       await db.transaction(async (tx) => {
         await tx.update(verificationRecords).set({ status: input.status, reason: input.reason, reviewedBy: actor.userId, reviewedAt: new Date() }).where(eq(verificationRecords.id, record.id));

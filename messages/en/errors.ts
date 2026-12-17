@@ -49,6 +49,8 @@ const errors = {
   // State
   conflict: "This was changed by someone else. Reload the page and try again.",
   already_exists: "This has already been submitted.",
+  role_exists: "This account already has a role. An administrator has to remove it before a different role can be added.",
+  application_exists: "You already have an application in progress. Finish or withdraw it before starting another.",
   mail_failed: "The email could not be sent. Try again in a moment.",
   wrong_state: "This is no longer possible because the status has changed. Reload the page.",
 

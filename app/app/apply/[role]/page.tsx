@@ -26,7 +26,10 @@ export default async function ApplyRolePage({ params, searchParams }: Props) {
   if (!MEMBER_ROLES.includes(role)) notFound();
   const { agency } = await searchParams;
   const db = getDb();
-  const application = (await myApplications(db, actor.userId)).find((item) => item.role === role);
+  const mine = await myApplications(db, actor.userId);
+  if (actor.roles.length > 0) redirect("/app");
+  if (mine.some((item) => item.role !== role && !["rejected", "withdrawn"].includes(item.status))) redirect("/app/application");
+  const application = mine.find((item) => item.role === role);
   if (application && !["draft", "info_requested", "rejected", "withdrawn"].includes(application.status)) redirect("/app/application");
   const createdAgencyId = role === "represented_model" && typeof application?.answers.createdAgencyId === "string"
     && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(application.answers.createdAgencyId)

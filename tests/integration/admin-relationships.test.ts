@@ -227,7 +227,8 @@ describe("creating relationships as an administrator", () => {
 
 describe("editing relationships as an administrator", () => {
   test("updates fields and status with validation, audit, notifications and target replacement", async () => {
-    const subject = await makeUser({ roles: ["represented_model", "photographer"] });
+    const subject = await makeUser({ roles: ["represented_model"] });
+    const photographerSubject = await makeUser({ roles: ["photographer"] });
     const email = await emailOf(subject);
     const agency = await makeAgency("local");
     const otherAgency = await makeAgency("local");
@@ -267,7 +268,7 @@ describe("editing relationships as an administrator", () => {
     const archivedAgency = await makeAgency("local");
     await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, archivedAgency.id));
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: archivedAgency.id, reason }))).toBe("not_found");
-    expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { role: "photographer", reason }))).toBe("relationship_direction");
+    expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: await emailOf(photographerSubject), role: "photographer", reason }))).toBe("relationship_direction");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: "nobody@example.test", reason }))).toBe("invalid:subjectEmail=bad_choice");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { agencyId: agency.id, reason }))).toBe("invalid:agencyId=own_organisation");
 
@@ -276,9 +277,9 @@ describe("editing relationships as an administrator", () => {
     await db.update(schema.professionalRelationships).set({ userId: subject }).where(eq(schema.professionalRelationships.id, second.id));
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: otherAgency.id, reason }))).toBe("already_exists");
 
-    await call(verifier, "PATCH", `/admin/relationships/${id}`, { role: "photographer", targetModelId: model.id, description: newDescription, reason });
+    await call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: await emailOf(photographerSubject), role: "photographer", targetModelId: model.id, description: newDescription, reason });
     const [switched] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, id));
-    expect(switched).toMatchObject({ role: "photographer", targetAgencyId: null, targetModelId: model.id, description: newDescription, status: "verified" });
+    expect(switched).toMatchObject({ userId: photographerSubject, role: "photographer", targetAgencyId: null, targetModelId: model.id, description: newDescription, status: "verified" });
 
     const awaitingUser = await makeUser({ roles: ["represented_model"] });
     const awaitingAgency = await makeAgency("local");

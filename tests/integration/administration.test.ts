@@ -291,10 +291,10 @@ describe("settings", () => {
 
   test("a decision is open until it has an answer", async () => {
     const open = async (key: SettingKey) => isDecisionOpen(key, (await storedSettings(db)).find((row) => row.key === key));
-    expect(await open("pricing.photographer")).toBe(true);
+    expect(await open("entitlements.photographer.browse")).toBe(true);
     expect(await open("pricing.freelance_model")).toBe(false);
-    await set("pricing.photographer", "stripe");
-    expect(await open("pricing.photographer")).toBe(false);
+    await set("entitlements.photographer.browse", true);
+    expect(await open("entitlements.photographer.browse")).toBe(false);
     await set("minors.minimum_age", "16");
     expect(await open("minors.minimum_age")).toBe(false);
     // The way the form sends an empty answer: without the field.

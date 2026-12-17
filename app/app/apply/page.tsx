@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { redirect } from "next/navigation";
 import { ApplyWizard, type ApplyWizardStrings, type ApplyWizardType } from "@/components/applications/apply-wizard";
 import { ButtonLink } from "@/components/ui/button";
 import { Badge, PageHeader } from "@/components/ui/primitives";
@@ -20,6 +21,8 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const { agency } = await searchParams;
   const [t, labels, settings, mine] = await Promise.all([getTranslations("apply"), getTranslations("labels"), getSettings(), myApplications(getDb(), actor.userId)]);
   const prices = await livePrices(settings);
+  if (actor.roles.length > 0) redirect("/app");
+  if (mine.some((item) => !["rejected", "withdrawn"].includes(item.status))) redirect("/app/application");
   const wizardStrings: ApplyWizardStrings = {
     step: t("wizard.step"), question: t("wizard.question"), intro: t("wizard.intro"),
     roleQuestion: t("wizard.roleQuestion"), roleIntro: t("wizard.roleIntro"), continue: t("wizard.continue"),

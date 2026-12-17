@@ -15,8 +15,10 @@ export type NotificationType = keyof typeof notificationMessages;
  * Notices with an email of their own. Everything else gets the neutral
  * "update" email, which the team can reword in the admin settings.
  */
-const OWN_MAIL: Partial<Record<NotificationType, "applicationReceived">> = {
+const OWN_MAIL: Partial<Record<NotificationType, "applicationReceived" | "applicationApproved" | "applicationRejected">> = {
   application_received: "applicationReceived",
+  application_approved: "applicationApproved",
+  application_rejected: "applicationRejected",
 };
 
 export interface Notice {

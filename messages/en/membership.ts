@@ -19,7 +19,7 @@ const membership = {
   activate: "Continue to payment",
   reactivate: "Subscribe again",
   termsTitle: "Before you pay",
-  terms: "The subscription renews every month at this price until you cancel. You can cancel at any time and keep access until the end of the month you paid for. Any tax is shown before you confirm. Payment is handled by Stripe, and we never see your card number.",
+  terms: "The subscription renews every month at this price until you cancel. You can cancel at any time and keep access until the end of the month you paid for. Memberships are non-refundable except where the law requires a refund. Any tax is shown before you confirm. Payment is handled by Stripe, and we never see your card number.",
   termsLink: "Subscription and refund terms",
   neutral: "Paying never changes ratings, search order or moderation. Cancelling never removes reviews.",
   confirming: "Your payment is being confirmed. This usually takes a few seconds. Reload the page to check.",

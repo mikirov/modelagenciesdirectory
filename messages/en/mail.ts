@@ -43,6 +43,16 @@ const mail = {
     body: "Thank you for applying to MAD. Your membership application has reached our reviewers. We will email you when there is news, and you can follow its progress in your account at any time.",
     action: "View your application",
   },
+  applicationApproved: {
+    subject: "There is an update on your MAD. account",
+    body: "Your membership application was approved. Open your application to activate your membership.",
+    action: "Open your application",
+  },
+  applicationRejected: {
+    subject: "There is an update on your MAD. account",
+    body: "There is a decision on your membership application. Open your application to read the reason.",
+    action: "Open your application",
+  },
   newApplication: {
     subject: "New application to review",
     body: "A {role} application was just submitted on MAD. Open it in the admin area to review it.",

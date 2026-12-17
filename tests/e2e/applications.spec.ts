@@ -1,9 +1,22 @@
 import { randomUUID } from "node:crypto";
+import { readdir, readFile } from "node:fs/promises";
 import { expect, test, type Page } from "@playwright/test";
 import { today } from "../../lib/domain/dates";
 import { grantStaff, pdf, setSetting, sql } from "./fixtures";
 import { mailLink, newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 import { onStaging } from "../staging/target";
+
+async function latestLetter(to: string) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    const names = (await readdir(".mail").catch(() => [])).filter((name) => name.includes(to)).sort().reverse();
+    for (const name of names) {
+      const mail = JSON.parse(await readFile(`.mail/${name}`, "utf8")) as { subject: string; text: string };
+      if (mail.subject === "There is an update on your MAD. account") return mail;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`No decision email to ${to}`);
+}
 
 async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Page> {
   const page = await (await newVisitor(browser)).newPage();
@@ -21,7 +34,8 @@ async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Pag
 test("freelance model: apply, answer a question, get approved", async ({ browser }) => {
   const page = await (await newVisitor(browser)).newPage();
   const name = `Freelance ${randomUUID().slice(0, 8)}`;
-  await register(page, newEmail("freelance"), name, "/app/apply");
+  const email = newEmail("freelance");
+  await register(page, email, name, "/app/apply");
   await page.getByRole("link", { name: "Start application: Freelance model" }).click();
   await page.getByRole("button", { name: "Submit application" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Check the highlighted answers" })).toBeVisible();
@@ -67,14 +81,45 @@ test("freelance model: apply, answer a question, get approved", async ({ browser
   await admin.getByRole("button", { name: "Approve" }).click();
   await admin.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
   await expect(admin.getByText("Approved").first()).toBeVisible();
+  if (!onStaging) {
+    const letter = await latestLetter(email);
+    expect(letter.text).toContain("Your membership application was approved.");
+  }
   await page.reload();
   await expect(page.getByText("You are approved. Your membership starts once you activate it.")).toBeVisible();
 });
 
-test("a member can start an application for another account type and the first stays unchanged", async ({ browser }) => {
+test("a rejected application sends a decision email", async ({ browser }) => {
+  test.skip(onStaging, "Decision emails can only be read locally.");
   const page = await (await newVisitor(browser)).newPage();
-  const email = newEmail("multi-role");
-  await register(page, email, "Synthetic Multi Role");
+  const name = `Rejected ${randomUUID().slice(0, 8)}`;
+  const email = newEmail("rejected-mail");
+  await register(page, email, name, "/app/apply/freelance_model");
+  await page.getByLabel("Professional name").fill(name);
+  await page.getByLabel("Date of birth").fill("1999-05-05");
+  await page.getByLabel("Country of residence").selectOption("BG");
+  await page.getByLabel("City of residence").fill("Sofia");
+  await page.getByLabel("Portfolio website").fill("https://portfolio.example.test");
+  await page.getByLabel("Your professional experience").fill("Synthetic experience for a rejected application.");
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page).toHaveURL(/\/app\/application/);
+
+  const admin = await staffPage(browser);
+  await admin.goto(`/admin/applications?q=${encodeURIComponent(name)}`);
+  await admin.getByRole("link", { name }).click();
+  await admin.getByRole("button", { name: "Start review" }).click();
+  await admin.getByRole("button", { name: "Reject" }).click();
+  await admin.getByRole("dialog").getByLabel("Message to the member").fill("The experience section is incomplete.");
+  await admin.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
+  await expect(admin.getByText("Rejected").first()).toBeVisible();
+  const letter = await latestLetter(email);
+  expect(letter.text).toContain("There is a decision on your membership application.");
+});
+
+test("a user can have only one application in progress and one role", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("single-role");
+  await register(page, email, "Synthetic Single Role");
   await expect(page).toHaveURL(/\/app\/apply$/);
   await page.getByRole("link", { name: "Start application: Freelance model" }).click();
   await page.getByLabel("Professional name").fill("Synthetic First Role");
@@ -86,32 +131,79 @@ test("a member can start an application for another account type and the first s
   await page.getByRole("button", { name: "Save draft" }).click();
   await expect(page.getByText("Draft saved")).toBeVisible();
 
-  const [first] = await sql`select a.id, a.role, a.status, a.answers, a.date_of_birth as "dateOfBirth", a.updated_at as "updatedAt"
-    from applications a join users u on u.id = a.user_id where u.email = ${email}`;
+  const [first] = await sql`select a.id, a.role, a.status from applications a join users u on u.id = a.user_id where u.email = ${email}`;
   if (!first) throw new Error("Expected the first application to be saved");
   expect(first).toMatchObject({ role: "freelance_model", status: "draft" });
 
-  await page.goto("/app");
-  await expect(page).toHaveURL(/\/app$/);
+  await page.goto("/app/apply");
+  await expect(page).toHaveURL(/\/app\/application$/);
+  await page.goto("/app/apply/photographer");
+  await expect(page).toHaveURL(/\/app\/application$/);
+  await expect(page.getByRole("link", { name: "Apply for another account type" })).toHaveCount(0);
+
+  const blocked = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/applications", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: "photographer", intent: "draft", professionalName: "Synthetic Second Role" }),
+    });
+    return { status: response.status, payload: await response.json() };
+  });
+  expect(blocked.status).toBe(409);
+  expect(blocked.payload.error.code).toBe("application_exists");
+  expect(await sql`select id from applications a join users u on u.id = a.user_id where u.email = ${email}`).toHaveLength(1);
+
+  await page.goto("/app/application");
+  await page.getByRole("button", { name: "Discard draft" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Discard draft" }).click();
+  await expect(page.getByText("Withdrawn", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Apply for another account type" }).click();
   await expect(page).toHaveURL(/\/app\/apply$/);
   await page.getByRole("link", { name: "Start application: Photographer" }).click();
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
-  await page.getByLabel("Professional name").fill("Synthetic Second Role");
-  await page.getByRole("button", { name: "Save draft" }).click();
-  await expect(page.getByText("Draft saved")).toBeVisible();
+});
 
-  await page.goto("/app/application");
-  await expect(page).toHaveURL(/\/app\/application$/);
-  await expect(page.getByRole("heading", { name: "Freelance model", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Photographer", exact: true })).toBeVisible();
-  await expect(page.getByText("Draft", { exact: true })).toHaveCount(2);
-  await expect(page.getByRole("link", { name: "Apply for another account type" })).toHaveAttribute("href", "/app/apply");
+test("a user with a role cannot start another application", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("has-role");
+  await register(page, email, "Synthetic Has Role");
+  await sql`insert into user_roles (user_id, role, granted_by) select id, 'freelance_model', 'browser test' from users where email = ${email}`;
+  await page.goto("/app/apply");
+  await expect(page).toHaveURL(/\/app$/);
+  await page.goto("/app/apply/photographer");
+  await expect(page).toHaveURL(/\/app$/);
+  const blocked = await page.evaluate(async () => {
+    const response = await fetch("/api/v1/applications", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ role: "photographer", intent: "draft", professionalName: "Synthetic Photographer" }),
+    });
+    return { status: response.status, payload: await response.json() };
+  });
+  expect(blocked.status).toBe(409);
+  expect(blocked.payload.error.code).toBe("role_exists");
+});
 
-  const rows = await sql`select a.id, a.role, a.status, a.answers, a.date_of_birth as "dateOfBirth", a.updated_at as "updatedAt"
-    from applications a join users u on u.id = a.user_id where u.email = ${email}`;
-  expect(rows.map((row) => row.role).sort()).toEqual(["freelance_model", "photographer"]);
-  expect(rows.find((row) => row.id === first.id)).toEqual(first);
+test("a super administrator can review and approve their own application", async ({ browser }) => {
+  const page = await staffPage(browser);
+  const name = `Super Own ${randomUUID().slice(0, 8)}`;
+  await page.goto("/app/apply/freelance_model");
+  await page.getByLabel("Professional name").fill(name);
+  await page.getByLabel("Date of birth").fill("1999-05-05");
+  await page.getByLabel("Country of residence").selectOption("BG");
+  await page.getByLabel("City of residence").fill("Sofia");
+  await page.getByLabel("Portfolio website").fill("https://portfolio.example.test");
+  await page.getByLabel("Your professional experience").fill("Synthetic experience for the super administrator application.");
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page).toHaveURL(/\/app\/application/);
+
+  await page.goto(`/admin/applications?q=${encodeURIComponent(name)}`);
+  await page.getByRole("link", { name }).click();
+  await expect(page.getByText("This is your own application", { exact: false })).toHaveCount(0);
+  await page.getByRole("button", { name: "Start review" }).click();
+  await page.getByRole("button", { name: "Verify", exact: true }).click();
+  await expect(page.getByText("Verified", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Approve" }).click();
+  await expect(page.getByText("Approved").first()).toBeVisible();
 });
 
 test("under 18: blocked when closed, then the guardian decides", async ({ browser }) => {

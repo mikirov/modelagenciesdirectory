@@ -281,10 +281,10 @@ describe("applicants under 18", () => {
       expect(application!.status).toBe("withdrawn");
     });
 
-    test("a second application with an older age does not lift the safeguards", async () => {
+    test("a second application for another role is blocked while one is in progress", async () => {
       const user = await makeUser();
       await apply(user);
-      await call(user, "POST", "/applications", model({ role: "freelance_model", dateOfBirth: "1990-01-01" }));
+      expect(await outcome(call(user, "POST", "/applications", model({ role: "freelance_model", dateOfBirth: "1990-01-01" })))).toBe("application_exists");
       expect((await actorFor(user)).isMinor).toBe(true);
     });
   });

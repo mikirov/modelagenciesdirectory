@@ -40,7 +40,7 @@ export function toBody(fields: FieldSpec[], values: Values, sendEmpty = false): 
     const value = values[field.name];
     if (field.type === "files") body[field.name] = ((value as UploadedFile[]) ?? []).map((file) => file.id);
     else if (value !== "" && value !== undefined) body[field.name] = typeof value === "string" ? value.trim() : value;
-    else if (sendEmpty && !field.required && (field.type === undefined || CLEARABLE_TEXT_TYPES.has(field.type))) body[field.name] = "";
+    else if (sendEmpty && !field.required && (field.clearable || field.type === undefined || CLEARABLE_TEXT_TYPES.has(field.type))) body[field.name] = "";
   }
   return body;
 }

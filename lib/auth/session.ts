@@ -1,8 +1,9 @@
 import "server-only";
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { getDb } from "@/lib/db";
+import { getDb, schema, type Db } from "@/lib/db";
 import { defaultSettings, loadSettings } from "@/lib/domain/settings";
 import { isConfigured } from "@/lib/env";
 import type { Actor } from "@/lib/permissions/check";
@@ -11,12 +12,20 @@ import { getAuth } from "./server";
 
 export const getSettings = cache(async () => (isConfigured() ? loadSettings(getDb()) : defaultSettings()));
 
+export async function sessionSecondFactorVerified(db: Db, sessionId: string): Promise<boolean> {
+  const [row] = await db.select({ verifiedAt: schema.sessions.secondFactorVerifiedAt }).from(schema.sessions)
+    .where(eq(schema.sessions.id, sessionId)).limit(1);
+  return row?.verifiedAt != null;
+}
+
 /** The signed-in person with current permissions, or null. One lookup per request. */
 export const getActor = cache(async (): Promise<Actor | null> => {
   if (!isConfigured()) return null;
   const session = await getAuth().api.getSession({ headers: await headers() });
   if (!session) return null;
-  return loadActor(getDb(), session.user.id, await getSettings());
+  const db = getDb();
+  const secondFactorVerified = await sessionSecondFactorVerified(db, session.session.id);
+  return loadActor(db, session.user.id, await getSettings(), { secondFactorVerified });
 });
 
 /** For pages that need an account. Sends visitors to sign in and brings them back. */

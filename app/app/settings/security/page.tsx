@@ -40,7 +40,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       <PageHeader title={s("title")} />
       <SettingsTabs current="security" />
       <div className="space-y-6">
-        {required && !actor.twoFactorEnabled ? <Notice tone="caution" title={s("required")} /> : null}
+        {required && !actor.secondFactorVerified ? <Notice tone="caution" title={s("required")} /> : null}
         <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
         <Panel title={t("security.passwordTitle")}>
           {hasPassword ? <div className="max-w-md">

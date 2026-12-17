@@ -96,7 +96,7 @@ const auth = {
     },
   },
   problems: {
-    TWO_FACTOR_REQUIRED: "Two-factor sign-in is on for this account. Use your email address, password and code.",
+    TWO_FACTOR_REQUIRED: "Two-factor sign-in is on for this account. Use your email address, password and code, or sign in with your passkey.",
     INVALID_EMAIL_OR_PASSWORD: "The email address or password is not right.",
     EMAIL_NOT_VERIFIED: "Confirm your email address first. We have just sent you a new link.",
     INVALID_EMAIL: "Enter an email address, such as name@example.com.",

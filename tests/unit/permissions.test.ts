@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { MEMBER_ROLES, STAFF_ROLES, type MemberRole } from "@/lib/domain/constants";
 import { DomainError } from "@/lib/domain/errors";
 import { defaultSettings, type Settings } from "@/lib/domain/settings";
-import { authorizeReview, canStaff, decide, STAFF_AREAS, type RelationshipFacts, type ReviewTarget, type StaffArea } from "@/lib/permissions/check";
+import { authorizeReview, authorizeStaff, canStaff, decide, STAFF_AREAS, type RelationshipFacts, type ReviewTarget, type StaffArea } from "@/lib/permissions/check";
 import { CAPABILITIES, type Capability } from "@/lib/permissions/matrix";
 import { actor } from "./helpers";
 
@@ -128,15 +128,23 @@ describe("review directions (6.3)", () => {
 });
 
 describe("staff areas", () => {
-  test("two-factor sign-in is always required", () => {
+  test("a strong session is always required", () => {
     expect(canStaff(actor({ staffRoles: ["super_admin"] }), "audit")).toBe(false);
-    expect(canStaff(actor({ staffRoles: ["super_admin"], twoFactorEnabled: true }), "audit")).toBe(true);
+    expect(canStaff(actor({ staffRoles: ["super_admin"], twoFactorEnabled: true }), "audit")).toBe(false);
+    expect(canStaff(actor({ staffRoles: ["super_admin"], twoFactorEnabled: true, secondFactorVerified: true }), "audit")).toBe(true);
+    expect(canStaff(actor({ staffRoles: ["super_admin"], twoFactorEnabled: false, secondFactorVerified: true }), "audit")).toBe(true);
+  });
+  test("authorizeStaff refuses a weak session for a staff account", () => {
+    const weak = actor({ staffRoles: ["membership_reviewer"], twoFactorEnabled: true });
+    expect(codeOf(() => authorizeStaff(weak, "applications"))).toBe("two_factor_required");
+    expect(codeOf(() => authorizeStaff({ ...weak, secondFactorVerified: true }, "applications"))).toBe("allowed");
+    expect(codeOf(() => authorizeStaff(actor({}, "represented_model"), "applications"))).toBe("staff_only");
   });
   test("members are never staff", () => {
-    for (const role of MEMBER_ROLES) expect(canStaff(actor({ twoFactorEnabled: true }, role), "applications")).toBe(false);
+    for (const role of MEMBER_ROLES) expect(canStaff(actor({ twoFactorEnabled: true, secondFactorVerified: true }, role), "applications")).toBe(false);
   });
   test("billing cannot moderate and moderators cannot see billing", () => {
-    const as = (role: (typeof STAFF_ROLES)[number], area: StaffArea) => canStaff(actor({ staffRoles: [role], twoFactorEnabled: true }), area);
+    const as = (role: (typeof STAFF_ROLES)[number], area: StaffArea) => canStaff(actor({ staffRoles: [role], twoFactorEnabled: true, secondFactorVerified: true }), area);
     expect(as("billing_admin", "moderation")).toBe(false);
     expect(as("billing_admin", "cases")).toBe(false);
     expect(as("content_moderator", "billing")).toBe(false);

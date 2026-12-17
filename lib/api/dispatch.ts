@@ -1,5 +1,6 @@
 import "server-only";
 import { getAuth } from "@/lib/auth/server";
+import { sessionSecondFactorVerified } from "@/lib/auth/session";
 import { getDb, type Database } from "@/lib/db";
 import { DomainError } from "@/lib/domain/errors";
 import { limitRate } from "@/lib/domain/rate-limit";
@@ -97,7 +98,9 @@ export async function dispatch(request: Request, segments: string[], routes: Rou
 
     const settings = await loadSettings(db);
     const session = await getAuth().api.getSession({ headers: request.headers });
-    const actor = session ? await loadActor(db, session.user.id, settings) : null;
+    const actor = session
+      ? await loadActor(db, session.user.id, settings, { secondFactorVerified: await sessionSecondFactorVerified(db, session.session.id) })
+      : null;
 
     const raw = !operation.input ? {}
       : request.method === "GET" ? Object.fromEntries(new URL(request.url).searchParams)

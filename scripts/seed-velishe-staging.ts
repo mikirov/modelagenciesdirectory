@@ -140,7 +140,7 @@ async function call<T = Record<string, unknown>>(userId: string, method: "GET" |
   if (!found) throw new Error(`No operation ${method} ${path}`);
   const current = await loadSettings(db);
   return (await execute(found.operation, {
-    db, settings: current, actor: await loadActor(db, userId, current), raw: body, params: found.params,
+    db, settings: current, actor: await loadActor(db, userId, current, { secondFactorVerified: true }), raw: body, params: found.params,
     request: new Request("http://localhost/api/v1", { headers: { "x-forwarded-for": "127.0.0.1" } }),
   })) as T;
 }

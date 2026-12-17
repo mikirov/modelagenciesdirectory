@@ -59,6 +59,7 @@ const errors = {
   guardian_email_mismatch: "Sign in with the email address the invitation was sent to.",
   guardian_is_minor: "A guardian has to be an adult.",
   invite_expired: "This invitation has expired. Ask for a new one.",
+  invite_used: "This invitation has already been used.",
   consent_required: "Both required consents are needed before the application can go ahead.",
   checks_incomplete: "Every required check has to be marked as verified before approval.",
   guardian_unverified: "The guardian has to be verified before this application can be approved.",

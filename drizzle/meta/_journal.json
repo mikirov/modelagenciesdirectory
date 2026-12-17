@@ -57,6 +57,13 @@
       "when": 1797498521937,
       "tag": "0007_profile_claims",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797506033816,
+      "tag": "0008_mixed_dragon_man",
+      "breakpoints": true
     }
   ]
 }

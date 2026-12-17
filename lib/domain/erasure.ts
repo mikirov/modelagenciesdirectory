@@ -13,6 +13,7 @@ import { memberText } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
 import { loadActor } from "@/lib/permissions/load-actor";
+import { cleanupUnclaimedCreatedAgency } from "./application-agencies";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
 import { ERASED_DOMAIN, isErased } from "./constants";
@@ -144,6 +145,14 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
       .where(and(eq(professionalRelationships.userId, userId), inArray(professionalRelationships.status, ["awaiting_guardian", "pending", "info_requested"])));
     await closeReports(tx, userId, staff.userId, { removed, closed, now });
 
+    // Applications keep their role, dates and outcome; answers are cleared later. Clean up created agencies before files are chosen.
+    for (const application of await tx.select().from(applications).where(and(eq(applications.userId, userId), inArray(applications.status, ["draft", "awaiting_guardian", "submitted", "under_review", "info_requested"])))) {
+      await moveApplication(tx, application, "withdrawn", by);
+      await cleanupUnclaimedCreatedAgency(tx, { id: application.id, userId: application.userId, answers: application.answers }, {
+        actorId: staff.userId, asStaff: true, reason: "account erased",
+      });
+    }
+
     // Which files can go has to be known before the records that point to them change.
     const held = await filesInOpenCases(tx, userId);
     const guardianLinks = await tx.select({ id: guardianRelationships.id }).from(guardianRelationships).where(eq(guardianRelationships.minorUserId, userId));
@@ -163,10 +172,6 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
     await tx.delete(brandClientProfiles).where(eq(brandClientProfiles.userId, userId));
     await leaveAgencies(tx, userId, { removed, closed, now, staffId: staff.userId });
 
-    // Applications keep their role, dates and outcome. The answers go.
-    for (const application of await tx.select().from(applications).where(and(eq(applications.userId, userId), inArray(applications.status, ["draft", "awaiting_guardian", "submitted", "under_review", "info_requested"])))) {
-      await moveApplication(tx, application, "withdrawn", by);
-    }
     const mine = await tx.update(applications).set({ answers: {}, dateOfBirth: null, profileImageFileId: null, decisionReason: null, updatedAt: now }).where(eq(applications.userId, userId)).returning({ id: applications.id });
     if (mine.length) await tx.update(applicationEvents).set({ message: null, internalNote: null }).where(inArray(applicationEvents.applicationId, mine.map((item) => item.id)));
     await tx.update(verificationRecords).set({ reason: null }).where(eq(verificationRecords.userId, userId));
@@ -232,7 +237,10 @@ async function leaveAgencies(tx: Transaction, userId: string, text: { removed: s
 
 /** The person's uploads, without logos an agency still uses. */
 async function filesOf(db: Db, userId: string): Promise<string[]> {
-  const rows = await db.select({ id: files.id }).from(files).where(and(eq(files.ownerId, userId), isNull(files.deletedAt), notExists(db.select({ id: agencyProfiles.id }).from(agencyProfiles).where(eq(agencyProfiles.logoFileId, files.id)))));
+  const rows = await db.select({ id: files.id }).from(files).where(and(
+    eq(files.ownerId, userId), isNull(files.deletedAt),
+    notExists(db.select({ id: agencyProfiles.id }).from(agencyProfiles).where(and(eq(agencyProfiles.logoFileId, files.id), isNull(agencyProfiles.archivedAt)))),
+  ));
   return rows.map((row) => row.id);
 }
 

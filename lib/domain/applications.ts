@@ -8,12 +8,13 @@ import { parse } from "@/lib/api/parse";
 import type { Database, Db } from "@/lib/db";
 import {
   agencyPrivate, agencyProfiles, agencyRepresentatives, applicationEvents, applications, brandClientProfiles, files,
-  guardianRelationships, modelPrivate, modelProfiles, photographerProfiles, userRoles, users, verificationDocuments, verificationRecords,
+  guardianRelationships, modelPrivate, modelProfiles, photographerProfiles, professionalRelationships, userRoles, users, verificationDocuments, verificationRecords,
 } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/env";
 import { adminText, labelText, mailText } from "@/lib/i18n/translate";
 import { isUndeliverable, sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
+import { cleanupUnclaimedCreatedAgency, createUnclaimedAgencyFromApplication, createdAgencyIdFromAnswers, NEW_AGENCY_KINDS, MOTHER_AGENCY_SOURCES, representedAgencyIdFromAnswers } from "./application-agencies";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
 import { ADULT_AGE, AGENCY_ROLES, MARKETS, MEMBER_ROLES, MODEL_ROLES, type ApplicationStatus, type FilePurpose, type MemberRole } from "./constants";
@@ -45,13 +46,46 @@ const agency = {
   logo: f.singleFile,
 };
 
+const optionalTrimmed = (max: number) => z.string().trim().max(max, f.code("too_long")).optional().transform((v) => v || null);
+const optionalPlain = z.string().trim().optional().transform((v) => v || null);
+const optionalUrl = z.preprocess((value) => (value === null ? undefined : value), f.optionalUrl);
+const representedLegacyFields = z.object({ motherAgencyName: f.text(120), motherAgencyCountry: f.country });
+const representedExistingFields = z.object({ motherAgencyId: z.uuid(f.code("bad_choice")) });
+const representedNewFields = z.object({
+  newAgencyName: f.text(120), newAgencyKind: f.choice(NEW_AGENCY_KINDS), newAgencyCountry: f.country, newAgencyCity: f.text(80),
+});
+const representedModel = z.object({
+  ...model,
+  motherAgencySource: z.enum(MOTHER_AGENCY_SOURCES, { error: f.code("bad_choice") }).optional(),
+  motherAgencyId: optionalTrimmed(64),
+  motherAgencyName: optionalTrimmed(120),
+  motherAgencyCountry: optionalPlain,
+  newAgencyName: optionalTrimmed(120),
+  newAgencyKind: optionalPlain,
+  newAgencyCountry: optionalPlain,
+  newAgencyCity: optionalTrimmed(80),
+  newAgencyWebsite: optionalUrl,
+  newAgencyInstagram: optionalUrl,
+  newAgencyLogo: f.singleFile,
+  representedSince: f.pastDate,
+  identityFiles: f.requiredFiles, proofFiles: f.requiredFiles,
+}).superRefine((value, ctx) => {
+  if (!value.motherAgencySource && !value.motherAgencyName && !value.motherAgencyCountry) {
+    ctx.addIssue({ code: "custom", path: ["motherAgencySource"], message: f.code("required") });
+    return;
+  }
+  const fields = value.motherAgencySource === "existing" ? representedExistingFields
+    : value.motherAgencySource === "new" ? representedNewFields : representedLegacyFields;
+  const result = fields.safeParse(value);
+  if (!result.success) {
+    for (const issue of result.error.issues) ctx.addIssue({ code: "custom", path: issue.path, message: issue.message });
+  }
+});
+
 /** What each account type is asked. Only what its review needs. */
 export const APPLICATION_SCHEMAS = {
   freelance_model: z.object({ ...model, identityFiles: f.files.default([]) }),
-  represented_model: z.object({
-    ...model, motherAgencyName: f.text(120), motherAgencyCountry: f.country, representedSince: f.pastDate,
-    identityFiles: f.requiredFiles, proofFiles: f.requiredFiles,
-  }),
+  represented_model: representedModel,
   mother_agency: z.object(agency),
   local_agency: z.object(agency),
   photographer: z.object({
@@ -78,6 +112,8 @@ export const REQUIRED_CHECKS: Record<MemberRole, VerificationKind[]> = {
 const FILE_FIELDS: Record<string, FilePurpose> = { identityFiles: "identity", businessFiles: "business", proofFiles: "professional_proof" };
 const EDITABLE: ApplicationStatus[] = ["draft", "info_requested", "rejected", "withdrawn"];
 
+export * from "./application-agencies";
+
 async function saveApplication(db: Database, actor: Actor, settings: Settings, body: Record<string, unknown>) {
   const role = parse(f.choice(MEMBER_ROLES), body.role);
   if (actor.roles.includes(role)) throw new DomainError("already_exists");
@@ -89,6 +125,7 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     // Drafts keep only known questions, as short plain values.
     const known = Object.keys(schema.shape);
     const answers = Object.fromEntries(Object.entries(body).filter(([key, value]) => known.includes(key) && JSON.stringify(value).length < 4000));
+    if (existing && typeof existing.answers.createdAgencyId === "string") answers.createdAgencyId = existing.answers.createdAgencyId;
     const { dateOfBirth, ...rest } = answers;
     const birth = f.pastDate.safeParse(dateOfBirth);
     const values = { answers: rest, dateOfBirth: birth.success ? birth.data : (existing?.dateOfBirth ?? null), updatedAt: new Date() };
@@ -121,6 +158,30 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     if (!listing) throw invalidField("existingAgencyId", "bad_choice");
   }
 
+  type RepresentedChoice =
+    | { source: "existing"; id: string; name: string; country: string }
+    | { source: "new"; logoFileId: string | null }
+    | { source: "legacy" };
+  let represented: RepresentedChoice | null = null;
+  if (role === "represented_model") {
+    if (input.motherAgencySource === "existing") {
+      const parsed = z.uuid().safeParse(input.motherAgencyId);
+      if (!parsed.success) throw invalidField("motherAgencyId", "bad_choice");
+      const [listing] = await db.select({ id: agencyProfiles.id, name: agencyProfiles.name, country: agencyProfiles.country }).from(agencyProfiles)
+        .where(and(eq(agencyProfiles.id, parsed.data), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).limit(1);
+      if (!listing) throw invalidField("motherAgencyId", "bad_choice");
+      represented = { source: "existing", ...listing };
+    } else if (input.motherAgencySource === "new") {
+      const countries = settings["launch.countries"];
+      if (countries && !countries.includes(String(input.newAgencyCountry))) throw invalidField("newAgencyCountry", "country_closed");
+      const logoIds = (input.newAgencyLogo as string[] | undefined) ?? [];
+      const logo = logoIds.length ? (await ownFiles(db, actor.userId, logoIds, "agency_logo", "newAgencyLogo"))[0]! : null;
+      represented = { source: "new", logoFileId: logo?.id ?? null };
+    } else {
+      represented = { source: "legacy" };
+    }
+  }
+
   const documents: string[] = [];
   for (const [field, purpose] of Object.entries(FILE_FIELDS)) {
     const ids = (input[field] as string[] | undefined) ?? [];
@@ -133,20 +194,70 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
   const uploaded = pictureIds.length ? (await ownFiles(db, actor.userId, pictureIds, picturePurpose, pictureField))[0]! : null;
   const picture = uploaded?.id ?? existing?.profileImageFileId ?? null;
 
-  const { dateOfBirth: _birth, existingAgencyId, guardianName: _n, guardianEmail: _e, guardianRelationship: _r, profileImage: _picture, logo: _logo, ...answers } = input;
+  const {
+    dateOfBirth: _birth, existingAgencyId, guardianName: _n, guardianEmail: _e, guardianRelationship: _r, profileImage: _picture, logo: _logo,
+    motherAgencySource: _source, motherAgencyId: _motherAgencyId, motherAgencyName, motherAgencyCountry,
+    newAgencyName, newAgencyKind, newAgencyCountry, newAgencyCity, newAgencyWebsite, newAgencyInstagram, newAgencyLogo: _newAgencyLogo,
+    ...baseAnswers
+  } = input;
+  let answers: Record<string, unknown> = { ...baseAnswers };
+  if (represented) {
+    if (represented.source === "existing") {
+      answers = {
+        ...answers, motherAgencySource: "existing", motherAgencyId: represented.id,
+        motherAgencyName: represented.name, motherAgencyCountry: represented.country,
+      };
+    } else if (represented.source === "new") {
+      answers = {
+        ...answers, motherAgencySource: "new",
+        newAgencyName: String(newAgencyName), newAgencyKind: String(newAgencyKind), newAgencyCountry: String(newAgencyCountry),
+        newAgencyCity: String(newAgencyCity),
+        newAgencyWebsite: typeof newAgencyWebsite === "string" ? newAgencyWebsite : null,
+        newAgencyInstagram: typeof newAgencyInstagram === "string" ? newAgencyInstagram : null,
+        newAgencyLogo: represented.logoFileId ? [represented.logoFileId] : [],
+        motherAgencyName: String(newAgencyName), motherAgencyCountry: String(newAgencyCountry),
+      };
+    } else {
+      answers = { ...answers, motherAgencyName: String(motherAgencyName), motherAgencyCountry: String(motherAgencyCountry) };
+    }
+  }
   const result = await db.transaction(async (tx) => {
-    const current = existing ?? (await tx.insert(applications).values({ userId: actor.userId, role }).returning())[0]!;
+    const current = existing
+      ? await lockApplication(tx, existing.id)
+      : (await tx.insert(applications).values({ userId: actor.userId, role }).returning())[0]!;
+    if (existing && !EDITABLE.includes(current.status)) throw new DomainError("wrong_state");
     const [relationship] = isMinor
       ? await tx.select().from(guardianRelationships)
           .where(and(eq(guardianRelationships.minorUserId, actor.userId), inArray(guardianRelationships.status, ["consented", "verified"]))).limit(1)
       : [];
     const to: ApplicationStatus = isMinor && !relationship ? "awaiting_guardian" : "submitted";
+    const previousCreatedAgencyId = createdAgencyIdFromAnswers(current.answers);
+    let storedAnswers = answers;
+    if (represented) {
+      if (represented.source === "existing" && represented.id === previousCreatedAgencyId) {
+        throw invalidField("motherAgencyId", "bad_choice");
+      }
+      if (to === "submitted" && represented.source === "new") {
+        const created = await createUnclaimedAgencyFromApplication(tx, {
+          id: current.id, userId: current.userId, answers,
+        }, {
+          previousCreatedAgencyId, actorId: actor.userId, details: { via: "application_submit" },
+        });
+        storedAnswers = created.answers;
+      } else if (previousCreatedAgencyId) {
+        await cleanupUnclaimedCreatedAgency(tx, { id: current.id, userId: current.userId, answers: current.answers }, {
+          actorId: actor.userId,
+          reason: represented.source === "existing" ? "application agency changed" : "application submitted without new agency",
+        });
+      }
+    }
+    const wasUpdated = Boolean(current.submittedAt);
     const row = await moveApplication(tx, current, to, {
       actorId: actor.userId,
       // Reviewers should notice when an age changes between versions.
-      internalNote: existing?.dateOfBirth && existing.dateOfBirth !== dateOfBirth ? adminText("applications.birthChanged") : null,
+      internalNote: current.dateOfBirth && current.dateOfBirth !== dateOfBirth ? adminText("applications.birthChanged") : null,
     }, {
-      answers, dateOfBirth, existingAgencyId: (existingAgencyId as string | null) ?? null, submittedAt: new Date(), decidedAt: null, decidedBy: null, decisionReason: null,
+      answers: storedAnswers, dateOfBirth, existingAgencyId: (existingAgencyId as string | null) ?? null, submittedAt: new Date(), decidedAt: null, decidedBy: null, decisionReason: null,
       profileImageFileId: picture,
     });
     await tx.delete(verificationDocuments).where(eq(verificationDocuments.applicationId, row.id));
@@ -157,12 +268,12 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
         .onConflictDoUpdate({ target: [verificationRecords.applicationId, verificationRecords.kind], set: { status: "pending", reason: null, reviewedBy: null, reviewedAt: null } });
     }
     const invitation = guardian && !relationship ? await inviteGuardian(tx, actor, guardian) : null;
-    return { row, invitation };
+    return { row, invitation, wasUpdated };
   });
 
   await result.invitation?.send();
   await notify(db, { userId: actor.userId, type: "application_received", href: "/app/application" });
-  await alertTeam(result.row.id, role, Boolean(existing?.submittedAt), actor.email);
+  await alertTeam(result.row.id, role, result.wasUpdated, actor.email);
   return { id: result.row.id, status: result.row.status };
 }
 
@@ -219,17 +330,68 @@ async function approveApplication(db: Database, staff: Actor, id: string, agency
       }
     }
 
-    await moveApplication(tx, row, "approved", { actorId: staff.userId, asStaff: true, internalNote }, { decidedAt: new Date(), decidedBy: staff.userId });
+    let motherAgencyId: string | null = null;
+    if (row.role === "represented_model") {
+      const resolved = representedAgencyIdFromAnswers(row.answers);
+      if (resolved) {
+        const parsed = z.uuid().safeParse(resolved);
+        if (!parsed.success) throw new DomainError("not_found");
+        const [agency] = await tx.select({ id: agencyProfiles.id, listed: agencyProfiles.listed, archivedAt: agencyProfiles.archivedAt })
+          .from(agencyProfiles).where(eq(agencyProfiles.id, parsed.data)).for("update").limit(1);
+        if (!agency) throw new DomainError("not_found");
+        if (!agency.listed || agency.archivedAt) throw new DomainError("wrong_state");
+        motherAgencyId = agency.id;
+      }
+    }
+
+    const now = new Date();
+    await moveApplication(tx, row, "approved", { actorId: staff.userId, asStaff: true, internalNote }, { decidedAt: now, decidedBy: staff.userId });
     await tx.insert(userRoles).values({ userId: row.userId, role: row.role, grantedBy: staff.userId })
-      .onConflictDoUpdate({ target: [userRoles.userId, userRoles.role], set: { revokedAt: null, grantedBy: staff.userId, grantedAt: new Date() } });
-    await createProfile(tx, row, targetAgencyId);
+      .onConflictDoUpdate({ target: [userRoles.userId, userRoles.role], set: { revokedAt: null, grantedBy: staff.userId, grantedAt: now } });
+    await createProfile(tx, row, targetAgencyId, motherAgencyId);
+    if (motherAgencyId) await ensureRepresentedRelationship(tx, row, staff, motherAgencyId);
     return row;
   });
   await notify(db, { userId: application.userId, type: "application_approved", href: "/app/membership" });
 }
 
+async function ensureRepresentedRelationship(
+  tx: Db, application: typeof applications.$inferSelect, staff: Actor, agencyId: string,
+): Promise<void> {
+  const representedSince = typeof application.answers.representedSince === "string" ? application.answers.representedSince : today();
+  const rows = await tx.select().from(professionalRelationships).where(and(
+    eq(professionalRelationships.userId, application.userId),
+    eq(professionalRelationships.role, "represented_model"),
+    eq(professionalRelationships.targetAgencyId, agencyId),
+    isNull(professionalRelationships.archivedAt),
+  )).orderBy(asc(professionalRelationships.createdAt), asc(professionalRelationships.id)).for("update");
+  if (rows.some((row) => row.status === "verified")) return;
+  const now = new Date();
+  const open = rows.find((row) => ["awaiting_guardian", "pending", "info_requested"].includes(row.status));
+  if (open) {
+    await tx.update(professionalRelationships).set({
+      status: "verified", startedOn: representedSince, decidedBy: staff.userId, decidedAt: now,
+    }).where(eq(professionalRelationships.id, open.id));
+    await audit(tx, {
+      actorId: staff.userId, asStaff: true, action: "relationship.update", entityType: "relationship", entityId: open.id,
+      details: { status: "verified", targetType: "agency", applicationId: application.id, agencyId },
+    });
+    return;
+  }
+  const [inserted] = await tx.insert(professionalRelationships).values({
+    userId: application.userId, role: "represented_model", agencyId: null, targetAgencyId: agencyId, targetModelId: null,
+    kind: "representation", startedOn: representedSince, endedOn: null,
+    description: "Representation confirmed through an approved represented-model application.",
+    status: "verified", decidedBy: staff.userId, decidedAt: now,
+  }).returning({ id: professionalRelationships.id });
+  await audit(tx, {
+    actorId: staff.userId, asStaff: true, action: "relationship.create", entityType: "relationship", entityId: inserted!.id,
+    details: { status: "verified", role: "represented_model", kind: "representation", targetType: "agency", applicationId: application.id, agencyId },
+  });
+}
+
 /** Copies approved answers into the profile. Private answers go to the private tables. */
-async function createProfile(db: Db, application: typeof applications.$inferSelect, existingAgencyId: string | null) {
+async function createProfile(db: Db, application: typeof applications.$inferSelect, existingAgencyId: string | null, motherAgencyId: string | null) {
   const a = application.answers as Record<string, string & string[]>;
   const { userId, role } = application;
 
@@ -237,11 +399,15 @@ async function createProfile(db: Db, application: typeof applications.$inferSele
     const [profile] = await db.insert(modelProfiles).values({
       userId, slug: uniqueSlug(a.professionalName!), professionalName: a.professionalName!, country: a.country!, city: a.city ?? null,
       experience: a.experience ?? "", portfolioUrl: a.portfolioUrl ?? null, instagramUrl: a.instagramUrl ?? null,
-      profileImageFileId: application.profileImageFileId,
+      motherAgencyId, profileImageFileId: application.profileImageFileId,
       visibility: application.dateOfBirth && ageOn(application.dateOfBirth, today()) < ADULT_AGE ? "private" : "members",
     }).onConflictDoUpdate({
       target: modelProfiles.userId,
-      set: { updatedAt: new Date(), ...(application.profileImageFileId ? { profileImageFileId: application.profileImageFileId } : {}) },
+      set: {
+        updatedAt: new Date(),
+        ...(application.profileImageFileId ? { profileImageFileId: application.profileImageFileId } : {}),
+        ...(motherAgencyId ? { motherAgencyId } : {}),
+      },
     }).returning({ id: modelProfiles.id });
     await db.insert(modelPrivate).values({ modelProfileId: profile!.id, dateOfBirth: application.dateOfBirth! }).onConflictDoNothing();
     return;
@@ -347,6 +513,9 @@ export const applicationOperations = [
       if (row.userId !== actor.userId) throw new DomainError("not_found");
       if (["approved", "rejected", "withdrawn"].includes(row.status)) throw new DomainError("wrong_state");
       await moveApplication(tx, row, "withdrawn", { actorId: actor.userId });
+      await cleanupUnclaimedCreatedAgency(tx, { id: row.id, userId: row.userId, answers: row.answers }, {
+        actorId: actor.userId, reason: "application withdrawn",
+      });
     }),
   }),
   op({
@@ -378,7 +547,11 @@ export const applicationOperations = [
         const current = await lockApplication(tx, params.id!);
         if (current.userId === actor.userId) throw new DomainError("conflict_of_interest");
         if (current.status !== "under_review") throw new DomainError("wrong_state");
-        return moveApplication(tx, current, "rejected", { actorId: actor.userId, asStaff: true, ...input }, { decidedAt: new Date(), decidedBy: actor.userId, decisionReason: input.message });
+        const rejected = await moveApplication(tx, current, "rejected", { actorId: actor.userId, asStaff: true, ...input }, { decidedAt: new Date(), decidedBy: actor.userId, decisionReason: input.message });
+        await cleanupUnclaimedCreatedAgency(tx, { id: rejected.id, userId: rejected.userId, answers: rejected.answers }, {
+          actorId: actor.userId, asStaff: true, reason: "application rejected",
+        });
+        return rejected;
       });
       await notify(db, { userId: row.userId, type: "application_rejected", href: "/app/application" });
     },

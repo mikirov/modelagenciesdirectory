@@ -8,7 +8,7 @@ import { Badge, Details, EmptyState, Notice, PageHeader, Panel } from "@/compone
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb, schema } from "@/lib/db";
 import { PROFILE_CLAIM_TARGET_TYPES } from "@/lib/db/schema/claims";
-import { adminProfileClaims, isClaimableTarget, PROFILE_CLAIMS_PER_PAGE } from "@/lib/domain/profile-claims";
+import { adminProfileClaims, isApprovableTarget, PROFILE_CLAIMS_PER_PAGE } from "@/lib/domain/profile-claims";
 import { dateFormat } from "@/lib/i18n/format";
 import { one, oneOf, pageOf, type Query } from "@/lib/ui/query";
 import { toneOf } from "@/lib/ui/tones";
@@ -61,7 +61,7 @@ export default async function ClaimsPage({ searchParams }: { searchParams: Promi
               {profileClaims.rows.map((row) => {
                 const targetName = row.target?.displayName ?? row.targetId;
                 const targetLink = row.target?.link ?? null;
-                const eligible = row.target !== null && isClaimableTarget(row.target);
+                const eligible = row.target !== null && isApprovableTarget(row.target);
                 const own = row.claimantId === actor.userId;
                 const pending = row.status === "pending";
                 return (
@@ -73,6 +73,7 @@ export default async function ClaimsPage({ searchParams }: { searchParams: Promi
                         { label: t("claims.claimant"), value: `${row.claimantName}, ${row.claimantEmail}` },
                         { label: t("claims.status"), value: <Badge tone={toneOf(row.status)}>{t(`claims.statuses.${claimStatusKey(row.status)}`)}</Badge> },
                         { label: common("submitted"), value: format.dateTime(row.createdAt) },
+                        row.position ? { label: t("claims.position"), value: row.position } : null,
                         { label: t("claims.statement"), value: <span className="whitespace-pre-line">{row.statement}</span> },
                         {
                           label: t("claims.evidence"),

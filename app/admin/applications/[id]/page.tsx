@@ -1,3 +1,4 @@
+import { eq } from "drizzle-orm";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -6,7 +7,7 @@ import { OpButton } from "@/components/form/op-button";
 import type { FieldSpec } from "@/components/form/types";
 import { Badge, Chip, Details, Notice, PageHeader, Panel, Timeline } from "@/components/ui/primitives";
 import { requireStaff } from "@/lib/auth/staff";
-import { getDb } from "@/lib/db";
+import { getDb, schema } from "@/lib/db";
 import { applicationDetail } from "@/lib/domain/applications";
 import { ADULT_AGE, AGENCY_ROLES, type JobCategory } from "@/lib/domain/constants";
 import { countryName } from "@/lib/domain/countries";
@@ -19,15 +20,24 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
   const actor = await requireStaff("applications");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const detail = await applicationDetail(getDb(), id);
+  const db = getDb();
+  const detail = await applicationDetail(db, id);
   if (!detail) notFound();
   const [t, labels, form, format] = await Promise.all([getTranslations("admin"), getTranslations("labels"), getTranslations("apply.form"), dateFormat(actor)]);
   const { application, checks, documents, guardians, events } = detail;
+  const hasAgencySnapshot = typeof application.answers.motherAgencyName === "string" || typeof application.answers.newAgencyName === "string";
+  const selectedId = typeof application.answers.motherAgencyId === "string" && /^[0-9a-f-]{36}$/i.test(application.answers.motherAgencyId) ? application.answers.motherAgencyId : null;
+  const selectedAgencyName = application.role === "represented_model" && !hasAgencySnapshot && selectedId
+    ? (await db.select({ name: schema.agencyProfiles.name }).from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, selectedId)).limit(1))[0]?.name ?? null
+    : null;
   const isMinor = application.dateOfBirth ? ageOn(application.dateOfBirth, today()) < ADULT_AGE : false;
   const own = application.userId === actor.userId;
   const path = `/api/v1/admin/applications/${id}`;
 
+  const hiddenAnswers = new Set(["motherAgencyId", "createdAgencyId", "newAgencyLogo"]);
   const show = (key: string, value: unknown): string => {
+    if (key === "motherAgencySource") return form(value === "existing" ? "motherAgencySourceExisting" : "motherAgencySourceNew");
+    if (key === "newAgencyKind") return labels(`agencyKind.${value as "local" | "mother"}`);
     if (Array.isArray(value)) return value.map((item) => labels(`job.${item as JobCategory}`)).join(", ");
     if (/country/i.test(key)) return countryName(String(value));
     if (key === "representedSince") return format.day(String(value));
@@ -80,7 +90,8 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
                 items={[
                   { label: t("common.searchHelp"), value: `${detail.name}, ${detail.email}` },
                   application.dateOfBirth && { label: form("dateOfBirth"), value: `${format.day(application.dateOfBirth)} (${t("applications.age", { age: ageOn(application.dateOfBirth, today()) })})` },
-                  ...Object.entries(application.answers).filter(([key]) => !key.endsWith("Files")).map(([key, value]) => ({
+                  selectedAgencyName && { label: t("applications.agency"), value: selectedAgencyName },
+                  ...Object.entries(application.answers).filter(([key]) => !key.endsWith("Files") && !hiddenAnswers.has(key)).map(([key, value]) => ({
                     label: title(key),
                     value: typeof value === "string" && value.startsWith("https://")
                       ? <a className="link" href={value} target="_blank" rel="noopener noreferrer nofollow">{value}</a>

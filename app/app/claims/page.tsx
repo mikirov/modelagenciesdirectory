@@ -41,6 +41,7 @@ export default async function ProfileClaimsPage() {
                 { label: t("claims.type"), value: t(`claims.targetTypes.${claim.targetType}`) },
                 { label: t("claims.status"), value: <Badge tone={toneOf(claim.status)}>{t(`claims.statuses.${claimStatusKey(claim.status)}`)}</Badge> },
                 { label: t("claims.submitted"), value: format.dateTime(claim.createdAt) },
+                claim.position ? { label: t("claims.position"), value: claim.position } : null,
                 { label: t("claims.statement"), value: <span className="whitespace-pre-line">{claim.statement}</span> },
                 claim.reason ? { label: t("claims.reason"), value: <span className="whitespace-pre-line">{claim.reason}</span> } : null,
               ]} />

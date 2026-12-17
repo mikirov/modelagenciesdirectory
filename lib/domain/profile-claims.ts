@@ -7,7 +7,7 @@ import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import {
-  accounts, agencyClaims, agencyProfiles, agencyRepresentatives, agencyReviews, applications, brandClientProfiles, campaignRecords, files,
+  accounts, agencyClaims, agencyInvites, agencyProfiles, agencyRepresentatives, agencyReviews, applications, brandClientProfiles, campaignRecords, files,
   memberships, modelPrivate, modelProfiles, modelReviews, photographerProfiles, profileClaimDocuments, profileClaims,
   professionalRelationships, reviewAppeals, reviewDisputes, reviewEvidence, reviewResponses, sessions, subscriptionRecords, userRoles, users,
 } from "@/lib/db/schema";
@@ -64,11 +64,28 @@ export interface ClaimTarget {
   ownerIsPlaceholder: boolean;
   archived: boolean;
   claimable: boolean;
+  inviteOnly: boolean;
   slug?: string | null;
   agencyKind?: "mother" | "local";
 }
 
-export const isClaimableTarget = (target: ClaimTarget): boolean => !target.archived && target.claimable && target.ownerIsPlaceholder;
+export const isClaimableTarget = (target: ClaimTarget): boolean => !target.archived && target.claimable && target.ownerIsPlaceholder && !target.inviteOnly;
+export const isApprovableTarget = (target: ClaimTarget): boolean => !target.archived && target.claimable && target.ownerIsPlaceholder;
+
+export async function isAgencyInviteOnly(db: Db, agencyId: string): Promise<boolean> {
+  if (!UUID_PATTERN.test(agencyId)) return false;
+  const [invite] = await db.select({ id: agencyInvites.id }).from(agencyInvites).where(eq(agencyInvites.agencyId, agencyId)).limit(1);
+  return Boolean(invite);
+}
+
+export async function isOwnApplicationAgency(db: Db, agencyId: string, userId: string): Promise<boolean> {
+  if (!UUID_PATTERN.test(agencyId)) return false;
+  const [row] = await db.select({ id: applications.id }).from(applications).where(and(
+    eq(applications.userId, userId),
+    sql`${applications.answers}->>'createdAgencyId' = ${agencyId}`,
+  )).limit(1);
+  return Boolean(row);
+}
 
 async function activeAgencyOwners(db: Db, agencyId: string) {
   const representatives = await db.select({ userId: agencyRepresentatives.userId }).from(agencyRepresentatives)
@@ -91,7 +108,7 @@ export async function resolveClaimTarget(db: Db, targetType: ProfileClaimTargetT
     return {
       type: "model", id: row.id, key: row.id, displayName: row.professionalName, link: `/models/${row.slug}`,
       ownerUserId: row.ownerId, ownerUserIds: [row.ownerId], ownerIsPlaceholder: await placeholderUser(db, { id: row.ownerId, email: row.ownerEmail }),
-      archived: row.archivedAt !== null, claimable: row.claimable, slug: row.slug,
+      archived: row.archivedAt !== null, claimable: row.claimable, inviteOnly: false, slug: row.slug,
     };
   }
   if (targetType === "photographer") {
@@ -103,7 +120,7 @@ export async function resolveClaimTarget(db: Db, targetType: ProfileClaimTargetT
     return {
       type: "photographer", id: row.userId, key: row.userId, displayName: row.professionalName, link: `/photographers/${row.userId}`,
       ownerUserId: row.userId, ownerUserIds: [row.userId], ownerIsPlaceholder: await placeholderUser(db, { id: row.userId, email: row.ownerEmail }),
-      archived: row.archivedAt !== null, claimable: row.claimable,
+      archived: row.archivedAt !== null, claimable: row.claimable, inviteOnly: false,
     };
   }
   if (targetType === "brand") {
@@ -115,7 +132,7 @@ export async function resolveClaimTarget(db: Db, targetType: ProfileClaimTargetT
     return {
       type: "brand", id: row.userId, key: row.userId, displayName: row.companyName, link: `/brands/${row.userId}`,
       ownerUserId: row.userId, ownerUserIds: [row.userId], ownerIsPlaceholder: await placeholderUser(db, { id: row.userId, email: row.ownerEmail }),
-      archived: row.archivedAt !== null, claimable: row.claimable,
+      archived: row.archivedAt !== null, claimable: row.claimable, inviteOnly: false,
     };
   }
   if (targetType === "agency") {
@@ -125,11 +142,14 @@ export async function resolveClaimTarget(db: Db, targetType: ProfileClaimTargetT
       archivedAt: agencyProfiles.archivedAt, claimable: agencyProfiles.claimable,
     }).from(agencyProfiles).where(match).limit(1);
     if (!row) return null;
-    const { ownerUserIds, ownerIsPlaceholder } = await activeAgencyOwners(db, row.id);
+    const [ownerIds, inviteOnly] = await Promise.all([
+      activeAgencyOwners(db, row.id),
+      isAgencyInviteOnly(db, row.id),
+    ]);
     return {
       type: "agency", id: row.id, key: row.id, displayName: row.name, link: `/agencies/${row.slug}`,
-      ownerUserId: ownerUserIds[0] ?? null, ownerUserIds, ownerIsPlaceholder,
-      archived: row.archivedAt !== null, claimable: row.claimable, slug: row.slug, agencyKind: row.kind,
+      ownerUserId: ownerIds.ownerUserIds[0] ?? null, ownerUserIds: ownerIds.ownerUserIds, ownerIsPlaceholder: ownerIds.ownerIsPlaceholder,
+      archived: row.archivedAt !== null, claimable: row.claimable, inviteOnly, slug: row.slug, agencyKind: row.kind,
     };
   }
   return null;
@@ -142,10 +162,38 @@ const submitSchema = z.object({
   files: f.requiredFiles,
 });
 
-function isDuplicateClaimError(error: unknown): boolean {
+export function isDuplicateClaimError(error: unknown): boolean {
   const cause = (error as { cause?: { constraint_name?: string; message?: string } }).cause;
   const detail = `${cause?.constraint_name ?? ""} ${cause?.message ?? ""}`;
   return detail.includes("profile_claims_pending_claimant_target_idx") || detail.includes("profile_claims_pending_target_idx");
+}
+
+export interface ProfileClaimEntry {
+  claimantId: string;
+  targetType: ProfileClaimTargetType;
+  targetId: string;
+  statement: string;
+  position?: string | null;
+  fileIds: string[];
+}
+
+export async function insertProfileClaim(tx: Db, input: ProfileClaimEntry): Promise<{ id: string }> {
+  const [existing] = await tx.select({ id: profileClaims.id }).from(profileClaims).where(and(
+    eq(profileClaims.claimantId, input.claimantId), eq(profileClaims.targetType, input.targetType),
+    eq(profileClaims.targetId, input.targetId), eq(profileClaims.status, "pending"),
+  )).limit(1);
+  if (existing) throw new DomainError("already_exists");
+  const [taken] = await tx.select({ id: profileClaims.id }).from(profileClaims).where(and(
+    eq(profileClaims.targetType, input.targetType), eq(profileClaims.targetId, input.targetId), eq(profileClaims.status, "pending"),
+  )).limit(1);
+  if (taken) throw new DomainError("already_exists");
+  const [claim] = await tx.insert(profileClaims).values({
+    claimantId: input.claimantId, targetType: input.targetType, targetId: input.targetId,
+    statement: input.statement, position: input.position ?? null,
+  }).returning();
+  const fileIds = [...new Set(input.fileIds)];
+  if (fileIds.length > 0) await tx.insert(profileClaimDocuments).values(fileIds.map((fileId) => ({ claimId: claim!.id, fileId })));
+  return { id: claim!.id };
 }
 
 export async function createProfileClaim(db: Database, actor: Actor, input: z.output<typeof submitSchema>) {
@@ -158,29 +206,20 @@ export async function createProfileClaim(db: Database, actor: Actor, input: z.ou
   const target = await resolveClaimTarget(db, input.targetType, input.targetId);
   if (!target) throw new DomainError("not_found");
   if (target.ownerUserIds.includes(actor.userId)) throw new DomainError("own_profile");
+  if (target.type === "agency" && await isOwnApplicationAgency(db, target.id, actor.userId)) throw new DomainError("own_profile");
   if (!isClaimableTarget(target)) throw new DomainError("wrong_state");
   const documents = await ownFiles(db, actor.userId, input.files, "claim");
-  const fileIds = [...new Set(documents.map((file) => file.id))];
+  const fileIds = documents.map((file) => file.id);
   try {
     return await db.transaction(async (tx) => {
-      const [existing] = await tx.select({ id: profileClaims.id }).from(profileClaims).where(and(
-        eq(profileClaims.claimantId, actor.userId), eq(profileClaims.targetType, target.type),
-        eq(profileClaims.targetId, target.id), eq(profileClaims.status, "pending"),
-      )).limit(1);
-      if (existing) throw new DomainError("already_exists");
-      const [taken] = await tx.select({ id: profileClaims.id }).from(profileClaims).where(and(
-        eq(profileClaims.targetType, target.type), eq(profileClaims.targetId, target.id), eq(profileClaims.status, "pending"),
-      )).limit(1);
-      if (taken) throw new DomainError("already_exists");
-      const [claim] = await tx.insert(profileClaims).values({
-        claimantId: actor.userId, targetType: target.type, targetId: target.id, statement,
-      }).returning();
-      await tx.insert(profileClaimDocuments).values(fileIds.map((fileId) => ({ claimId: claim!.id, fileId })));
+      const { id } = await insertProfileClaim(tx, {
+        claimantId: actor.userId, targetType: target.type, targetId: target.id, statement, fileIds,
+      });
       await audit(tx, {
-        actorId: actor.userId, action: "profile_claim.submit", entityType: "profile_claim", entityId: claim!.id,
+        actorId: actor.userId, action: "profile_claim.submit", entityType: "profile_claim", entityId: id,
         details: { targetType: target.type, targetId: target.id },
       });
-      return { id: claim!.id };
+      return { id };
     });
   } catch (error) {
     if (error instanceof DomainError) throw error;
@@ -190,7 +229,7 @@ export async function createProfileClaim(db: Database, actor: Actor, input: z.ou
 }
 
 type ProfileClaimRow = typeof profileClaims.$inferSelect;
-type ClaimSubject = Pick<ProfileClaimRow, "claimantId" | "targetType" | "targetId"> & { id: string | null };
+type ClaimSubject = Pick<ProfileClaimRow, "claimantId" | "targetType" | "targetId"> & { id: string | null; position?: string | null };
 type RelationshipRow = typeof professionalRelationships.$inferSelect;
 type ModelRow = typeof modelProfiles.$inferSelect;
 type PhotographerRow = typeof photographerProfiles.$inferSelect;
@@ -534,9 +573,10 @@ async function approveAgencyClaim(tx: Db, claim: ClaimSubject, staffId: string, 
     await tx.update(agencyRepresentatives).set({ revokedAt: now })
       .where(and(eq(agencyRepresentatives.agencyId, agency.id), inArray(agencyRepresentatives.userId, placeholderIds)));
   }
-  await tx.insert(agencyRepresentatives).values({ agencyId: agency.id, userId: claim.claimantId, position: null, verifiedAt: now }).onConflictDoUpdate({
+  const position = nonEmpty(claim.position);
+  await tx.insert(agencyRepresentatives).values({ agencyId: agency.id, userId: claim.claimantId, position, verifiedAt: now }).onConflictDoUpdate({
     target: [agencyRepresentatives.agencyId, agencyRepresentatives.userId],
-    set: { revokedAt: null, verifiedAt: now },
+    set: { revokedAt: null, verifiedAt: now, ...(position ? { position } : {}) },
   });
   await tx.update(agencyProfiles).set({ claimedAt: now, businessVerifiedAt: now, claimable: false, updatedAt: now }).where(eq(agencyProfiles.id, agency.id));
   const pendingAgencyClaims = await tx.select({ id: agencyClaims.id, userId: agencyClaims.userId }).from(agencyClaims)
@@ -608,11 +648,13 @@ export async function decideProfileClaim(db: Database, staff: Actor, claimId: st
     }
     const approval = await approveClaimTarget(tx, claim, staff.userId, now);
     await tx.update(profileClaims).set({ status: "verified", reason, decidedBy: staff.userId, decidedAt: now }).where(eq(profileClaims.id, claim.id));
+    const position = nonEmpty(claim.position);
     await audit(tx, {
       actorId: staff.userId, asStaff: true, action: "profile_claim.approve", entityType: "profile_claim", entityId: claim.id, reason,
       details: {
         targetType: claim.targetType, targetId: claim.targetId, outcome: approval.outcome, survivorId: approval.survivorId, role: approval.role,
         duplicateRelationshipsArchived: approval.duplicateRelationshipsArchived, placeholderDeleted: approval.placeholderDeleted,
+        ...(position ? { position } : {}),
       },
     });
     await audit(tx, {
@@ -725,6 +767,7 @@ export interface AdminProfileClaimRow {
   claimantName: string;
   claimantEmail: string;
   statement: string;
+  position: string | null;
   status: DecisionStatus;
   reason: string | null;
   decidedBy: string | null;
@@ -741,7 +784,7 @@ function adminRow(
   return {
     id: row.claim.id, targetType: row.claim.targetType, targetId: row.claim.targetId, target,
     claimantId: row.claim.claimantId, claimantName: row.claimantName, claimantEmail: row.claimantEmail,
-    statement: row.claim.statement, status: row.claim.status, reason: row.claim.reason,
+    statement: row.claim.statement, position: row.claim.position, status: row.claim.status, reason: row.claim.reason,
     decidedBy: row.claim.decidedBy, decidedAt: row.claim.decidedAt, createdAt: row.claim.createdAt, evidence,
   };
 }
@@ -807,6 +850,7 @@ export interface MyProfileClaim {
   targetName: string | null;
   targetLink: string | null;
   statement: string;
+  position: string | null;
   status: DecisionStatus;
   reason: string | null;
   decidedAt: Date | null;
@@ -822,7 +866,7 @@ export async function myProfileClaims(db: Db, userId: string): Promise<MyProfile
     return {
       id: claim.id, targetType: claim.targetType, targetId: claim.targetId, target,
       targetName: target?.displayName ?? null, targetLink: target?.link ?? null,
-      statement: claim.statement, status: claim.status, reason: claim.reason,
+      statement: claim.statement, position: claim.position, status: claim.status, reason: claim.reason,
       decidedAt: claim.decidedAt, createdAt: claim.createdAt,
       editHref: claim.status === "verified" ? (claim.targetType === "agency" ? "/app/organisation" : "/app/profile") : null,
     };

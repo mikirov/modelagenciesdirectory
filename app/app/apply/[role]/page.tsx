@@ -1,4 +1,4 @@
-import { and, asc, eq, isNull } from "drizzle-orm";
+import { and, asc, eq, isNull, ne } from "drizzle-orm";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
@@ -28,14 +28,23 @@ export default async function ApplyRolePage({ params, searchParams }: Props) {
   const db = getDb();
   const application = (await myApplications(db, actor.userId)).find((item) => item.role === role);
   if (application && !["draft", "info_requested", "rejected", "withdrawn"].includes(application.status)) redirect("/app/application");
+  const createdAgencyId = role === "represented_model" && typeof application?.answers.createdAgencyId === "string"
+    && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(application.answers.createdAgencyId)
+    ? application.answers.createdAgencyId : null;
 
   const [t, labels, settings, attached, listings, events] = await Promise.all([
     getTranslations("apply"), getTranslations("labels.role"), getSettings(),
     application ? attachedFiles(db, application.id) : [],
-    AGENCY_ROLES.includes(role)
+    role === "represented_model"
       ? db.select({ id: schema.agencyProfiles.id, slug: schema.agencyProfiles.slug, name: schema.agencyProfiles.name, city: schema.agencyProfiles.city }).from(schema.agencyProfiles)
-          .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.claimedAt), isNull(schema.agencyProfiles.archivedAt), eq(schema.agencyProfiles.kind, role === "mother_agency" ? "mother" : "local"))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
-      : [],
+          .where(and(
+            eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.archivedAt),
+            createdAgencyId ? ne(schema.agencyProfiles.id, createdAgencyId) : undefined,
+          )).orderBy(asc(schema.agencyProfiles.name)).limit(500)
+      : AGENCY_ROLES.includes(role)
+        ? db.select({ id: schema.agencyProfiles.id, slug: schema.agencyProfiles.slug, name: schema.agencyProfiles.name, city: schema.agencyProfiles.city }).from(schema.agencyProfiles)
+            .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.claimedAt), isNull(schema.agencyProfiles.archivedAt), eq(schema.agencyProfiles.kind, role === "mother_agency" ? "mother" : "local"))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
+        : [],
     application ? applicationEventsFor(db, application.id) : [],
   ]);
   const chosen = listings.find((item) => item.slug === agency)?.id ?? application?.existingAgencyId ?? null;

@@ -306,6 +306,7 @@ const member = {
     type: "Profile type",
     status: "Status",
     submitted: "Submitted",
+    position: "Position",
     statement: "Your statement",
     reason: "Reason from the review team",
     unknownTarget: "Profile no longer available",

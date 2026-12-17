@@ -404,6 +404,31 @@ describe("deleting an account", () => {
     expect((await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, own.id)))[0]).toMatchObject({ claimedAt: null, businessVerifiedAt: null, listed: true });
   });
 
+  test("erasing an account archives its application-created agency, invalidates its invite and deletes its logo", async () => {
+    const user = await makeUser();
+    const logo = await uploadImage(user, "agency_logo");
+    const { id: applicationId } = await call<{ id: string }>(user, "POST", "/applications", {
+      role: "represented_model", professionalName: "Synthetic Erasable Applicant", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
+      portfolioUrl: "https://portfolio.example.test", experience: "Synthetic experience for an automated test.", representedSince: "2025-01-01",
+      motherAgencySource: "new", newAgencyName: "Erasable Application Agency", newAgencyKind: "local", newAgencyCountry: "IT", newAgencyCity: "Milan",
+      identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")], newAgencyLogo: [logo],
+    });
+    const [application] = await db.select().from(schema.applications).where(eq(schema.applications.id, applicationId));
+    const agencyId = application!.answers.createdAgencyId as string;
+    await db.insert(schema.agencyInvites).values({
+      applicationId, agencyId, tokenHash: "hash-erasure-task-2", expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    const { id } = await ask(user, { kind: "deletion" });
+    expect(await erase(id)).toEqual({ filesDeleted: 3, filesHeld: 0 });
+    const [erasedApplication] = await db.select().from(schema.applications).where(eq(schema.applications.id, applicationId));
+    expect(erasedApplication).toMatchObject({ status: "withdrawn", answers: {} });
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(agency).toMatchObject({ archivedAt: expect.any(Date), claimable: false });
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, applicationId))).toBe(0);
+    const [logoFile] = await db.select().from(schema.files).where(eq(schema.files.id, logo));
+    expect(logoFile!.deletedAt).not.toBeNull();
+  });
+
   test("a young member's guardian keeps their account, without the link", async () => {
     const { minor, guardian, link } = await family();
     const document = await upload(guardian, "guardian");

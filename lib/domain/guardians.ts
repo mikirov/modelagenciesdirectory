@@ -14,6 +14,7 @@ import { hashToken, newToken } from "@/lib/files/crypto";
 import { mailText } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
+import { cleanupUnclaimedCreatedAgency, createUnclaimedAgencyFromApplication } from "./application-agencies";
 import { moveApplication } from "./application-state";
 import { isUnder18 } from "./age";
 import { audit } from "./audit";
@@ -76,7 +77,15 @@ async function giveConsent(db: Database, actor: Actor, token: string, input: { c
     await tx.insert(verificationDocuments).values(documents.map((file) => ({ fileId: file.id, guardianRelationshipId: relationship.id })));
     await tx.insert(verificationRecords).values({ kind: "guardian", userId: actor.userId, guardianRelationshipId: relationship.id });
     const waiting = await tx.select().from(applications).where(and(eq(applications.userId, relationship.minorUserId), eq(applications.status, "awaiting_guardian")));
-    for (const application of waiting) await moveApplication(tx, application, "submitted", { actorId: actor.userId }, { submittedAt: new Date() });
+    for (const application of waiting) {
+      const moved = await moveApplication(tx, application, "submitted", { actorId: actor.userId }, { submittedAt: new Date() });
+      if (moved.role === "represented_model" && moved.answers.motherAgencySource === "new") {
+        const created = await createUnclaimedAgencyFromApplication(tx, { id: moved.id, userId: moved.userId, answers: moved.answers }, {
+          actorId: moved.userId, details: { via: "guardian_consent" },
+        });
+        await tx.update(applications).set({ answers: created.answers, updatedAt: new Date() }).where(eq(applications.id, moved.id));
+      }
+    }
     await audit(tx, { actorId: actor.userId, action: "guardian.consent", entityType: "guardian_relationship", entityId: relationship.id, details: { consents: input.consents } });
   });
   await notify(db, { userId: relationship.minorUserId, type: "guardian_consented", href: "/app/application" });
@@ -204,7 +213,12 @@ export const guardianOperations = [
       await db.transaction(async (tx) => {
         await tx.update(guardianRelationships).set({ status: "rejected", guardianUserId: actor.userId, inviteTokenHash: null }).where(eq(guardianRelationships.id, relationship.id));
         const waiting = await tx.select().from(applications).where(and(eq(applications.userId, relationship.minorUserId), eq(applications.status, "awaiting_guardian")));
-        for (const application of waiting) await moveApplication(tx, application, "withdrawn", { actorId: actor.userId });
+        for (const application of waiting) {
+          await moveApplication(tx, application, "withdrawn", { actorId: actor.userId });
+          await cleanupUnclaimedCreatedAgency(tx, { id: application.id, userId: application.userId, answers: application.answers }, {
+            actorId: actor.userId, reason: "guardian declined invitation",
+          });
+        }
         await audit(tx, { actorId: actor.userId, action: "guardian.decline_invitation", entityType: "guardian_relationship", entityId: relationship.id });
       });
       await notify(db, { userId: relationship.minorUserId, type: "guardian_declined", href: "/app/application" });
@@ -269,7 +283,12 @@ export const guardianOperations = [
         await tx.update(financialReports).set({ status: "draft" }).where(and(eq(financialReports.userId, minor), eq(financialReports.status, "awaiting_guardian")));
         await tx.update(modelProfiles).set({ visibility: "private" }).where(eq(modelProfiles.userId, minor));
         const open = await tx.select().from(applications).where(and(eq(applications.userId, relationship.minorUserId), inArray(applications.status, ["submitted", "under_review", "info_requested"])));
-        for (const application of open) await moveApplication(tx, application, "withdrawn", { actorId: actor.userId });
+        for (const application of open) {
+          await moveApplication(tx, application, "withdrawn", { actorId: actor.userId });
+          await cleanupUnclaimedCreatedAgency(tx, { id: application.id, userId: application.userId, answers: application.answers }, {
+            actorId: actor.userId, reason: "guardian withdrew consent",
+          });
+        }
         await audit(tx, { actorId: actor.userId, action: "guardian.withdraw", entityType: "guardian_relationship", entityId: relationship.id, reason: input.reason });
       });
       await notify(db, { userId: relationship.minorUserId, type: "guardian_withdrawn", href: "/app" });

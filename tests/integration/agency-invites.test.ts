@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { db, makeAgency, makeUser, reset } from "./setup";
+import { call, db, makeAgency, makeUser, reset, upload } from "./setup";
 
 const drizzleDir = new URL("../../drizzle/", import.meta.url);
 const readJson = (path: string) => JSON.parse(readFileSync(new URL(path, drizzleDir), "utf8"));
@@ -186,5 +186,59 @@ describe("migration 0008", () => {
 
     const indexes = invites.indexes as Record<string, { columns: { expression: string }[] }>;
     expect(indexes.agency_invites_agency_idx!.columns.map((column) => column.expression)).toEqual(["agency_id"]);
+  });
+});
+
+
+describe("application agency cleanup and invites", () => {
+  const newAgencyPayload = async (user: string) => ({
+    role: "represented_model", professionalName: "Synthetic Model", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
+    portfolioUrl: "https://portfolio.example.test", experience: "Synthetic experience for an automated test.",
+    representedSince: "2025-01-01", motherAgencySource: "new", newAgencyName: "Invited Sample Agency",
+    newAgencyKind: "local", newAgencyCountry: "IT", newAgencyCity: "Milan",
+    identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")],
+  });
+
+  async function submitNewApplication(user: string) {
+    return call<{ id: string; status: string }>(user, "POST", "/applications", await newAgencyPayload(user));
+  }
+
+  async function createdAgencyId(user: string, applicationId: string) {
+    const [app] = await db.select().from(schema.applications).where(eq(schema.applications.id, applicationId));
+    expect(app!.userId).toBe(user);
+    return app!.answers.createdAgencyId as string;
+  }
+
+  test("withdrawing a new-agency application expires its invite with the agency archive", async () => {
+    const user = await makeUser();
+    const { id } = await submitNewApplication(user);
+    const agencyId = await createdAgencyId(user, id);
+    await db.insert(schema.agencyInvites).values({
+      applicationId: id, agencyId, tokenHash: `hash-${randomUUID()}`, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await call(user, "POST", `/applications/${id}/withdraw`, {});
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(agency).toMatchObject({ archivedAt: expect.any(Date), claimable: false });
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
+  });
+
+  test("rejecting leaves a created agency with a pending claim and its invite available", async () => {
+    const reviewer = await makeUser({ staff: ["membership_reviewer"] });
+    const user = await makeUser();
+    const { id } = await submitNewApplication(user);
+    const agencyId = await createdAgencyId(user, id);
+    const claimant = await makeUser();
+    await db.insert(schema.profileClaims).values({
+      claimantId: claimant, targetType: "agency", targetId: agencyId, statement: "I represent this agency and can prove it.", position: "Director",
+    });
+    await db.insert(schema.agencyInvites).values({
+      applicationId: id, agencyId, tokenHash: `hash-${randomUUID()}`, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await call(reviewer, "POST", `/admin/applications/${id}/start`);
+    await call(reviewer, "POST", `/admin/applications/${id}/reject`, { message: "The details could not be checked." });
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(agency).toMatchObject({ archivedAt: null });
+    expect(agency!.claimedAt).toBeNull();
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(1);
   });
 });

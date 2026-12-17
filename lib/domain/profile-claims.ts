@@ -78,6 +78,15 @@ export async function isAgencyInviteOnly(db: Db, agencyId: string): Promise<bool
   return Boolean(invite);
 }
 
+export async function isOwnApplicationAgency(db: Db, agencyId: string, userId: string): Promise<boolean> {
+  if (!UUID_PATTERN.test(agencyId)) return false;
+  const [row] = await db.select({ id: applications.id }).from(applications).where(and(
+    eq(applications.userId, userId),
+    sql`${applications.answers}->>'createdAgencyId' = ${agencyId}`,
+  )).limit(1);
+  return Boolean(row);
+}
+
 async function activeAgencyOwners(db: Db, agencyId: string) {
   const representatives = await db.select({ userId: agencyRepresentatives.userId }).from(agencyRepresentatives)
     .where(and(eq(agencyRepresentatives.agencyId, agencyId), isNull(agencyRepresentatives.revokedAt)));
@@ -197,6 +206,7 @@ export async function createProfileClaim(db: Database, actor: Actor, input: z.ou
   const target = await resolveClaimTarget(db, input.targetType, input.targetId);
   if (!target) throw new DomainError("not_found");
   if (target.ownerUserIds.includes(actor.userId)) throw new DomainError("own_profile");
+  if (target.type === "agency" && await isOwnApplicationAgency(db, target.id, actor.userId)) throw new DomainError("own_profile");
   if (!isClaimableTarget(target)) throw new DomainError("wrong_state");
   const documents = await ownFiles(db, actor.userId, input.files, "claim");
   const fileIds = documents.map((file) => file.id);

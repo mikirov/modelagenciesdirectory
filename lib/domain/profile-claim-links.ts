@@ -4,7 +4,7 @@ import type { Db } from "@/lib/db";
 import { agencyProfiles, brandClientProfiles, modelProfiles, photographerProfiles } from "@/lib/db/schema";
 import type { ProfileClaimTargetType } from "@/lib/db/schema/claims";
 import type { Actor } from "@/lib/permissions/check";
-import { isClaimableTarget, resolveClaimTarget, type ClaimTarget } from "./profile-claims";
+import { isClaimableTarget, isOwnApplicationAgency, resolveClaimTarget, type ClaimTarget } from "./profile-claims";
 
 export function claimFormPath(type: ProfileClaimTargetType, key: string): string {
   return `/app/claims/new?type=${type}&key=${encodeURIComponent(key)}`;
@@ -22,6 +22,7 @@ export async function claimCtaHrefFor(
 ): Promise<string | undefined> {
   const target = await resolveClaimTarget(db, type, key);
   if (!target) return undefined;
+  if (actor && target.type === "agency" && await isOwnApplicationAgency(db, target.id, actor.userId)) return undefined;
   return claimCtaHref(target, key, actor) ?? undefined;
 }
 

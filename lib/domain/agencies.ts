@@ -15,7 +15,7 @@ import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { notify } from "./notify";
-import { isAgencyInviteOnly, rejectPendingProfileClaimsForAgency } from "./profile-claims";
+import { isAgencyInviteOnly, isOwnApplicationAgency, rejectPendingProfileClaimsForAgency } from "./profile-claims";
 import { publicSummary, publicSummaryFilterSchema, searchPublicDirectory, type PublicSummary } from "./public-directory";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
@@ -232,6 +232,7 @@ async function claimAgency(db: Database, actor: Actor, settings: Settings, agenc
   if (!agency) throw new DomainError("not_found");
   if (agency.archivedAt || agency.claimedAt) throw new DomainError("wrong_state");
   if (await isAgencyInviteOnly(db, agency.id)) throw new DomainError("wrong_state");
+  if (await isOwnApplicationAgency(db, agency.id, actor.userId)) throw new DomainError("own_profile");
   if ((role === "mother_agency") !== (agency.kind === "mother")) throw new DomainError("role_not_allowed");
   const documents = await ownFiles(db, actor.userId, input.files, "claim");
   return db.transaction(async (tx) => {

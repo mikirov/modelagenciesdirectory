@@ -186,6 +186,11 @@ test("represented model creating a new agency can generate, copy and replace the
   });
   expect(agency!.logo_file_id).not.toBeNull();
 
+  await page.goto(`/app/claims/new?type=agency&key=${agency!.slug}`);
+  await expect(page.getByRole("heading", { level: 1, name: "This profile cannot be claimed" })).toBeVisible();
+  await expect(page.getByText("You already own this profile.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send claim" })).toHaveCount(0);
+  await page.goto("/app/application");
   await expect(page.getByRole("button", { name: "Generate invite link" })).toBeVisible();
   await page.getByRole("button", { name: "Generate invite link" }).click();
   const linkInput = page.getByLabel("Invite link");
@@ -224,6 +229,40 @@ test("represented model creating a new agency can generate, copy and replace the
   await expect(viewer.getByRole("heading", { level: 1, name: agencyName })).toBeVisible();
   await expect(viewer.getByRole("link", { name: "Claim this profile", exact: true })).toHaveCount(0);
   await expect(viewer.getByRole("link", { name: "Claim this agency", exact: true })).toHaveCount(0);
+});
+
+test("represented model editing an info-requested application is not offered the agency it created", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const email = newEmail("represented-own-agency");
+  const page = await (await newVisitor(browser)).newPage();
+  const name = `Represented Own ${suffix()}`;
+  const agencyName = `Own Choice Agency ${suffix()}`;
+  await register(page, email, name, "/app/apply/represented_model");
+  await fillRepresentedForm(page, { source: "new", agencyName, agencyKind: "local", agencyCity: "Rome" });
+  await page.getByRole("button", { name: "Submit application" }).click();
+  await expect(page).toHaveURL(/\/app\/application/);
+
+  const [application] = await sql<{ id: string; answers: Record<string, unknown> }[]>`
+    select a.id, a.answers from applications a join users u on u.id = a.user_id where u.email = ${email}`;
+  const createdAgencyId = application!.answers.createdAgencyId as string;
+
+  const admin = await staffPage(browser);
+  await admin.goto(`/admin/applications?q=${encodeURIComponent(name)}`);
+  await admin.getByRole("link", { name }).click();
+  await admin.getByRole("button", { name: "Start review" }).click();
+  await admin.getByRole("button", { name: "Request information" }).click();
+  await admin.getByRole("dialog").getByLabel("Message to the member").fill("Please confirm your agency.");
+  await admin.getByRole("dialog").getByRole("button", { name: "Request information" }).click();
+  await expect(admin.getByText("More information required").first()).toBeVisible();
+
+  await page.goto("/app/apply/represented_model");
+  await page.getByRole("radio", { name: "My agency is already listed" }).check();
+  const select = page.getByLabel("Choose your agency");
+  await expect(select).toBeVisible();
+  const optionValues = await select.locator("option").evaluateAll((options) => options.map((option) => (option as HTMLOptionElement).value));
+  expect(optionValues).not.toContain(createdAgencyId);
+  await page.getByRole("radio", { name: "My agency is not listed yet" }).check();
+  await expect(page.getByLabel("Agency name")).toHaveValue(agencyName);
 });
 
 test("agency invite: signed-out handoff, claim with position and evidence, admin approval grants agency access", async ({ browser }) => {

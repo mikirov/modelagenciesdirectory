@@ -10,7 +10,7 @@ import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { agencyBySlug, recordView, savedAgencyIds } from "@/lib/domain/agencies";
 import { claimCtaHrefFor } from "@/lib/domain/profile-claim-links";
-import { isAgencyInviteOnly } from "@/lib/domain/profile-claims";
+import { isAgencyInviteOnly, isOwnApplicationAgency } from "@/lib/domain/profile-claims";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { can } from "@/lib/permissions/check";
 
@@ -25,8 +25,8 @@ export default async function MemberAgencyPage({ params }: Props) {
   const db = getDb();
   const agency = await agencyBySlug(db, slug, settings);
   if (!agency) notFound();
-  const [profileClaimHref, inviteOnly] = await Promise.all([
-    claimCtaHrefFor(db, "agency", slug, actor), isAgencyInviteOnly(db, agency.id),
+  const [profileClaimHref, inviteOnly, ownApplicationAgency] = await Promise.all([
+    claimCtaHrefFor(db, "agency", slug, actor), isAgencyInviteOnly(db, agency.id), isOwnApplicationAgency(db, agency.id, actor.userId),
   ]);
   const own = actor.agencyIds.includes(agency.id);
   const [t, reviews, saved] = await Promise.all([
@@ -40,7 +40,7 @@ export default async function MemberAgencyPage({ params }: Props) {
   return (
     <AgencyProfileView
       agency={agency} reviews={reviews} minimum={settings["reputation.minimum_reviews"]} backHref="/app/agencies"
-      claimHref={!profileClaimHref && !inviteOnly && !agency.archived && can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
+      claimHref={!profileClaimHref && !inviteOnly && !ownApplicationAgency && !agency.archived && can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
       profileClaimHref={profileClaimHref}
       actions={
         <>

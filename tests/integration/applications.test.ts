@@ -558,6 +558,23 @@ describe("represented model applications", () => {
     expect(await db.$count(schema.agencyProfiles)).toBe(2);
   });
 
+  test("rejects choosing the agency created by the same application as an existing agency", async () => {
+    const user = await makeUser();
+    const first = await submitRepresented(user, NEW_AGENCY);
+    const agencyId = (await applicationOf(user)).answers.createdAgencyId as string;
+    await startAndRequestInfo(first.id);
+    expect(await outcome(submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: agencyId })))
+      .toBe("invalid:motherAgencyId=bad_choice");
+    const app = await applicationOf(user);
+    expect(app.status).toBe("info_requested");
+    expect(app.answers).toMatchObject({ motherAgencySource: "new", createdAgencyId: agencyId, newAgencyName: NEW_AGENCY.newAgencyName });
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(agency).toMatchObject({
+      archivedAt: null, listed: true, claimable: true, name: NEW_AGENCY.newAgencyName,
+    });
+    expect(await db.$count(schema.agencyProfiles)).toBe(1);
+  });
+
   test("does not reuse an archived or claimed old agency when resubmitting a new agency", async () => {
     const archivedUser = await makeUser();
     const archivedFirst = await submitRepresented(archivedUser, NEW_AGENCY);

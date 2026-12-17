@@ -296,6 +296,59 @@ describe("application agency cleanup and invites", () => {
     expect(old!.claimedAt).not.toBeNull();
     expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
   });
+
+  test("locks the application before agency cleanup when resubmitting", async () => {
+    const reviewer = await makeUser({ staff: ["membership_reviewer"] });
+    const user = await makeUser();
+    const { id } = await submitNewApplication(user);
+    const agencyId = await createdAgencyId(user, id);
+    await db.insert(schema.agencyInvites).values({
+      applicationId: id, agencyId, tokenHash: `hash-${randomUUID()}`, expiresAt: new Date(Date.now() + 86_400_000),
+    });
+    await call(reviewer, "POST", `/admin/applications/${id}/start`);
+    await call(reviewer, "POST", `/admin/applications/${id}/request-information`, { message: "Please use a listed agency." });
+    const listing = await makeAgency("local");
+    const payload = { ...(await newAgencyPayload(user)), motherAgencySource: "existing", motherAgencyId: listing.id };
+    const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+    const submissions: Array<Promise<{ id: string; status: string }>> = [];
+    try {
+      await sql.begin(async (locked) => {
+        await locked`select id from applications where id = ${id} for update`;
+        submissions.push(call<{ id: string; status: string }>(user, "POST", "/applications", payload));
+        let waiting = false;
+        for (let attempt = 0; attempt < 100; attempt += 1) {
+          const [row] = await locked<{ n: number }[]>`
+            select count(*)::int as n from pg_locks where not granted`;
+          if ((row?.n ?? 0) > 0) {
+            waiting = true;
+            break;
+          }
+          await Bun.sleep(20);
+        }
+        expect(waiting).toBe(true);
+        await locked.unsafe("SET LOCAL lock_timeout = '1000ms'");
+        const lockedAgency = await locked<{ id: string }[]>`
+          select id from agency_profiles where id = ${agencyId} for update`;
+        expect(lockedAgency[0]!.id).toBe(agencyId);
+        const lockedInvite = await locked<{ id: string }[]>`
+          select id from agency_invites where application_id = ${id} for update`;
+        expect(lockedInvite).toHaveLength(1);
+      });
+    } catch (error) {
+      for (const submission of submissions) await submission.catch(() => undefined);
+      await sql.end({ timeout: 5 });
+      throw error;
+    }
+    const result = await submissions[0]!;
+    await sql.end({ timeout: 5 });
+    expect(result).toEqual({ id, status: "submitted" });
+    const [application] = await db.select().from(schema.applications).where(eq(schema.applications.id, id));
+    expect(application!.answers).toMatchObject({ motherAgencySource: "existing", motherAgencyId: listing.id });
+    expect(application!.answers.createdAgencyId).toBeUndefined();
+    const [old] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    expect(old).toMatchObject({ archivedAt: expect.any(Date), claimable: false });
+    expect(await db.$count(schema.agencyInvites, eq(schema.agencyInvites.applicationId, id))).toBe(0);
+  });
 });
 
 const claimStatement = "I represent this agency and can prove it with the attached documents.";
@@ -705,6 +758,34 @@ describe("agency invite generation and claim submission", () => {
     });
     expect((await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, genericClaim)))[0]).toMatchObject({
       targetId: listing.id, position: null, status: "pending",
+    });
+  });
+
+  test("blocks the applicant from generically claiming their own created agency before invite generation", async () => {
+    const { agencyId } = await submitNewAgency(owner);
+    const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
+    const beforeInvite = await resolveClaimTarget(db, "agency", agencyId);
+    expect(beforeInvite).toMatchObject({ inviteOnly: false, claimable: true, archived: false });
+    expect(isClaimableTarget(beforeInvite!)).toBe(true);
+
+    expect(await claimCtaHrefFor(db, "agency", agency!.slug, await actorFor(owner))).toBeUndefined();
+    expect(await claimCtaHrefFor(db, "agency", agency!.slug, await actorFor(claimant)))
+      .toBe(`/app/claims/new?type=agency&key=${encodeURIComponent(agency!.slug)}`);
+    expect(await outcome(call(owner, "POST", "/claims", {
+      targetType: "agency", targetId: agencyId, statement: claimStatement, files: [await upload(owner, "claim")],
+    }))).toBe("own_profile");
+    await db.insert(schema.userRoles).values({ userId: owner, role: "local_agency", grantedBy: "test" });
+    expect(await outcome(call(owner, "POST", `/agencies/${agencyId}/claims`, {
+      position: claimPosition, statement: claimStatement, files: [await upload(owner, "claim")],
+    }))).toBe("own_profile");
+    expect(await db.$count(schema.profileClaims)).toBe(0);
+    expect(await db.$count(schema.agencyClaims)).toBe(0);
+
+    const { id } = await call<{ id: string }>(claimant, "POST", "/claims", {
+      targetType: "agency", targetId: agencyId, statement: claimStatement, files: [await upload(claimant, "claim")],
+    });
+    expect((await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, id)))[0]).toMatchObject({
+      claimantId: claimant, targetId: agencyId, status: "pending",
     });
   });
 

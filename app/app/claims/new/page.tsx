@@ -8,7 +8,7 @@ import { requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { PROFILE_CLAIM_TARGET_TYPES, type ProfileClaimTargetType } from "@/lib/db/schema/claims";
 import { claimTargetVisibleForClaim } from "@/lib/domain/profile-claim-links";
-import { isClaimableTarget, resolveClaimTarget } from "@/lib/domain/profile-claims";
+import { isClaimableTarget, isOwnApplicationAgency, resolveClaimTarget } from "@/lib/domain/profile-claims";
 import { one, type Query } from "@/lib/ui/query";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -25,7 +25,8 @@ export default async function NewProfileClaimPage({ searchParams }: { searchPara
   const target = await resolveClaimTarget(db, type as ProfileClaimTargetType, key);
   if (!target) notFound();
   const t = await getTranslations("member");
-  const own = target.ownerUserIds.includes(actor.userId);
+  const own = target.ownerUserIds.includes(actor.userId)
+    || (target.type === "agency" && await isOwnApplicationAgency(db, target.id, actor.userId));
   const visible = await claimTargetVisibleForClaim(db, target);
   if (own || target.archived || !isClaimableTarget(target) || !visible) {
     const body = own

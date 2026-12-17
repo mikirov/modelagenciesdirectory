@@ -222,7 +222,10 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     }
   }
   const result = await db.transaction(async (tx) => {
-    const current = existing ?? (await tx.insert(applications).values({ userId: actor.userId, role }).returning())[0]!;
+    const current = existing
+      ? await lockApplication(tx, existing.id)
+      : (await tx.insert(applications).values({ userId: actor.userId, role }).returning())[0]!;
+    if (existing && !EDITABLE.includes(current.status)) throw new DomainError("wrong_state");
     const [relationship] = isMinor
       ? await tx.select().from(guardianRelationships)
           .where(and(eq(guardianRelationships.minorUserId, actor.userId), inArray(guardianRelationships.status, ["consented", "verified"]))).limit(1)
@@ -231,6 +234,9 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     const previousCreatedAgencyId = createdAgencyIdFromAnswers(current.answers);
     let storedAnswers = answers;
     if (represented) {
+      if (represented.source === "existing" && represented.id === previousCreatedAgencyId) {
+        throw invalidField("motherAgencyId", "bad_choice");
+      }
       if (to === "submitted" && represented.source === "new") {
         const created = await createUnclaimedAgencyFromApplication(tx, {
           id: current.id, userId: current.userId, answers,
@@ -245,10 +251,11 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
         });
       }
     }
+    const wasUpdated = Boolean(current.submittedAt);
     const row = await moveApplication(tx, current, to, {
       actorId: actor.userId,
       // Reviewers should notice when an age changes between versions.
-      internalNote: existing?.dateOfBirth && existing.dateOfBirth !== dateOfBirth ? adminText("applications.birthChanged") : null,
+      internalNote: current.dateOfBirth && current.dateOfBirth !== dateOfBirth ? adminText("applications.birthChanged") : null,
     }, {
       answers: storedAnswers, dateOfBirth, existingAgencyId: (existingAgencyId as string | null) ?? null, submittedAt: new Date(), decidedAt: null, decidedBy: null, decisionReason: null,
       profileImageFileId: picture,
@@ -261,12 +268,12 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
         .onConflictDoUpdate({ target: [verificationRecords.applicationId, verificationRecords.kind], set: { status: "pending", reason: null, reviewedBy: null, reviewedAt: null } });
     }
     const invitation = guardian && !relationship ? await inviteGuardian(tx, actor, guardian) : null;
-    return { row, invitation };
+    return { row, invitation, wasUpdated };
   });
 
   await result.invitation?.send();
   await notify(db, { userId: actor.userId, type: "application_received", href: "/app/application" });
-  await alertTeam(result.row.id, role, Boolean(existing?.submittedAt), actor.email);
+  await alertTeam(result.row.id, role, result.wasUpdated, actor.email);
   return { id: result.row.id, status: result.row.status };
 }
 

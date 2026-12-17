@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { and, eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
+import { applicationDetail } from "@/lib/domain/applications";
 import { today } from "@/lib/domain/dates";
 import { hashToken } from "@/lib/files/crypto";
 import { actorFor, call, db, makeAgency, makeUser, outcome, reset, setSetting, upload } from "./setup";
@@ -37,7 +38,7 @@ describe("applications", () => {
     expect(actor.roles).toEqual(["freelance_model"]);
     expect(actor.activeRoles).toEqual([]);
     const [profile] = await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.userId, user));
-    expect(profile).toMatchObject({ visibility: "private", showCity: false });
+    expect(profile).toMatchObject({ visibility: "members", showCity: false });
     const events = await db.select().from(schema.applicationEvents).where(eq(schema.applicationEvents.applicationId, id));
     expect(events.map((event) => event.toStatus)).toEqual(["submitted", "under_review", "approved"]);
     const log = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, id));
@@ -101,6 +102,62 @@ describe("applications", () => {
     expect(agency!.claimedAt).not.toBeNull();
     expect((await actorFor(user)).agencyIds).toEqual([listing.id]);
     expect(await db.$count(schema.agencyProfiles)).toBe(1);
+  });
+
+  test("approval is refused when the selected or existing listing is archived or invalid", async () => {
+    const user = await makeUser();
+    const listing = await makeAgency("local", undefined);
+    const { id } = await call<{ id: string }>(user, "POST", "/applications", {
+      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
+      businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
+    });
+    await call(reviewer, "POST", `/admin/applications/${id}/start`);
+    await verifyAll(id);
+    await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${id}/approve`))).toBe("wrong_state");
+    const [unchanged] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(unchanged!.claimedAt).toBeNull();
+    expect(unchanged!.businessVerifiedAt).toBeNull();
+    const [application] = await db.select().from(schema.applications).where(eq(schema.applications.id, id));
+    expect(application!.status).toBe("under_review");
+    expect(await db.select().from(schema.agencyRepresentatives).where(eq(schema.agencyRepresentatives.agencyId, listing.id))).toEqual([]);
+
+    const secondUser = await makeUser();
+    const secondListing = await makeAgency("local");
+    const second = await call<{ id: string }>(secondUser, "POST", "/applications", {
+      role: "local_agency", agencyName: "Sample Second Agency", legalName: "Second Sample Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://second.example.test",
+      contactEmail: "office@second.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.",
+      businessFiles: [await upload(secondUser, "business")], proofFiles: [await upload(secondUser, "professional_proof")],
+    });
+    await call(reviewer, "POST", `/admin/applications/${second.id}/start`);
+    await verifyAll(second.id);
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: listing.id }))).toBe("wrong_state");
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: "00000000-0000-4000-8000-000000000000" }))).toBe("not_found");
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: "not-a-uuid" }))).toBe("not_found");
+    expect((await db.select().from(schema.applications).where(eq(schema.applications.id, second.id)))[0]!.status).toBe("under_review");
+    const detail = await applicationDetail(db, second.id);
+    expect(detail?.similar.map((item) => item.id)).not.toContain(listing.id);
+
+    await db.update(schema.agencyProfiles).set({ claimedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
+    await db.update(schema.agencyProfiles).set({ archivedAt: null }).where(eq(schema.agencyProfiles.id, listing.id));
+    expect(await outcome(call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: listing.id }))).toBe("invalid:agencyId=bad_choice");
+    await call(reviewer, "POST", `/admin/applications/${second.id}/approve`, { agencyId: secondListing.id });
+    const [claimed] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, secondListing.id));
+    expect(claimed!.claimedAt).not.toBeNull();
+    expect((await actorFor(secondUser)).agencyIds).toEqual([secondListing.id]);
+  });
+
+  test("an archived agency listing cannot be selected for an application", async () => {
+    const user = await makeUser();
+    const listing = await makeAgency("local");
+    await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
+    const result = await outcome(call(user, "POST", "/applications", {
+      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
+      businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
+    }));
+    expect(result).toBe("invalid:existingAgencyId=bad_choice");
   });
 });
 
@@ -185,6 +242,27 @@ describe("applicants under 18", () => {
       expect(profile!.visibility).toBe("private");
       // Five first decisions, one change, five on withdrawal: history is never overwritten.
       expect(await db.$count(schema.guardianConsents)).toBe(11);
+    });
+
+    test("a guardian cannot change visibility of an archived model profile", async () => {
+      const minorUser = await makeUser({ roles: ["represented_model"] });
+      const guardian = await makeUser();
+      const [guardianAccount] = await db.select({ email: schema.users.email }).from(schema.users).where(eq(schema.users.id, guardian));
+      const [profile] = await db.insert(schema.modelProfiles).values({
+        userId: minorUser, slug: `archived-minor-${minorUser}`, professionalName: "Archived Young Model", country: "FR", city: "Paris",
+        visibility: "members", archivedAt: new Date(),
+      }).returning();
+      await db.insert(schema.modelPrivate).values({ modelProfileId: profile!.id, dateOfBirth: bornYearsAgo(16) });
+      const [relationship] = await db.insert(schema.guardianRelationships).values({
+        minorUserId: minorUser, guardianUserId: guardian, guardianName: "Synthetic Guardian", guardianEmail: guardianAccount!.email,
+        relationship: "Mother", status: "verified", verifiedAt: new Date(),
+      }).returning();
+      await db.insert(schema.guardianConsents).values({ guardianRelationshipId: relationship!.id, type: "profile_visibility", granted: true, recordedBy: guardian });
+
+      expect(await outcome(call(guardian, "POST", `/guardian/relationships/${relationship!.id}/visibility`, { visibility: "private" }))).toBe("wrong_state");
+      expect(await outcome(call(guardian, "POST", `/guardian/relationships/${relationship!.id}/consents`, { type: "profile_visibility", granted: false }))).toBe("wrong_state");
+      const [stored] = await db.select({ visibility: schema.modelProfiles.visibility }).from(schema.modelProfiles).where(eq(schema.modelProfiles.id, profile!.id));
+      expect(stored!.visibility).toBe("members");
     });
 
     test("expired invitations do not work, and a new one replaces the old", async () => {

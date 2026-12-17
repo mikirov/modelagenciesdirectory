@@ -143,6 +143,22 @@ describe("agency directory", () => {
     expect(await outcome(call(mother, "POST", `/agencies/${(await makeAgency("local")).id}/claims`, { ...claim, files: [await upload(mother, "claim")] }))).toBe("role_not_allowed");
   });
 
+  test("a pending claim cannot be approved for an archived listing", async () => {
+    const owner = await makeUser({ roles: ["local_agency"], paid: false });
+    const agency = await makeAgency("local");
+    const claim = { position: "Director", statement: "I am the registered director of this agency.", files: [await upload(owner, "claim")] };
+    const { id } = await call<{ id: string }>(owner, "POST", `/agencies/${agency.id}/claims`, claim);
+    const staff = await makeUser({ staff: ["verification_reviewer"] });
+    await call(staff, "POST", `/admin/agencies/${agency.id}/archive`, { reason: "Archive the claimed listing after the claim was submitted." });
+    expect(await outcome(call(staff, "POST", `/admin/claims/${id}/decide`, { approve: true }))).toBe("wrong_state");
+    const [storedClaim] = await db.select().from(schema.agencyClaims).where(eq(schema.agencyClaims.id, id));
+    expect(storedClaim).toMatchObject({ status: "pending", decidedBy: null, decidedAt: null });
+    const [storedAgency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agency.id));
+    expect(storedAgency!.claimedAt).toBeNull();
+    expect(storedAgency!.businessVerifiedAt).toBeNull();
+    expect(await db.select().from(schema.agencyRepresentatives).where(eq(schema.agencyRepresentatives.agencyId, agency.id))).toEqual([]);
+  });
+
   test("search text with wildcards is treated as plain text", async () => {
     await makeAgency("local");
     expect((await search({ q: "%" })).total).toBe(0);

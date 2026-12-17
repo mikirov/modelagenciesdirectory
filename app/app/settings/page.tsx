@@ -5,7 +5,7 @@ import { OpForm } from "@/components/form/op-form";
 import { SettingsTabs } from "@/components/site/settings-tabs";
 import { ThemeSwitch, type Theme } from "@/components/site/theme-switch";
 import { ButtonLink } from "@/components/ui/button";
-import { PageHeader, Panel } from "@/components/ui/primitives";
+import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { myPhoto, timeZones } from "@/lib/domain/account";
@@ -25,12 +25,14 @@ export default async function SettingsPage() {
       <SettingsTabs current="profile" />
       <div className="max-w-4xl space-y-6">
         {photo ? (
-          <Panel title={t("photoTitle")} intro={t("photoBody")}>
+          <Panel title={t("photoTitle")} intro={photo.archived ? undefined : t("photoBody")}>
             {photo.fileId ? <img src={`/api/media/${photo.fileId}`} alt={t("photoLabel")} width={96} height={120} className="mb-5 aspect-[4/5] w-24 bg-sunken object-cover ring-1 ring-line" /> : null}
-            <OpForm
-              action="/api/v1/account/photo" method="PATCH" submitLabel={t("photoSave")} success={t("photoSaved")}
-              fields={[{ name: "image", label: t("photoLabel"), help: t("photoHelp"), type: "files", purpose: "profile_image", maxFiles: 1, accept: ".jpg,.jpeg,.png,.webp", defaultValue: photo.fileId ? [{ id: photo.fileId, name: t("photoLabel"), size: 0 }] : [] }]}
-            />
+            {photo.archived ? <Notice title={t("photoArchivedTitle")}>{t("photoArchivedBody")}</Notice> : (
+              <OpForm
+                action="/api/v1/account/photo" method="PATCH" submitLabel={t("photoSave")} success={t("photoSaved")}
+                fields={[{ name: "image", label: t("photoLabel"), help: t("photoHelp"), type: "files", purpose: "profile_image", maxFiles: 1, accept: ".jpg,.jpeg,.png,.webp", defaultValue: photo.fileId ? [{ id: photo.fileId, name: t("photoLabel"), size: 0 }] : [] }]}
+              />
+            )}
           </Panel>
         ) : null}
         <Panel title={t("accountTitle")}>

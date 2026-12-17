@@ -45,6 +45,8 @@ const mark = (label: string) => `SECRET-${label}-${randomUUID().slice(0, 8)}`;
 let visible: Array<{ path: string; href: string; name: string; country: string; imageId: string }>;
 let gated: string[];
 let hidden: Array<{ path: string; name: string; href: string; emptyTitle: string }>;
+let archived: Array<{ path: string; href: string; name: string; imageId: string }>;
+let privateBrand: { href: string; name: string; imageId: string };
 
 test.describe.configure({ mode: "serial" });
 
@@ -99,11 +101,48 @@ test.beforeAll(async () => {
   const rolelessBrandOwner = await person("roleless-brand");
   const rolelessBrand = await sampleBrandProfile(rolelessBrandOwner.email);
 
+  const privateBrandOwner = await person("private-brand");
+  const privateBrandProfile = await sampleBrandProfile(privateBrandOwner.email);
+  await grantRole(privateBrandOwner.email, "brand_client");
+  const privateBrandImage = await imageFile(privateBrandOwner.id, "profile_image");
+  await sql`update brand_client_profiles set visibility = 'private', profile_image_file_id = ${privateBrandImage} where user_id = ${privateBrandProfile.userId}`;
+  privateBrand = { href: `/brands/${privateBrandProfile.userId}`, name: privateBrandProfile.name, imageId: privateBrandImage };
+
+  const archivedAgencyOwner = await person("archived-agency");
+  const archivedAgency = await sampleAgency("local", `Synthetic Archived Agency ${randomUUID().slice(0, 6)}`);
+  const archivedAgencyImage = await imageFile(archivedAgencyOwner.id, "agency_logo");
+  await sql`update agency_profiles set archived_at = now(), logo_file_id = ${archivedAgencyImage} where id = ${archivedAgency.id}`;
+
+  const archivedModelOwner = await person("archived-model");
+  const archivedModel = await sampleModelProfile(archivedModelOwner.email);
+  const archivedModelImage = await imageFile(archivedModelOwner.id, "profile_image");
+  await sql`update model_profiles set archived_at = now(), profile_image_file_id = ${archivedModelImage} where id = ${archivedModel.id}`;
+
+  const archivedPhotographerOwner = await person("archived-photographer");
+  const archivedPhotographer = await samplePhotographerProfile(archivedPhotographerOwner.email);
+  await grantRole(archivedPhotographerOwner.email, "photographer");
+  const archivedPhotographerImage = await imageFile(archivedPhotographerOwner.id, "profile_image");
+  await sql`update photographer_profiles set archived_at = now(), profile_image_file_id = ${archivedPhotographerImage} where user_id = ${archivedPhotographer.userId}`;
+
+  const archivedBrandOwner = await person("archived-brand");
+  const archivedBrand = await sampleBrandProfile(archivedBrandOwner.email);
+  await grantRole(archivedBrandOwner.email, "brand_client");
+  const archivedBrandImage = await imageFile(archivedBrandOwner.id, "profile_image");
+  await sql`update brand_client_profiles set archived_at = now(), profile_image_file_id = ${archivedBrandImage} where user_id = ${archivedBrand.userId}`;
+
+  archived = [
+    { path: "/agencies", href: `/agencies/${archivedAgency.slug}`, name: archivedAgency.name, imageId: archivedAgencyImage },
+    { path: "/models", href: `/models/${archivedModel.slug}`, name: archivedModel.name, imageId: archivedModelImage },
+    { path: "/photographers", href: `/photographers/${archivedPhotographer.userId}`, name: archivedPhotographer.name, imageId: archivedPhotographerImage },
+    { path: "/brands", href: `/brands/${archivedBrand.userId}`, name: archivedBrand.name, imageId: archivedBrandImage },
+  ];
+
   hidden = [
     { path: "/models", name: privateModel.name, href: `/models/${privateModel.slug}`, emptyTitle: "No model matches this search" },
     { path: "/models", name: minorModel.name, href: `/models/${minorModel.slug}`, emptyTitle: "No model matches this search" },
     { path: "/models", name: suspendedModel.name, href: `/models/${suspendedModel.slug}`, emptyTitle: "No model matches this search" },
     { path: "/brands", name: rolelessBrand.name, href: `/brands/${rolelessBrand.userId}`, emptyTitle: "No brand matches this search" },
+    { path: "/brands", name: privateBrandProfile.name, href: privateBrand.href, emptyTitle: "No brand matches this search" },
   ];
 });
 
@@ -203,6 +242,29 @@ test("hidden profiles never appear in public lists", async ({ browser }) => {
     await expect(page.getByRole("link", { name: new RegExp(item.name) })).toHaveCount(0);
     await expect(page.locator(`a[href="${item.href}"]`)).toHaveCount(0);
   }
+});
+
+test("archived profiles never appear in public lists, but direct summaries say they are archived and keep their image", async ({ browser, request }) => {
+  test.setTimeout(120_000);
+  const page = await (await newVisitor(browser)).newPage();
+  for (const item of archived) {
+    await page.goto(`${item.path}?q=${encodeURIComponent(item.name)}`);
+    await expect(page.getByRole("status")).toHaveText("No results");
+    await expect(page.locator(`a[href="${item.href}"]`)).toHaveCount(0);
+    const response = await page.goto(item.href);
+    expect(response!.status(), item.href).toBe(200);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(item.name);
+    await expect(page.getByText("Archived profile", { exact: true })).toBeVisible();
+    const image = page.locator(`main img[src="/api/media/${item.imageId}"]`);
+    await expect(image).toHaveCount(1);
+    await expect(image).toBeVisible();
+    const media = await request.get(`/api/media/${item.imageId}`);
+    expect([media.status(), media.headers()["content-type"]], `${item.href} media`).toEqual([200, "image/png"]);
+  }
+});
+
+test("private brand media is not public", async ({ request }) => {
+  expect((await request.get(`/api/media/${privateBrand.imageId}`)).status()).toBe(404);
 });
 
 test("summary profiles show only public fields and a sign-in prompt", async ({ browser, request }) => {

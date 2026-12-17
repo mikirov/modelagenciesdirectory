@@ -70,6 +70,8 @@ const directory = {
     save: "Save",
     saved: "Remove from saved",
     review: "Review this agency",
+    archivedTitle: "Archived profile",
+    archivedBody: "This profile has been archived and is not listed in the directory. Its reviews and reputation remain visible.",
   },
   review: {
     by: "{role}, {relationship}",
@@ -124,6 +126,8 @@ const directory = {
         apply: "Apply for membership",
       },
       back: "Back to the directory",
+      archivedTitle: "Archived profile",
+      archivedBody: "This profile has been archived and is not listed in the directory. Its details remain available from this link.",
     },
     agencies: {
       title: "Agency directory",

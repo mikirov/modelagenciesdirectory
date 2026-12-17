@@ -43,6 +43,13 @@
       "when": 1797485951290,
       "tag": "0005_mysterious_squirrel_girl",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797489832161,
+      "tag": "0006_fearless_maddog",
+      "breakpoints": true
     }
   ]
 }

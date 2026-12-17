@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -10,11 +10,13 @@ import {
 } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
+import { adminModelOperations } from "./admin-profiles";
 import { COUNTED_REVIEW_STATUSES, JOB_CATEGORIES } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { isGuardianOf } from "./guardians";
 import { notify } from "./notify";
+import { isUnclaimedEmail } from "./people";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
 
@@ -34,6 +36,8 @@ export type ModelFilter = z.input<typeof modelFilterSchema>;
 
 export const staffModelFilterSchema = modelFilterSchema.omit({ workedWithMe: true }).extend({
   visibility: z.enum(["private", "members"]).optional(),
+  archived: z.enum(["all", "active", "archived"]).default("all"),
+  claimable: z.enum(["true", "false"]).optional(),
 });
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
@@ -48,22 +52,24 @@ const visibleColumns = {
   id: modelProfiles.id, slug: modelProfiles.slug, professionalName: modelProfiles.professionalName, country: modelProfiles.country,
   city: sql<string | null>`case when ${modelProfiles.showCity} then ${modelProfiles.city} end`,
   bio: modelProfiles.bio, experience: modelProfiles.experience, portfolioUrl: modelProfiles.portfolioUrl, instagramUrl: modelProfiles.instagramUrl,
-  profileImageFileId: modelProfiles.profileImageFileId, synthetic: modelProfiles.synthetic, verifiedWork,
+  profileImageFileId: modelProfiles.profileImageFileId, synthetic: modelProfiles.synthetic, archived: sql<boolean>`${modelProfiles.archivedAt} is not null`, verifiedWork,
 };
 export interface VisibleModel {
   id: string; slug: string; professionalName: string; country: string; city: string | null; bio: string; experience: string;
-  portfolioUrl: string | null; instagramUrl: string | null; profileImageFileId: string | null; synthetic: boolean; verifiedWork: boolean;
+  portfolioUrl: string | null; instagramUrl: string | null; profileImageFileId: string | null; synthetic: boolean; archived: boolean; verifiedWork: boolean;
   reputation: Reputation | null;
 }
 
 export interface StaffModel {
   id: string; slug: string; professionalName: string; country: string; city: string | null; showCity: boolean; visibility: "private" | "members";
-  userId: string; ownerName: string; ownerEmail: string; createdAt: Date; suspended: boolean; verifiedWork: boolean; reviewCount: number;
+  userId: string; ownerName: string; ownerEmail: string; createdAt: Date; suspended: boolean; archived: boolean; claimable: boolean;
+  placeholder: boolean; verifiedWork: boolean; reviewCount: number;
 }
 
 export const MODELS_PER_PAGE = 24;
 /** Suspended people disappear from the directory, and come back when the suspension is lifted. */
 const shown = and(eq(modelProfiles.visibility, "members"), sql`exists (select 1 from users where users.id = ${modelProfiles.userId} and users.suspended_at is null)`);
+const listed = and(shown, isNull(modelProfiles.archivedAt));
 
 /** Model reviews may be limited to the person they are about. That decision is still open (23.5). */
 export const modelReviewsVisible = (settings: Settings) => settings["visibility.model_reviews"] === "eligible_members";
@@ -85,14 +91,14 @@ function orderBy(filter: ModelFilter, settings: Settings, reviewsVisible: boolea
 
 function memberConditions(actor: Actor, settings: Settings, filter: ModelFilter): Array<SQL | undefined> {
   return [
-    shown,
+    listed,
     filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
     filter.country ? eq(modelProfiles.country, filter.country) : undefined,
     filter.city ? and(eq(modelProfiles.showCity, true), ilike(modelProfiles.city, like(filter.city))) : undefined,
     filter.verifiedWork ? verifiedWork : undefined,
     filter.reviewed && modelReviewsVisible(settings) ? sql`${reviewCount} > 0` : undefined,
     filter.workedWithMe
-      ? sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${actor.userId} and r.role = 'photographer' and r.status = 'verified' and r.target_model_id = model_profiles.id)`
+      ? sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${actor.userId} and r.role = 'photographer' and r.status = 'verified' and r.archived_at is null and r.target_model_id = model_profiles.id)`
       : undefined,
   ];
 }
@@ -113,7 +119,8 @@ const staffColumns = {
   id: modelProfiles.id, slug: modelProfiles.slug, professionalName: modelProfiles.professionalName, country: modelProfiles.country,
   city: modelProfiles.city, showCity: modelProfiles.showCity, visibility: modelProfiles.visibility, userId: modelProfiles.userId,
   ownerName: users.name, ownerEmail: users.email,
-  createdAt: modelProfiles.createdAt, suspended: sql<boolean>`users.suspended_at is not null`, verifiedWork,
+  createdAt: modelProfiles.createdAt, suspended: sql<boolean>`users.suspended_at is not null`,
+  archived: sql<boolean>`${modelProfiles.archivedAt} is not null`, claimable: modelProfiles.claimable, verifiedWork,
   reviewCount: sql<number>`${reviewCount}`,
 };
 
@@ -129,17 +136,19 @@ export async function searchModelsForStaff(db: Db, settings: Settings, filter: z
     filter.verifiedWork ? verifiedWork : undefined,
     filter.reviewed ? sql`${reviewCount} > 0` : undefined,
     filter.visibility ? eq(modelProfiles.visibility, filter.visibility) : undefined,
+    filter.archived === "active" ? isNull(modelProfiles.archivedAt) : filter.archived === "archived" ? isNotNull(modelProfiles.archivedAt) : undefined,
+    filter.claimable === "true" ? eq(modelProfiles.claimable, true) : filter.claimable === "false" ? eq(modelProfiles.claimable, false) : undefined,
   );
   const [rows, [total]] = await Promise.all([
     db.select(staffColumns).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where)
       .orderBy(...orderBy(filter, settings, true)).limit(MODELS_PER_PAGE).offset(pageOffset(filter)),
     db.select({ n: count() }).from(modelProfiles).innerJoin(users, eq(users.id, modelProfiles.userId)).where(where),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows: rows.map((row) => ({ ...row, placeholder: isUnclaimedEmail(row.ownerEmail) })), total: total?.n ?? 0 };
 }
 
 export async function listedModelCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles).where(shown)).map((row) => row.country);
+  return (await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles).where(listed)).map((row) => row.country);
 }
 
 export async function modelCountriesForStaff(db: Db): Promise<string[]> {
@@ -193,6 +202,7 @@ const profileInput = z.object({
 async function updateProfile(db: Database, actor: Actor, input: z.output<typeof profileInput>) {
   const own = await ownProfile(db, actor);
   if (!own) throw new DomainError("not_found");
+  if (own.profile.archivedAt) throw new DomainError("wrong_state");
   if (actor.isMinor && !actor.guardianRelationshipId) throw new DomainError("guardian_required");
   const image = input.image[0] ?? null;
   if (image && image !== own.profile.profileImageFileId) await ownFiles(db, actor.userId, [image], "profile_image", "image");
@@ -217,6 +227,9 @@ export const modelOperations = [
     input: z.object({ visibility: z.enum(["private", "members"]) }),
     handler: async ({ db, actor, input }) => {
       if (!actor.modelProfileId) throw new DomainError("not_found");
+      const [profile] = await db.select({ archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, actor.modelProfileId)).limit(1);
+      if (!profile) throw new DomainError("not_found");
+      if (profile.archivedAt) throw new DomainError("wrong_state");
       // Hiding is always allowed. Showing is the guardian's decision.
       if (actor.isMinor && input.visibility === "members") throw new DomainError("guardian_only");
       await db.update(modelProfiles).set({ visibility: input.visibility, updatedAt: new Date() }).where(eq(modelProfiles.id, actor.modelProfileId));
@@ -231,6 +244,9 @@ export const modelOperations = [
     }),
     handler: async ({ db, actor, input }) => {
       if (!actor.modelProfileId) throw new DomainError("role_not_allowed");
+      const [profile] = await db.select({ archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, actor.modelProfileId)).limit(1);
+      if (!profile) throw new DomainError("not_found");
+      if (profile.archivedAt) throw new DomainError("wrong_state");
       const [file] = await ownFiles(db, actor.userId, input.files.slice(0, 1), "campaign");
       return db.transaction(async (tx) => {
         const [row] = await tx.insert(campaignRecords).values({ modelId: actor.modelProfileId!, title: input.title, category: input.category, year: input.year, evidenceFileId: file!.id }).returning();
@@ -244,7 +260,11 @@ export const modelOperations = [
   op({
     method: "DELETE", path: "/models/me/campaigns/:id", tag: "Profiles", summary: "Remove one of your campaigns", auth: "user", output: dto.emptyDto, input: z.object({}),
     handler: async ({ db, actor, params }) => {
-      const [row] = await db.delete(campaignRecords).where(and(eq(campaignRecords.id, params.id!), eq(campaignRecords.modelId, actor.modelProfileId ?? sql`null`))).returning({ id: campaignRecords.id });
+      if (!actor.modelProfileId) throw new DomainError("not_found");
+      const [profile] = await db.select({ archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, actor.modelProfileId)).limit(1);
+      if (!profile) throw new DomainError("not_found");
+      if (profile.archivedAt) throw new DomainError("wrong_state");
+      const [row] = await db.delete(campaignRecords).where(and(eq(campaignRecords.id, params.id!), eq(campaignRecords.modelId, actor.modelProfileId))).returning({ id: campaignRecords.id });
       if (!row) throw new DomainError("not_found");
       await audit(db, { actorId: actor.userId, action: "campaign.remove", entityType: "campaign", entityId: row.id });
     },
@@ -268,4 +288,5 @@ export const modelOperations = [
       if (model) await notify(db, { userId: model.userId, type: "campaign_decided", href: "/app/profile" });
     },
   }),
+  ...adminModelOperations,
 ];

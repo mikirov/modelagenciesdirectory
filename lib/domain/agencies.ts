@@ -9,6 +9,7 @@ import {
   agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, savedAgencies, users, verificationDocuments,
 } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { adminAgencyOperations } from "./admin-profiles";
 import { audit } from "./audit";
 import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
 import { DomainError, invalidField } from "./errors";
@@ -17,7 +18,6 @@ import { notify } from "./notify";
 import { publicSummary, publicSummaryFilterSchema, searchPublicDirectory, type PublicSummary } from "./public-directory";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
-import { uniqueSlug } from "./slug";
 
 /**
  * The only columns that may leave this module. Adding one here makes it public,
@@ -31,12 +31,13 @@ const publicColumns = {
   offersOnStay: sql<boolean | null>`case when ${agencyProfiles.bookingModelVerifiedAt} is not null then ${agencyProfiles.offersOnStay} end`,
   offersDirectBooking: sql<boolean | null>`case when ${agencyProfiles.bookingModelVerifiedAt} is not null then ${agencyProfiles.offersDirectBooking} end`,
   founderAffiliated: agencyProfiles.founderAffiliated, synthetic: agencyProfiles.synthetic, updatedAt: agencyProfiles.updatedAt,
+  archived: sql<boolean>`${agencyProfiles.archivedAt} is not null`,
 };
 
 export interface PublicAgency {
   id: string; slug: string; name: string; kind: "mother" | "local"; country: string; city: string; description: string; markets: string[];
   website: string | null; instagram: string | null; logoFileId: string | null; claimed: boolean; businessVerified: boolean;
-  offersOnStay: boolean | null; offersDirectBooking: boolean | null; founderAffiliated: boolean; synthetic: boolean; updatedAt: Date;
+  offersOnStay: boolean | null; offersDirectBooking: boolean | null; founderAffiliated: boolean; synthetic: boolean; archived: boolean; updatedAt: Date;
   reputation: Reputation;
 }
 
@@ -70,6 +71,7 @@ export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Set
   const average = sql`(select avg(s.score) from ${agencyReviews} r join review_scores s on s.agency_review_id = r.id where r.agency_id = ${agencyProfiles.id} and r.status in (${counted}))`;
   const conditions: Array<SQL | undefined> = [
     eq(agencyProfiles.listed, true),
+    isNull(agencyProfiles.archivedAt),
     filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q))) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
     exact ? inArray(agencyProfiles.city, exact.cityNames) : undefined,
@@ -106,18 +108,64 @@ export async function agencyBySlug(db: Db, slug: string, settings: Settings): Pr
 
 export async function agenciesByIds(db: Db, ids: string[], settings: Settings): Promise<PublicAgency[]> {
   if (ids.length === 0) return [];
-  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(inArray(agencyProfiles.id, ids), eq(agencyProfiles.listed, true))).orderBy(asc(agencyProfiles.name));
+  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(inArray(agencyProfiles.id, ids), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).orderBy(asc(agencyProfiles.name));
   return withReputation(db, rows, settings);
 }
 
 /** Countries that have at least one listing, for the filter. */
 export async function listedCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(eq(agencyProfiles.listed, true))).map((row) => row.country);
+  return (await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt)))).map((row) => row.country);
 }
 
 export async function listedAgencyCount(db: Db): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(agencyProfiles).where(eq(agencyProfiles.listed, true));
+  const [row] = await db.select({ n: count() }).from(agencyProfiles).where(and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt)));
   return Number(row?.n ?? 0);
+}
+
+export const staffAgencyFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  country: z.string().length(2).optional(),
+  kind: z.enum(["mother", "local"]).optional(),
+  listed: z.enum(["true", "false"]).optional(),
+  state: z.enum(LISTING_STATES).optional(),
+  archived: z.enum(["all", "active", "archived"]).default("all"),
+  claimable: z.enum(["true", "false"]).optional(),
+  sort: z.enum(["name", "newest", "updated"]).default("name"),
+  page: z.coerce.number().int().min(1).max(10_000).default(1),
+});
+
+export interface StaffAgency {
+  id: string; slug: string; name: string; kind: "mother" | "local"; country: string; city: string; listed: boolean;
+  claimed: boolean; businessVerified: boolean; claimable: boolean; archived: boolean; founderAffiliated: boolean;
+  createdAt: Date; updatedAt: Date;
+}
+
+export async function searchAgenciesForStaff(db: Db, filter: z.input<typeof staffAgencyFilterSchema>): Promise<{ rows: StaffAgency[]; total: number }> {
+  const current = typeof filter.page === "number" ? filter.page : 1;
+  const archivedAt = filter.archived ?? "all";
+  const sort = filter.sort ?? "name";
+  const where = and(
+    filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q))) : undefined,
+    filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
+    filter.kind ? eq(agencyProfiles.kind, filter.kind) : undefined,
+    filter.listed === "true" ? eq(agencyProfiles.listed, true) : filter.listed === "false" ? eq(agencyProfiles.listed, false) : undefined,
+    filter.state === "unclaimed" ? isNull(agencyProfiles.claimedAt) : filter.state === "claimed" ? isNotNull(agencyProfiles.claimedAt) : filter.state === "verified" ? isNotNull(agencyProfiles.businessVerifiedAt) : undefined,
+    archivedAt === "active" ? isNull(agencyProfiles.archivedAt) : archivedAt === "archived" ? isNotNull(agencyProfiles.archivedAt) : undefined,
+    filter.claimable === "true" ? eq(agencyProfiles.claimable, true) : filter.claimable === "false" ? eq(agencyProfiles.claimable, false) : undefined,
+  );
+  const order: SQL[] = sort === "updated" ? [desc(agencyProfiles.updatedAt), asc(agencyProfiles.name)] : sort === "newest" ? [desc(agencyProfiles.createdAt), asc(agencyProfiles.name)] : [asc(agencyProfiles.name), asc(agencyProfiles.id)];
+  const columns = {
+    id: agencyProfiles.id, slug: agencyProfiles.slug, name: agencyProfiles.name, kind: agencyProfiles.kind,
+    country: agencyProfiles.country, city: agencyProfiles.city, listed: agencyProfiles.listed,
+    claimed: sql<boolean>`${agencyProfiles.claimedAt} is not null`, businessVerified: sql<boolean>`${agencyProfiles.businessVerifiedAt} is not null`,
+    claimable: agencyProfiles.claimable, archived: sql<boolean>`${agencyProfiles.archivedAt} is not null`,
+    founderAffiliated: agencyProfiles.founderAffiliated, createdAt: agencyProfiles.createdAt, updatedAt: agencyProfiles.updatedAt,
+  };
+  const [rows, [total]] = await Promise.all([
+    db.select(columns).from(agencyProfiles).where(where).orderBy(...order).limit(AGENCIES_PER_PAGE).offset((current - 1) * AGENCIES_PER_PAGE),
+    db.select({ n: count() }).from(agencyProfiles).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
 }
 
 // --- Shortlist and views ----------------------------------------------------
@@ -162,6 +210,7 @@ async function updateAgency(db: Database, actor: Actor, settings: Settings, agen
   if (!actor.agencyIds.includes(agencyId)) throw new DomainError("not_found");
   const [current] = await db.select().from(agencyProfiles).where(eq(agencyProfiles.id, agencyId)).limit(1);
   if (!current) throw new DomainError("not_found");
+  if (current.archivedAt) throw new DomainError("wrong_state");
   const logoFileId = input.logo[0] ?? null;
   // An unchanged logo may have been uploaded by a colleague, so only new files are checked.
   if (logoFileId && logoFileId !== current.logoFileId) await ownFiles(db, actor.userId, [logoFileId], "agency_logo", "logo");
@@ -180,7 +229,7 @@ async function claimAgency(db: Database, actor: Actor, settings: Settings, agenc
   const role = authorize(actor, "claim_agency", settings);
   const [agency] = await db.select().from(agencyProfiles).where(and(eq(agencyProfiles.id, agencyId), eq(agencyProfiles.listed, true))).limit(1);
   if (!agency) throw new DomainError("not_found");
-  if (agency.claimedAt) throw new DomainError("wrong_state");
+  if (agency.archivedAt || agency.claimedAt) throw new DomainError("wrong_state");
   if ((role === "mother_agency") !== (agency.kind === "mother")) throw new DomainError("role_not_allowed");
   const documents = await ownFiles(db, actor.userId, input.files, "claim");
   return db.transaction(async (tx) => {
@@ -202,9 +251,15 @@ async function decideClaim(db: Database, staff: Actor, claimId: string, input: {
     if (!row) throw new DomainError("wrong_state");
     if (row.userId === staff.userId) throw new DomainError("conflict_of_interest");
     if (input.approve) {
-      const [agency] = await tx.update(agencyProfiles).set({ claimedAt: new Date(), businessVerifiedAt: new Date(), updatedAt: new Date() })
-        .where(and(eq(agencyProfiles.id, row.agencyId), isNull(agencyProfiles.claimedAt))).returning({ id: agencyProfiles.id });
-      if (!agency) throw new DomainError("conflict");
+      const now = new Date();
+      const [agency] = await tx.update(agencyProfiles).set({ claimedAt: now, businessVerifiedAt: now, updatedAt: now })
+        .where(and(eq(agencyProfiles.id, row.agencyId), isNull(agencyProfiles.claimedAt), isNull(agencyProfiles.archivedAt))).returning({ id: agencyProfiles.id });
+      if (!agency) {
+        const [target] = await tx.select({ archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, row.agencyId)).limit(1);
+        if (!target) throw new DomainError("not_found");
+        if (target.archivedAt) throw new DomainError("wrong_state");
+        throw new DomainError("conflict");
+      }
       await tx.insert(agencyRepresentatives).values({ agencyId: row.agencyId, userId: row.userId, position: row.position }).onConflictDoUpdate({ target: [agencyRepresentatives.agencyId, agencyRepresentatives.userId], set: { revokedAt: null } });
     }
     await audit(tx, { actorId: staff.userId, asStaff: true, action: input.approve ? "claim.approve" : "claim.reject", entityType: "claim", entityId: claimId, reason: input.reason });
@@ -212,12 +267,6 @@ async function decideClaim(db: Database, staff: Actor, claimId: string, input: {
   });
   await notify(db, { userId: claim.userId, type: "claim_decided", href: "/app/organisation" });
 }
-
-const listing = z.object({
-  name: f.text(120), kind: z.enum(["mother", "local"], { error: f.code("bad_choice") }), country: f.country, city: f.text(80),
-  description: f.optionalText(1500), website: f.optionalUrl, markets: z.array(f.choice(MARKETS)).default([]),
-  listed: z.boolean().default(false), founderAffiliated: z.boolean().default(false), bookingVerified: z.boolean().default(false), reason: f.reason,
-});
 
 const requireBrowse = (actor: Actor | null, settings: Settings) => authorize(actor, "browse_directory", settings);
 
@@ -268,24 +317,7 @@ export const agencyOperations = [
     input: z.object({ approve: z.boolean(), reason: f.optionalText(2000) }),
     handler: ({ db, actor, params, input }) => decideClaim(db, actor, params.id!, input),
   }),
-  op({
-    method: "POST", path: "/admin/agencies", tag: "Administration", summary: "Add a directory listing", auth: { staff: "claims" }, output: dto.createdDto, input: listing,
-    handler: async ({ db, actor, input }) => db.transaction(async (tx) => {
-      const { bookingVerified: _b, reason, ...values } = input;
-      const [row] = await tx.insert(agencyProfiles).values({ ...values, description: values.description ?? "", slug: uniqueSlug(input.name) }).returning();
-      await audit(tx, { actorId: actor.userId, asStaff: true, action: "agency.create", entityType: "agency", entityId: row!.id, reason });
-      return { id: row!.id };
-    }),
-  }),
-  op({
-    method: "PATCH", path: "/admin/agencies/:id", tag: "Administration", summary: "Correct a directory listing", auth: { staff: "claims" }, output: dto.emptyDto, input: listing,
-    handler: async ({ db, actor, params, input }) => db.transaction(async (tx) => {
-      const { bookingVerified, reason, ...values } = input;
-      const [row] = await tx.update(agencyProfiles).set({ ...values, description: values.description ?? "", bookingModelVerifiedAt: bookingVerified ? new Date() : null, updatedAt: new Date() }).where(eq(agencyProfiles.id, params.id!)).returning({ id: agencyProfiles.id });
-      if (!row) throw new DomainError("not_found");
-      await audit(tx, { actorId: actor.userId, asStaff: true, action: "agency.correct", entityType: "agency", entityId: row.id, reason, details: { listed: input.listed, founderAffiliated: input.founderAffiliated, bookingVerified } });
-    }),
-  }),
+  ...adminAgencyOperations,
 ];
 
 /** Staff view. The private part is joined only here. */

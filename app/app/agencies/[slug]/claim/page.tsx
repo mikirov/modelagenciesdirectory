@@ -14,7 +14,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const { settings } = await requireCapability("claim_agency");
   const agency = await agencyBySlug(getDb(), slug, settings);
-  if (!agency || agency.claimed) notFound();
+  if (!agency || agency.claimed || agency.archived) notFound();
   const t = await getTranslations("directory");
   return (
     <>

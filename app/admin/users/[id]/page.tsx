@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { OpButton } from "@/components/form/op-button";
 import { OpForm } from "@/components/form/op-form";
 import type { FieldSpec } from "@/components/form/types";
+import { ButtonLink } from "@/components/ui/button";
 import { Badge, Details, Notice, PageHeader, Panel, Timeline } from "@/components/ui/primitives";
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb } from "@/lib/db";
@@ -17,11 +18,12 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
   const actor = await requireStaff("users");
   const detail = await personDetail(getDb(), (await params).id);
   if (!detail) notFound();
-  const [t, common, labels, format] = await Promise.all([getTranslations("platform.people"), getTranslations("admin.common"), getTranslations("labels"), dateFormat(actor)]);
+  const [t, common, labels, format, relationships] = await Promise.all([getTranslations("platform.people"), getTranslations("admin.common"), getTranslations("labels"), dateFormat(actor), getTranslations("admin.relationships")]);
   const { person, photoFileId, roles, staff, applications, memberships, agencies, history, passkeyCount } = detail;
   const own = person.id === actor.userId;
   const manageStaff = canStaff(actor, "staff");
   const maySuspend = !own && (manageStaff || staff.length === 0);
+  const mayAddRelationship = person.emailVerified && canStaff(actor, "relationships");
   const path = `/api/v1/admin/users/${person.id}`;
   const reason: FieldSpec = { name: "reason", label: common("reason"), help: t("reasonHelp"), type: "textarea", required: true, maxLength: 2000 };
   const given = staff.map((item) => item.role);
@@ -43,9 +45,14 @@ export default async function PersonPage({ params }: { params: Promise<{ id: str
           </span>
         )}
         intro={<Badge tone={person.suspendedAt ? "negative" : person.emailVerified ? "positive" : "caution"}>{person.suspendedAt ? t("statuses.suspended") : person.emailVerified ? t("active") : t("statuses.unconfirmed")}</Badge>}
-        actions={!maySuspend ? null : person.suspendedAt
-          ? <OpButton action={`${path}/restore`} label={t("restore")} variant="primary" confirm={{ title: t("restoreTitle"), body: t("restoreBody"), confirmLabel: t("restore"), fields: [reason] }} />
-          : <OpButton action={`${path}/suspend`} label={t("suspend")} variant="destructive" confirm={{ title: t("suspendTitle"), body: t("suspendBody"), confirmLabel: t("suspend"), fields: [reason] }} />}
+        actions={!maySuspend && !mayAddRelationship ? null : (
+          <>
+            {mayAddRelationship ? <ButtonLink variant="secondary" href={`/admin/relationships/new?subjectId=${person.id}`}>{relationships("addForPerson")}</ButtonLink> : null}
+            {!maySuspend ? null : person.suspendedAt
+              ? <OpButton action={`${path}/restore`} label={t("restore")} variant="primary" confirm={{ title: t("restoreTitle"), body: t("restoreBody"), confirmLabel: t("restore"), fields: [reason] }} />
+              : <OpButton action={`${path}/suspend`} label={t("suspend")} variant="destructive" confirm={{ title: t("suspendTitle"), body: t("suspendBody"), confirmLabel: t("suspend"), fields: [reason] }} />}
+          </>
+        )}
       />
       <div className="space-y-6">
         {own ? <Notice tone="caution">{t("ownAccount")}</Notice> : maySuspend ? null : <Notice>{t("staffAccount")}</Notice>}

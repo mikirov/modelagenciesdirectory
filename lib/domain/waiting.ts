@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, inArray, min, ne, type SQL } from "drizzle-orm";
+import { and, count, eq, inArray, isNull, min, ne, type SQL } from "drizzle-orm";
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "@/lib/db";
 import {
@@ -26,7 +26,7 @@ const QUEUES: Record<Queue, (db: Db) => Array<Promise<Waiting>>> = {
   ))],
   claims: (db) => [tally(db, agencyClaims, agencyClaims.createdAt, eq(agencyClaims.status, "pending"))],
   relationships: (db) => [
-    tally(db, professionalRelationships, professionalRelationships.createdAt, eq(professionalRelationships.status, "pending")), tally(db, campaignRecords, campaignRecords.createdAt, eq(campaignRecords.status, "pending")),
+    tally(db, professionalRelationships, professionalRelationships.createdAt, and(eq(professionalRelationships.status, "pending"), isNull(professionalRelationships.archivedAt))), tally(db, campaignRecords, campaignRecords.createdAt, eq(campaignRecords.status, "pending")),
   ],
   reviews: (db) => [
     tally(db, agencyReviews, agencyReviews.submittedAt, eq(agencyReviews.status, "submitted")), tally(db, modelReviews, modelReviews.submittedAt, eq(modelReviews.status, "submitted")),

@@ -57,12 +57,14 @@ const platform = {
     system: "System", asStaff: "As staff", clear: "Clear filters", times: "Times are shown in {zone}.", allOf: "Everything about this record",
     entities: {
       abuse_report: "Abuse report", agency: "Agency", agency_review: "Agency review", appeal: "Appeal", application: "Application", campaign: "Campaign", claim: "Agency claim", data_request: "Data request", dispute: "Dispute", file: "File", financial_report: "Financial report",
-      guardian_relationship: "Guardian", membership: "Membership", model: "Model profile", model_review: "Model review", notification_template: "Notification email", policy: "Policy", relationship: "Relationship", response: "Reply", setting: "Setting", support_case: "Support case", user: "Account", verification: "Check",
+      guardian_relationship: "Guardian", membership: "Membership", model: "Model profile", model_review: "Model review", notification_template: "Notification email", policy: "Policy", relationship: "Relationship", response: "Reply", brand: "Brand profile", photographer: "Photographer profile", setting: "Setting", support_case: "Support case", user: "Account", verification: "Check",
     },
     actions: {
       abuse: { close: "Abuse report closed", report: "Abuse reported" },
       account: { create: "Account created", password_reset: "Password reset", update: "Account changed", suspend: "Account suspended", restore: "Suspension lifted" },
-      agency: { correct: "Agency listing corrected", create: "Agency listing added", update: "Agency profile updated" },
+      agency: { correct: "Agency listing corrected", create: "Agency listing added", update: "Agency profile updated", archive: "Agency listing archived", unarchive: "Agency listing restored" },
+      brand: { create: "Brand profile added", update: "Brand profile updated", archive: "Brand profile archived", unarchive: "Brand profile restored" },
+      photographer: { create: "Photographer profile added", update: "Photographer profile updated", archive: "Photographer profile archived", unarchive: "Photographer profile restored" },
       appeal: { decide: "Appeal decided", open: "Appeal opened", start: "Appeal review started" },
       application: { draft: "Application saved", awaiting_guardian: "Application waits for guardian", submitted: "Application submitted", under_review: "Application review started", info_requested: "Information requested", approved: "Application approved", rejected: "Application rejected", withdrawn: "Application withdrawn" },
       billing: { checkout_started: "Checkout started" },
@@ -72,9 +74,12 @@ const platform = {
       file: { delete: "File deleted" },
       guardian: { approve: "Guardian approved", consent: "Guardian consent given", consent_change: "Guardian consent changed", decline: "Guardian declined", decline_invitation: "Guardian invitation declined", invite: "Guardian invited", visibility: "Guardian changed visibility", withdraw: "Guardian consent withdrawn" },
       membership: { pending: "Membership pending", active: "Membership active", past_due: "Membership past due", cancelled: "Membership cancelled", expired: "Membership expired", refunded: "Membership refunded", cancel_requested: "Cancellation requested by staff", refund_requested: "Refund requested by staff" },
-      model: { update: "Model profile updated", visibility: "Model profile visibility changed" },
+      model: { create: "Model profile added", update: "Model profile updated", visibility: "Model profile visibility changed", archive: "Model profile archived", unarchive: "Model profile restored" },
       policy: { draft: "Policy draft created", edit_draft: "Policy draft edited", publish: "Policy published" },
-      relationship: { submit: "Relationship submitted", evidence: "Relationship evidence added", verified: "Relationship verified", rejected: "Relationship rejected", info_requested: "Relationship evidence requested" },
+      relationship: {
+        submit: "Relationship submitted", evidence: "Relationship evidence added", verified: "Relationship verified", rejected: "Relationship rejected",
+        info_requested: "Relationship evidence requested", create: "Relationship added", update: "Relationship updated", archive: "Relationship archived", unarchive: "Relationship restored",
+      },
       response: { submit: "Reply submitted", publish: "Reply published", reject: "Reply rejected" },
       review: {
         submit: "Review submitted", amend: "Review amended", withdraw: "Review withdrawn", approve: "Review approved", reject: "Review rejected", publish: "Review published", restrict: "Review hidden", restore: "Review shown again", dispute: "Review disputed",

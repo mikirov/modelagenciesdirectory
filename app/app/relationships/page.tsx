@@ -38,7 +38,7 @@ export default async function RelationshipsPage() {
                 <p className="figures">{labels(`relationship.${row.kind}`)}. {row.endedOn ? t("period", { start: format.day(row.startedOn), end: format.day(row.endedOn) }) : t("ongoing", { start: format.day(row.startedOn) })}.</p>
                 <p className="mt-2 max-w-[66ch] whitespace-pre-line break-words text-soft">{row.description}</p>
                 {row.reason ? <div className="mt-4"><Notice tone="caution" title={t("reason")}>{row.reason}</Notice></div> : null}
-                {row.status === "verified" ? <div className="mt-5">{row.hasReview ? <span className="text-soft">{t("reviewed")}</span> : <ButtonLink href={`/app/reviews/new?relationship=${row.id}`}>{t("write")}</ButtonLink>}</div> : null}
+                {row.status === "verified" && (row.hasReview || !row.targetArchived) ? <div className="mt-5">{row.hasReview ? <span className="text-soft">{t("reviewed")}</span> : <ButtonLink href={`/app/reviews/new?relationship=${row.id}`}>{t("write")}</ButtonLink>}</div> : null}
                 {row.status === "info_requested" ? (
                   <div className="mt-6 border-t border-line pt-5">
                     <OpForm action={`/api/v1/relationships/${row.id}/evidence`} submitLabel={t("addEvidence")} success={t("sent")} fields={[

@@ -13,6 +13,10 @@ import { isErased, MEMBER_ROLES, MODEL_ROLES, STAFF_ROLES, type MemberRole, type
 import { DomainError } from "./errors";
 import { notify } from "./notify";
 
+export const UNCLAIMED_DOMAIN = "unclaimed.invalid";
+export const isUnclaimedEmail = (email: string) => email.toLowerCase().endsWith(`@${UNCLAIMED_DOMAIN}`);
+export const isReservedEmail = (email: string) => email.toLowerCase().endsWith(".invalid");
+
 type Person = typeof users.$inferSelect;
 
 async function lockPerson(tx: Transaction, id: string): Promise<Person> {

@@ -1,9 +1,11 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, not, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { adminPhotographerOperations } from "./admin-profiles";
+import { isUnclaimedEmail } from "./people";
 import type { Settings } from "./settings";
 
 export const PHOTOGRAPHER_SORTS = ["name", "newest"] as const;
@@ -19,25 +21,30 @@ export const photographerFilterSchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 export type PhotographerFilter = z.input<typeof photographerFilterSchema>;
+export const staffPhotographerFilterSchema = photographerFilterSchema.extend({
+  archived: z.enum(["all", "active", "archived"]).default("all"),
+  claimable: z.enum(["true", "false"]).optional(),
+});
 
 export interface PublicPhotographer {
   userId: string; professionalName: string; country: string; city: string | null; portfolioUrl: string;
-  profileImageFileId: string | null; visibility: "private" | "members"; createdAt: Date; hasVerifiedRelationship: boolean;
+  profileImageFileId: string | null; visibility: "private" | "members"; archived: boolean; createdAt: Date; hasVerifiedRelationship: boolean;
 }
 
 export interface StaffPhotographer extends PublicPhotographer {
-  ownerName: string; ownerEmail: string; suspended: boolean;
+  ownerName: string; ownerEmail: string; suspended: boolean; claimable: boolean; placeholder: boolean;
 }
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
-const verifiedRelationship = sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${photographerProfiles.userId} and r.role = 'photographer' and r.status = 'verified' and r.target_model_id is not null)`;
+const verifiedRelationship = sql`exists (select 1 from ${professionalRelationships} r where r.user_id = ${photographerProfiles.userId} and r.role = 'photographer' and r.status = 'verified' and r.archived_at is null and r.target_model_id is not null)`;
 
-const memberVisible = and(
+const visibleProfile = and(
   eq(photographerProfiles.visibility, "members"),
   sql`exists (select 1 from ${users} u where u.id = ${photographerProfiles.userId} and u.suspended_at is null)`,
   sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${photographerProfiles.userId} and ur.role = 'photographer' and ur.revoked_at is null)`,
 );
+const listedProfile = and(visibleProfile, isNull(photographerProfiles.archivedAt));
 
 const columns = {
   userId: photographerProfiles.userId,
@@ -47,6 +54,7 @@ const columns = {
   portfolioUrl: photographerProfiles.portfolioUrl,
   profileImageFileId: photographerProfiles.profileImageFileId,
   visibility: photographerProfiles.visibility,
+  archived: sql<boolean>`${photographerProfiles.archivedAt} is not null`,
   createdAt: photographerProfiles.createdAt,
   hasVerifiedRelationship: sql<boolean>`${verifiedRelationship}`,
 };
@@ -77,21 +85,27 @@ async function page(db: Db, where: SQL | undefined, filter: PhotographerFilter):
 
 export async function searchPhotographers(db: Db, actor: Actor, settings: Settings, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
   authorize(actor, "browse_photographers", settings);
-  return page(db, and(memberVisible, ...filterConditions(filter)), filter);
+  return page(db, and(listedProfile, ...filterConditions(filter)), filter);
 }
 
 export async function photographerByUserId(db: Db, actor: Actor, settings: Settings, userId: string): Promise<PublicPhotographer | null> {
   authorize(actor, "browse_photographers", settings);
-  const [row] = await db.select(columns).from(photographerProfiles).where(and(eq(photographerProfiles.userId, userId), memberVisible)).limit(1);
+  const [row] = await db.select(columns).from(photographerProfiles).where(and(eq(photographerProfiles.userId, userId), visibleProfile)).limit(1);
   return row ?? null;
 }
 
-export async function searchPhotographersForStaff(db: Db, filter: PhotographerFilter): Promise<{ rows: StaffPhotographer[]; total: number }> {
+export async function searchPhotographersForStaff(db: Db, filter: z.input<typeof staffPhotographerFilterSchema>): Promise<{ rows: StaffPhotographer[]; total: number }> {
   const current = typeof filter.page === "number" ? filter.page : 1;
-  const conditions = [...filterConditions(filter, true), filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined];
+  const conditions = [
+    ...filterConditions(filter, true),
+    filter.visibility ? eq(photographerProfiles.visibility, filter.visibility) : undefined,
+    filter.archived === "active" ? isNull(photographerProfiles.archivedAt) : filter.archived === "archived" ? isNotNull(photographerProfiles.archivedAt) : undefined,
+    filter.claimable === "true" ? eq(photographerProfiles.claimable, true) : filter.claimable === "false" ? eq(photographerProfiles.claimable, false) : undefined,
+  ];
   const where = and(...conditions);
   const staffColumns = {
     ...columns,
+    claimable: photographerProfiles.claimable,
     ownerName: users.name,
     ownerEmail: users.email,
     suspended: sql<boolean>`${users.suspendedAt} is not null`,
@@ -101,13 +115,15 @@ export async function searchPhotographersForStaff(db: Db, filter: PhotographerFi
       .orderBy(...orderBy(filter)).limit(PHOTOGRAPHERS_PER_PAGE).offset((current - 1) * PHOTOGRAPHERS_PER_PAGE),
     db.select({ n: count() }).from(photographerProfiles).innerJoin(users, eq(users.id, photographerProfiles.userId)).where(where),
   ]);
-  return { rows, total: total?.n ?? 0 };
+  return { rows: rows.map((row) => ({ ...row, placeholder: isUnclaimedEmail(row.ownerEmail) })), total: total?.n ?? 0 };
 }
 
 export async function listedPhotographerCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles).where(memberVisible)).map((row) => row.country);
+  return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles).where(listedProfile)).map((row) => row.country);
 }
 
 export async function photographerCountriesForStaff(db: Db): Promise<string[]> {
   return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles)).map((row) => row.country);
 }
+
+export const photographerOperations = [...adminPhotographerOperations];

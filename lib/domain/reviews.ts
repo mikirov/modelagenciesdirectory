@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -8,7 +8,7 @@ import type { Database, Db, Transaction } from "@/lib/db";
 import {
   agencyProfiles, agencyRepresentatives, agencyReviews, guardianRelationships, modelPrivate, modelProfiles, modelReviews, moderationEvents, professionalRelationships, reviewDisputes, reviewResponses, reviewScores, users,
 } from "@/lib/db/schema";
-import { authorizeReview, type Actor } from "@/lib/permissions/check";
+import { authorizeReview, type Actor, type ReviewTarget } from "@/lib/permissions/check";
 import { audit } from "./audit";
 import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, REVIEW_STATUSES, type ReviewStatus } from "./constants";
 import { contentFlags, hasContactDetails, mentionsAppearance, normalise } from "./content-check";
@@ -146,13 +146,22 @@ async function abuseFlags(db: Db, actor: Actor, type: ReviewType, targetId: stri
 const reviewText = { title: f.text(120, 5), body: f.text(4000, 60), scores: z.record(z.string(), z.number(), { error: f.code("scores_incomplete") }), truthful: f.agree };
 
 async function submitReview(db: Database, actor: Actor, settings: Settings, input: { relationshipId: string; title: string; body: string; scores: Record<string, number> }) {
-  const [relationship] = await db.select().from(professionalRelationships).where(and(eq(professionalRelationships.id, input.relationshipId), eq(professionalRelationships.userId, actor.userId))).limit(1);
+  const [relationship] = await db.select().from(professionalRelationships).where(and(eq(professionalRelationships.id, input.relationshipId), eq(professionalRelationships.userId, actor.userId), isNull(professionalRelationships.archivedAt))).limit(1);
   if (!relationship) throw new DomainError("relationship_required");
   const type: ReviewType = relationship.targetAgencyId ? "agency" : "model";
   const targetId = (relationship.targetAgencyId ?? relationship.targetModelId)!;
-  const target = type === "agency"
-    ? await db.select({ kind: agencyProfiles.kind }).from(agencyProfiles).where(eq(agencyProfiles.id, targetId)).then(([row]) => ({ type, id: targetId, kind: row?.kind }))
-    : await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, targetId)).then(([row]) => ({ type, id: targetId, userId: row?.userId }));
+  let target: ReviewTarget;
+  if (type === "agency") {
+    const [row] = await db.select({ kind: agencyProfiles.kind, archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, targetId)).limit(1);
+    if (!row) throw new DomainError("not_found");
+    if (row.archivedAt) throw new DomainError("wrong_state");
+    target = { type, id: targetId, kind: row.kind };
+  } else {
+    const [row] = await db.select({ userId: modelProfiles.userId, archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, targetId)).limit(1);
+    if (!row) throw new DomainError("not_found");
+    if (row.archivedAt) throw new DomainError("wrong_state");
+    target = { type, id: targetId, userId: row.userId };
+  }
   const role = authorizeReview(actor, target, relationship, settings);
   const scores = scoresFor(type, input.scores);
   const flags = [...checkText(type, input.title, input.body), ...(await abuseFlags(db, actor, type, targetId, input.body))];

@@ -70,10 +70,11 @@ describe("brand member directory", () => {
       representativeName: visible.representativeName,
       position: "Director",
       profileImageFileId: null,
+      archived: false,
       createdAt: visible.createdAt,
     }]);
     expect(Object.keys(result.rows[0]!).sort()).toEqual([
-      "companyName", "country", "createdAt", "position", "profileImageFileId", "representativeName", "userId", "website",
+      "archived", "companyName", "country", "createdAt", "position", "profileImageFileId", "representativeName", "userId", "website",
     ]);
   });
 
@@ -97,7 +98,7 @@ describe("brand member directory", () => {
 
   test("brandByUserId returns the full profile and hides invisible brands", async () => {
     const owner = await makeUser({ roles: ["brand_client"] });
-    const visible = await makeBrand(owner);
+    const { archivedAt: _archivedAt, claimable: _claimable, visibility: _visibility, ...visible } = await makeBrand(owner);
     const rolelessOwner = await makeUser();
     await makeBrand(rolelessOwner);
     const suspendedOwner = await makeUser({ roles: ["brand_client"] });

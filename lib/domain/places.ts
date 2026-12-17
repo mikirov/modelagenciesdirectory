@@ -1,5 +1,5 @@
 import "server-only";
-import { count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { agencyProfiles } from "@/lib/db/schema";
 import { countryName } from "./countries";
@@ -16,7 +16,7 @@ export interface CountryPlace extends Place { code: string }
 /** Countries that have listings. Example listings count for visitors but never for search engines. */
 export async function listedPlaces(db: Db): Promise<CountryPlace[]> {
   const rows = await db.select({ country: agencyProfiles.country, synthetic: agencyProfiles.synthetic, n: count() })
-    .from(agencyProfiles).where(eq(agencyProfiles.listed, true)).groupBy(agencyProfiles.country, agencyProfiles.synthetic);
+    .from(agencyProfiles).where(and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).groupBy(agencyProfiles.country, agencyProfiles.synthetic);
   const countries = new Map<string, CountryPlace>();
   for (const row of rows) {
     const name = countryName(row.country);

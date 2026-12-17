@@ -166,6 +166,8 @@ const member = {
   settings: {
     photoTitle: "Your photo",
     photoBody: "This picture appears with your profile. You can change it whenever you like.",
+    photoArchivedTitle: "Archived profile",
+    photoArchivedBody: "This profile is archived, so its photo cannot be changed. Contact support if you think this is a mistake.",
     photoSave: "Save photo",
     photoSaved: "Your photo is saved",
     photoLabel: "Photo",

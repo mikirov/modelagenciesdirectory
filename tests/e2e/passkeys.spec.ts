@@ -30,6 +30,22 @@ test("a member can add and remove a passkey from an older session", async ({ bro
   await authenticator!.dispose();
 });
 
+test("a network failure while adding a passkey clears busy and shows an error", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("passkey-offline");
+  await register(page, email, "Synthetic Offline");
+
+  await page.goto("/app/settings/security");
+  await expect(page.getByRole("heading", { name: "Passkeys" })).toBeVisible();
+  const pattern = "**/api/auth/passkey/generate-register-options*";
+  await page.route(pattern, (route) => route.abort());
+  await page.getByRole("button", { name: "Add a passkey" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "The connection dropped" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Add a passkey" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Add a passkey" })).not.toHaveAttribute("aria-busy", "true");
+  await page.unroute(pattern);
+});
+
 test("staff without TOTP are told to turn it on before removing their last passkey", async ({ browser }) => {
   const page = await (await newVisitor(browser)).newPage();
   const authenticator = await newVirtualAuthenticator(page);

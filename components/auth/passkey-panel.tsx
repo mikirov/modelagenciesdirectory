@@ -66,17 +66,22 @@ export function PasskeyPanel({ isStaff, twoFactorEnabled }: { isStaff: boolean; 
     setError(null);
     setNotice(null);
     const name = passkeyName.trim();
-    const result = await authClient.passkey.addPasskey(name ? { name } : undefined);
-    setBusy(null);
-    if (result.error || !result.data) {
-      const code = result.error && "code" in result.error ? (result.error as { code?: string }).code : undefined;
-      setError(errorMessage(code));
-      return;
+    try {
+      const result = await authClient.passkey.addPasskey(name ? { name } : undefined);
+      if (result.error || !result.data) {
+        const code = result.error && "code" in result.error ? (result.error as { code?: string }).code : undefined;
+        setError(errorMessage(code));
+        return;
+      }
+      setPasskeyName("");
+      setNotice(t("added"));
+      setLoading(true);
+      setVersion((value) => value + 1);
+    } catch {
+      setError(ui("offline"));
+    } finally {
+      setBusy(null);
     }
-    setPasskeyName("");
-    setNotice(t("added"));
-    setLoading(true);
-    setVersion((value) => value + 1);
   }
 
   async function remove(id: string) {

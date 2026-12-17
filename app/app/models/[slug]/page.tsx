@@ -6,7 +6,7 @@ import { ReportButton } from "@/components/directory/report-button";
 import { ReputationPanel } from "@/components/directory/reputation-panel";
 import { ReviewCard } from "@/components/directory/review-card";
 import { ButtonLink } from "@/components/ui/button";
-import { Chip, Details, PageHeader, Panel } from "@/components/ui/primitives";
+import { Chip, Details, Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { countryName } from "@/lib/domain/countries";
@@ -33,9 +33,10 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
       <PageHeader
         back={<Link className="link" href="/app/models">{t("back")}</Link>} title={model.professionalName}
         intro={<>{[model.city, countryName(model.country)].filter(Boolean).join(", ")}{model.synthetic ? <span className="ml-3"><Chip>{d("synthetic")}</Chip></span> : null}</>}
-        actions={<>{can(actor, "review_model", settings) ? <ButtonLink href={`/app/relationships/new?model=${model.id}`}>{t("review")}</ButtonLink> : null}<ReportButton subjectType="model" subjectId={model.id} /></>}
+        actions={<>{!model.archived && can(actor, "review_model", settings) ? <ButtonLink href={`/app/relationships/new?model=${model.id}`}>{t("review")}</ButtonLink> : null}<ReportButton subjectType="model" subjectId={model.id} /></>}
       />
       <div className="space-y-6">
+        {model.archived ? <Notice title={d("profile.archivedTitle")}>{d("profile.archivedBody")}</Notice> : null}
         <div className="grid items-start gap-6 lg:grid-cols-[17rem_1fr]">
           {model.profileImageFileId ? <img src={`/api/media/${model.profileImageFileId}`} alt={t("photoAlt", { name: model.professionalName })} width={272} height={340} className="aspect-[4/5] w-full bg-sunken object-cover" /> : <div className="grid aspect-[4/5] place-items-center bg-sunken text-sm text-soft">{t("noImage")}</div>}
           <Panel>

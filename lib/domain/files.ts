@@ -135,7 +135,7 @@ export async function openImage(db: Db, actor: Actor | null, settings: Settings,
       const [brand] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles)
         .innerJoin(users, eq(users.id, brandClientProfiles.userId))
         .where(and(
-          eq(brandClientProfiles.profileImageFileId, fileId), isNull(users.suspendedAt),
+          eq(brandClientProfiles.profileImageFileId, fileId), eq(brandClientProfiles.visibility, "members"), isNull(users.suspendedAt),
           sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${brandClientProfiles.userId} and ur.role = 'brand_client' and ur.revoked_at is null)`,
         )).limit(1);
       if (brand) return { file, data: await readFile(db, file), isPublic: true };

@@ -18,10 +18,10 @@ import type { Settings } from "./settings";
 
 export async function reviewTarget(db: Db, type: "agency" | "model", id: string): Promise<(ReviewTarget & { name: string }) | null> {
   if (type === "agency") {
-    const [row] = await db.select().from(agencyProfiles).where(and(eq(agencyProfiles.id, id), eq(agencyProfiles.listed, true))).limit(1);
+    const [row] = await db.select().from(agencyProfiles).where(and(eq(agencyProfiles.id, id), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).limit(1);
     return row ? { type, id, kind: row.kind, name: row.name } : null;
   }
-  const [row] = await db.select().from(modelProfiles).where(and(eq(modelProfiles.id, id), eq(modelProfiles.visibility, "members"))).limit(1);
+  const [row] = await db.select().from(modelProfiles).where(and(eq(modelProfiles.id, id), eq(modelProfiles.visibility, "members"), isNull(modelProfiles.archivedAt))).limit(1);
   return row ? { type, id, userId: row.userId, name: row.professionalName } : null;
 }
 
@@ -45,7 +45,7 @@ async function createRelationship(db: Database, actor: Actor, settings: Settings
   const id = await db.transaction(async (tx) => {
     const targetColumn = type === "agency" ? professionalRelationships.targetAgencyId : professionalRelationships.targetModelId;
     const [open] = await tx.select({ id: professionalRelationships.id }).from(professionalRelationships)
-      .where(and(eq(professionalRelationships.userId, actor.userId), eq(targetColumn, target.id), inArray(professionalRelationships.status, ["awaiting_guardian", "pending", "info_requested"]))).limit(1);
+      .where(and(eq(professionalRelationships.userId, actor.userId), eq(targetColumn, target.id), inArray(professionalRelationships.status, ["awaiting_guardian", "pending", "info_requested"]), isNull(professionalRelationships.archivedAt))).limit(1);
     if (open) throw new DomainError("already_exists");
     const [row] = await tx.insert(professionalRelationships).values({
       userId: actor.userId, role, agencyId: role === "mother_agency" || role === "local_agency" ? (actor.agencyIds[0] ?? null) : null,
@@ -66,7 +66,7 @@ const columns = { relationship: professionalRelationships, agencyName: agencyPro
 export async function myRelationships(db: Db, userId: string) {
   const rows = await db.select(columns).from(professionalRelationships)
     .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
-    .where(eq(professionalRelationships.userId, userId)).orderBy(desc(professionalRelationships.createdAt)).limit(200);
+    .where(and(eq(professionalRelationships.userId, userId), isNull(professionalRelationships.archivedAt))).orderBy(desc(professionalRelationships.createdAt)).limit(200);
   const ids = rows.map((row) => row.relationship.id);
   if (ids.length === 0) return [];
   const live = (status: string) => status !== "withdrawn" && status !== "rejected";
@@ -87,7 +87,10 @@ export const RELATIONSHIPS_PER_PAGE = 20;
 /** Relationships that still wait for a guardian are not shown to staff. */
 export const RELATIONSHIP_QUEUE = ["pending", "info_requested", "verified", "rejected"] as const;
 export async function relationshipQueue(db: Db, status: (typeof RELATIONSHIP_QUEUE)[number] | undefined, page: number) {
-  const where = status ? eq(professionalRelationships.status, status) : inArray(professionalRelationships.status, [...RELATIONSHIP_QUEUE]);
+  const where = and(
+    isNull(professionalRelationships.archivedAt),
+    status ? eq(professionalRelationships.status, status) : inArray(professionalRelationships.status, [...RELATIONSHIP_QUEUE]),
+  );
   const [rows, [total]] = await Promise.all([
     db.select({ ...columns, submitter: users.name }).from(professionalRelationships).innerJoin(users, eq(users.id, professionalRelationships.userId))
       .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))

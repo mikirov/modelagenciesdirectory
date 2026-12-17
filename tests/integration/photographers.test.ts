@@ -94,7 +94,7 @@ describe("member detail", () => {
       profileImageFileId: image,
     });
     expect(Object.keys(found!).sort()).toEqual([
-      "city", "country", "createdAt", "hasVerifiedRelationship", "portfolioUrl", "professionalName", "profileImageFileId", "userId", "visibility",
+      "archived", "city", "country", "createdAt", "hasVerifiedRelationship", "portfolioUrl", "professionalName", "profileImageFileId", "userId", "visibility",
     ]);
   });
 

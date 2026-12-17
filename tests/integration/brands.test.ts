@@ -70,10 +70,11 @@ describe("brand member directory", () => {
       representativeName: visible.representativeName,
       position: "Director",
       profileImageFileId: null,
+      archived: false,
       createdAt: visible.createdAt,
     }]);
     expect(Object.keys(result.rows[0]!).sort()).toEqual([
-      "companyName", "country", "createdAt", "position", "profileImageFileId", "representativeName", "userId", "website",
+      "archived", "companyName", "country", "createdAt", "position", "profileImageFileId", "representativeName", "userId", "website",
     ]);
   });
 

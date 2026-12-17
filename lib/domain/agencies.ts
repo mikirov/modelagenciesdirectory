@@ -31,12 +31,13 @@ const publicColumns = {
   offersOnStay: sql<boolean | null>`case when ${agencyProfiles.bookingModelVerifiedAt} is not null then ${agencyProfiles.offersOnStay} end`,
   offersDirectBooking: sql<boolean | null>`case when ${agencyProfiles.bookingModelVerifiedAt} is not null then ${agencyProfiles.offersDirectBooking} end`,
   founderAffiliated: agencyProfiles.founderAffiliated, synthetic: agencyProfiles.synthetic, updatedAt: agencyProfiles.updatedAt,
+  archived: sql<boolean>`${agencyProfiles.archivedAt} is not null`,
 };
 
 export interface PublicAgency {
   id: string; slug: string; name: string; kind: "mother" | "local"; country: string; city: string; description: string; markets: string[];
   website: string | null; instagram: string | null; logoFileId: string | null; claimed: boolean; businessVerified: boolean;
-  offersOnStay: boolean | null; offersDirectBooking: boolean | null; founderAffiliated: boolean; synthetic: boolean; updatedAt: Date;
+  offersOnStay: boolean | null; offersDirectBooking: boolean | null; founderAffiliated: boolean; synthetic: boolean; archived: boolean; updatedAt: Date;
   reputation: Reputation;
 }
 
@@ -70,6 +71,7 @@ export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Set
   const average = sql`(select avg(s.score) from ${agencyReviews} r join review_scores s on s.agency_review_id = r.id where r.agency_id = ${agencyProfiles.id} and r.status in (${counted}))`;
   const conditions: Array<SQL | undefined> = [
     eq(agencyProfiles.listed, true),
+    isNull(agencyProfiles.archivedAt),
     filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q))) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
     exact ? inArray(agencyProfiles.city, exact.cityNames) : undefined,
@@ -106,17 +108,17 @@ export async function agencyBySlug(db: Db, slug: string, settings: Settings): Pr
 
 export async function agenciesByIds(db: Db, ids: string[], settings: Settings): Promise<PublicAgency[]> {
   if (ids.length === 0) return [];
-  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(inArray(agencyProfiles.id, ids), eq(agencyProfiles.listed, true))).orderBy(asc(agencyProfiles.name));
+  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(inArray(agencyProfiles.id, ids), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).orderBy(asc(agencyProfiles.name));
   return withReputation(db, rows, settings);
 }
 
 /** Countries that have at least one listing, for the filter. */
 export async function listedCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(eq(agencyProfiles.listed, true))).map((row) => row.country);
+  return (await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt)))).map((row) => row.country);
 }
 
 export async function listedAgencyCount(db: Db): Promise<number> {
-  const [row] = await db.select({ n: count() }).from(agencyProfiles).where(eq(agencyProfiles.listed, true));
+  const [row] = await db.select({ n: count() }).from(agencyProfiles).where(and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt)));
   return Number(row?.n ?? 0);
 }
 
@@ -162,6 +164,7 @@ async function updateAgency(db: Database, actor: Actor, settings: Settings, agen
   if (!actor.agencyIds.includes(agencyId)) throw new DomainError("not_found");
   const [current] = await db.select().from(agencyProfiles).where(eq(agencyProfiles.id, agencyId)).limit(1);
   if (!current) throw new DomainError("not_found");
+  if (current.archivedAt) throw new DomainError("wrong_state");
   const logoFileId = input.logo[0] ?? null;
   // An unchanged logo may have been uploaded by a colleague, so only new files are checked.
   if (logoFileId && logoFileId !== current.logoFileId) await ownFiles(db, actor.userId, [logoFileId], "agency_logo", "logo");
@@ -180,7 +183,7 @@ async function claimAgency(db: Database, actor: Actor, settings: Settings, agenc
   const role = authorize(actor, "claim_agency", settings);
   const [agency] = await db.select().from(agencyProfiles).where(and(eq(agencyProfiles.id, agencyId), eq(agencyProfiles.listed, true))).limit(1);
   if (!agency) throw new DomainError("not_found");
-  if (agency.claimedAt) throw new DomainError("wrong_state");
+  if (agency.archivedAt || agency.claimedAt) throw new DomainError("wrong_state");
   if ((role === "mother_agency") !== (agency.kind === "mother")) throw new DomainError("role_not_allowed");
   const documents = await ownFiles(db, actor.userId, input.files, "claim");
   return db.transaction(async (tx) => {

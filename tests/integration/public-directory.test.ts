@@ -10,7 +10,7 @@ import { actorFor, db, makeAgency, makeModel, makeUser, reset, uploadImage } fro
 
 beforeEach(reset);
 
-const SUMMARY_KEYS = ["country", "id", "imageFileId", "key", "name", "slug", "type"];
+const SUMMARY_KEYS = ["archived", "country", "id", "imageFileId", "key", "name", "slug", "type"];
 
 const minorBirth = () => `${Number(today().slice(0, 4)) - 10}-01-01`;
 
@@ -47,7 +47,7 @@ describe("public summary directory", () => {
     const result = await searchPublicDirectory(db, "agency", { page: 1 });
     expect(result.total).toBe(1);
     expect(result.rows).toEqual([{
-      type: "agency", id: listed.id, slug: listed.slug, key: listed.slug, name: "Public Agency", country: "IT", imageFileId: logo,
+      type: "agency", id: listed.id, slug: listed.slug, key: listed.slug, name: "Public Agency", country: "IT", imageFileId: logo, archived: false,
     }]);
     expect(Object.keys(result.rows[0]!).sort()).toEqual(SUMMARY_KEYS);
     expect(JSON.stringify(result)).not.toMatch(/SECRET|secret@/);
@@ -73,7 +73,7 @@ describe("public summary directory", () => {
     const result = await searchPublicDirectory(db, "model", { page: 1 });
     expect(result.total).toBe(1);
     expect(result.rows).toEqual([{
-      type: "model", id: adult.id, slug: adult.slug, key: adult.slug, name: "Public Model", country: "FR", imageFileId: image,
+      type: "model", id: adult.id, slug: adult.slug, key: adult.slug, name: "Public Model", country: "FR", imageFileId: image, archived: false,
     }]);
     expect(Object.keys(result.rows[0]!).sort()).toEqual(SUMMARY_KEYS);
     expect(JSON.stringify(result)).not.toMatch(/SECRET|1990-01-01/);
@@ -97,7 +97,7 @@ describe("public summary directory", () => {
     const result = await searchPublicDirectory(db, "photographer", { page: 1 });
     expect(result.total).toBe(1);
     expect(result.rows).toEqual([{
-      type: "photographer", id: owner, slug: null, key: owner, name: "Public Photographer", country: "PT", imageFileId: visible.image,
+      type: "photographer", id: owner, slug: null, key: owner, name: "Public Photographer", country: "PT", imageFileId: visible.image, archived: false,
     }]);
     expect(Object.keys(result.rows[0]!).sort()).toEqual(SUMMARY_KEYS);
     expect(JSON.stringify(result)).not.toMatch(/SECRET/);
@@ -121,7 +121,7 @@ describe("public summary directory", () => {
     const result = await searchPublicDirectory(db, "brand", { page: 1 });
     expect(result.total).toBe(1);
     expect(result.rows).toEqual([{
-      type: "brand", id: owner, slug: null, key: owner, name: "Public Brand", country: "ES", imageFileId: visible.image,
+      type: "brand", id: owner, slug: null, key: owner, name: "Public Brand", country: "ES", imageFileId: visible.image, archived: false,
     }]);
     expect(Object.keys(result.rows[0]!).sort()).toEqual(SUMMARY_KEYS);
     expect(JSON.stringify(result)).not.toMatch(/SECRET/);
@@ -290,7 +290,7 @@ describe("public path and access helpers", () => {
 
 describe("public summary row type", () => {
   test("contains only the public summary fields", () => {
-    const row: PublicSummary = { type: "agency", id: "id", slug: "slug", key: "slug", name: "Name", country: "IT", imageFileId: null };
+    const row: PublicSummary = { type: "agency", id: "id", slug: "slug", key: "slug", name: "Name", country: "IT", imageFileId: null, archived: false };
     expect(Object.keys(row).sort()).toEqual(SUMMARY_KEYS);
   });
 });

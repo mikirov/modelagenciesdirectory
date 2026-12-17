@@ -21,6 +21,7 @@ export interface PublicSummary {
   name: string;
   country: string;
   imageFileId: string | null;
+  archived: boolean;
 }
 
 export const publicSummaryFilterSchema = z.object({
@@ -41,15 +42,17 @@ const activeRole = (userId: SQLWrapper, role: "photographer" | "brand_client") =
 const agencyColumns = {
   id: agencyProfiles.id, slug: agencyProfiles.slug, name: agencyProfiles.name,
   country: agencyProfiles.country, imageFileId: agencyProfiles.logoFileId,
+  archived: sql<boolean>`${agencyProfiles.archivedAt} is not null`,
 };
-type AgencySummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null };
+type AgencySummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null; archived: boolean };
 const agencySummary = (row: AgencySummaryRow): PublicSummary => ({ type: "agency", ...row, key: row.slug });
 
 const modelColumns = {
   id: modelProfiles.id, slug: modelProfiles.slug, name: modelProfiles.professionalName,
   country: modelProfiles.country, imageFileId: modelProfiles.profileImageFileId,
+  archived: sql<boolean>`${modelProfiles.archivedAt} is not null`,
 };
-type ModelSummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null };
+type ModelSummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null; archived: boolean };
 const modelSummary = (row: ModelSummaryRow): PublicSummary => ({ type: "model", ...row, key: row.slug });
 
 const modelVisible = () => and(
@@ -61,8 +64,9 @@ const modelVisible = () => and(
 const photographerColumns = {
   id: photographerProfiles.userId, name: photographerProfiles.professionalName,
   country: photographerProfiles.country, imageFileId: photographerProfiles.profileImageFileId,
+  archived: sql<boolean>`${photographerProfiles.archivedAt} is not null`,
 };
-type UserSummaryRow = { id: string; name: string; country: string; imageFileId: string | null };
+type UserSummaryRow = { id: string; name: string; country: string; imageFileId: string | null; archived: boolean };
 const photographerSummary = (row: UserSummaryRow): PublicSummary => ({ type: "photographer", ...row, slug: null, key: row.id });
 
 const photographerVisible = () => and(
@@ -74,17 +78,24 @@ const photographerVisible = () => and(
 const brandColumns = {
   id: brandClientProfiles.userId, name: brandClientProfiles.companyName,
   country: brandClientProfiles.country, imageFileId: brandClientProfiles.profileImageFileId,
+  archived: sql<boolean>`${brandClientProfiles.archivedAt} is not null`,
 };
 const brandSummary = (row: UserSummaryRow): PublicSummary => ({ type: "brand", ...row, slug: null, key: row.id });
 
 const brandVisible = () => and(
+  eq(brandClientProfiles.visibility, "members"),
   isNull(users.suspendedAt),
   activeRole(brandClientProfiles.userId, "brand_client"),
 );
 
+const agencyListed = () => and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt));
+const modelListed = () => and(modelVisible(), isNull(modelProfiles.archivedAt));
+const photographerListed = () => and(photographerVisible(), isNull(photographerProfiles.archivedAt));
+const brandListed = () => and(brandVisible(), isNull(brandClientProfiles.archivedAt));
+
 async function searchAgencySummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
   const where = and(
-    eq(agencyProfiles.listed, true),
+    agencyListed(),
     filter.q ? ilike(agencyProfiles.name, like(filter.q)) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
   );
@@ -99,7 +110,7 @@ async function searchAgencySummaries(db: Db, filter: PublicSummaryFilter): Promi
 
 async function searchModelSummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
   const where = and(
-    modelVisible(),
+    modelListed(),
     filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
     filter.country ? eq(modelProfiles.country, filter.country) : undefined,
   );
@@ -119,7 +130,7 @@ async function searchModelSummaries(db: Db, filter: PublicSummaryFilter): Promis
 
 async function searchPhotographerSummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
   const where = and(
-    photographerVisible(),
+    photographerListed(),
     filter.q ? ilike(photographerProfiles.professionalName, like(filter.q)) : undefined,
     filter.country ? eq(photographerProfiles.country, filter.country) : undefined,
   );
@@ -137,7 +148,7 @@ async function searchPhotographerSummaries(db: Db, filter: PublicSummaryFilter):
 
 async function searchBrandSummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
   const where = and(
-    brandVisible(),
+    brandListed(),
     filter.q ? ilike(brandClientProfiles.companyName, like(filter.q)) : undefined,
     filter.country ? eq(brandClientProfiles.country, filter.country) : undefined,
   );
@@ -195,17 +206,17 @@ export async function publicDirectoryCountries(db: Db, type: PublicMemberType): 
   const countries = (rows: Array<{ country: string }>) => rows.map((row) => row.country).sort();
   switch (type) {
     case "agency":
-      return countries(await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(eq(agencyProfiles.listed, true)));
+      return countries(await db.selectDistinct({ country: agencyProfiles.country }).from(agencyProfiles).where(agencyListed()));
     case "model":
       return countries(await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles)
         .innerJoin(users, eq(users.id, modelProfiles.userId))
-        .innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(modelVisible()));
+        .innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(modelListed()));
     case "photographer":
       return countries(await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles)
-        .innerJoin(users, eq(users.id, photographerProfiles.userId)).where(photographerVisible()));
+        .innerJoin(users, eq(users.id, photographerProfiles.userId)).where(photographerListed()));
     case "brand":
       return countries(await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles)
-        .innerJoin(users, eq(users.id, brandClientProfiles.userId)).where(brandVisible()));
+        .innerJoin(users, eq(users.id, brandClientProfiles.userId)).where(brandListed()));
   }
 }
 

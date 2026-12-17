@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { ButtonLink } from "@/components/ui/button";
-import { Panel } from "@/components/ui/primitives";
+import { Notice, Panel } from "@/components/ui/primitives";
 import { countryName } from "@/lib/domain/countries";
 import type { PaywallTarget, PublicSummary } from "@/lib/domain/public-directory";
 
@@ -10,6 +10,7 @@ export async function PublicMemberSummary({ summary, paywall, backHref }: { summ
   return (
     <>
       <p className="mb-6"><Link className="link" href={backHref}>{t("back")}</Link></p>
+      {summary.archived ? <div className="mb-8"><Notice title={t("archivedTitle")}>{t("archivedBody")}</Notice></div> : null}
       <div className="mb-10 flex flex-wrap items-start gap-6">
         {summary.imageFileId ? (
           <img

@@ -3,7 +3,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { SERVER_SECRETS } from "../../playwright.config";
-import { MEMBER_ROLES } from "../../lib/domain/constants";
+import { AGENCY_DIMENSIONS, MEMBER_ROLES, MODEL_DIMENSIONS } from "../../lib/domain/constants";
 import {
   grantRole, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sampleRelationship, sql,
 } from "./fixtures";
@@ -39,6 +39,131 @@ async function person(label: string) {
   await sql`insert into users (id, name, email, email_verified) values (${id}, ${`Synthetic ${label}`}, ${email}, true)`;
   return { id, email };
 }
+
+async function addPublishedReviews(target: { kind: "agency"; agencyId: string } | { kind: "model"; modelId: string }, titles: string[]) {
+  for (const [index, title] of titles.entries()) {
+    if (target.kind === "agency") {
+      const reviewer = await person(`agency-reviewer-${index}`);
+      const [relationship] = await sql`insert into professional_relationships (user_id, role, target_agency_id, kind, started_on, description, status)
+        values (${reviewer.id}, 'represented_model', ${target.agencyId}, 'placement', '2026-01-01', 'Synthetic relationship for an automated test.', 'verified') returning id`;
+      const [review] = await sql`insert into agency_reviews (reviewer_id, reviewer_role, agency_id, relationship_id, title, body, status, published_at)
+        values (${reviewer.id}, 'represented_model', ${target.agencyId}, ${(relationship as { id: string }).id}, ${title}, 'Synthetic review body written by an automated test.', 'published', now()) returning id`;
+      for (const dimension of AGENCY_DIMENSIONS) {
+        await sql`insert into review_scores (agency_review_id, dimension, score) values (${(review as { id: string }).id}, ${dimension}, 4)`;
+      }
+    } else {
+      const reviewer = await person(`model-reviewer-${index}`);
+      const [relationship] = await sql`insert into professional_relationships (user_id, role, target_model_id, kind, started_on, description, status)
+        values (${reviewer.id}, 'photographer', ${target.modelId}, 'photoshoot', '2026-01-01', 'Synthetic relationship for an automated test.', 'verified') returning id`;
+      const [review] = await sql`insert into model_reviews (reviewer_id, reviewer_role, model_id, relationship_id, title, body, status, published_at)
+        values (${reviewer.id}, 'photographer', ${target.modelId}, ${(relationship as { id: string }).id}, ${title}, 'Synthetic review body written by an automated test.', 'published', now()) returning id`;
+      for (const dimension of MODEL_DIMENSIONS) {
+        await sql`insert into review_scores (model_review_id, dimension, score) values (${(review as { id: string }).id}, ${dimension}, 4)`;
+      }
+    }
+  }
+}
+
+test("archived profiles are omitted from member lists, while direct pages show an archived notice with reviews and reputation", async ({ browser }) => {
+  test.setTimeout(180_000);
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("archived-viewer");
+  await register(page, email, "Synthetic Archived Viewer");
+  await grantRole(email, "local_agency");
+
+  const agency = await sampleAgency("local", `Archived Agency ${randomUUID().slice(0, 6)}`);
+  await sql`update agency_profiles set archived_at = now() where id = ${agency.id}`;
+  await addPublishedReviews({ kind: "agency", agencyId: agency.id }, ["Archived agency review one", "Archived agency review two", "Archived agency review three"]);
+
+  const modelOwner = await person("archived-direct-model");
+  const model = await sampleModelProfile(modelOwner.email);
+  await sql`update model_profiles set archived_at = now() where id = ${model.id}`;
+  await addPublishedReviews({ kind: "model", modelId: model.id }, ["Archived model review one", "Archived model review two", "Archived model review three"]);
+
+  const photographerOwner = await person("archived-direct-photographer");
+  const photographer = await samplePhotographerProfile(photographerOwner.email);
+  await grantRole(photographerOwner.email, "photographer");
+  await sql`update photographer_profiles set archived_at = now() where user_id = ${photographer.userId}`;
+
+  const brandOwner = await person("archived-direct-brand");
+  const brand = await sampleBrandProfile(brandOwner.email);
+  await grantRole(brandOwner.email, "brand_client");
+  await sql`update brand_client_profiles set archived_at = now() where user_id = ${brand.userId}`;
+
+  const privateBrandOwner = await person("private-member-brand");
+  const privateBrand = await sampleBrandProfile(privateBrandOwner.email);
+  await grantRole(privateBrandOwner.email, "brand_client");
+  await sql`update brand_client_profiles set visibility = 'private' where user_id = ${privateBrand.userId}`;
+
+  for (const [path, query, status, href] of [
+    ["/app/agencies", agency.name, "No agencies", `/app/agencies/${agency.slug}`],
+    ["/app/models", model.name, "No profiles", `/app/models/${model.slug}`],
+    ["/app/photographers", photographer.name, "No photographers", `/app/photographers/${photographer.userId}`],
+    ["/app/brands", brand.name, "No brands", `/app/brands/${brand.userId}`],
+    ["/app/brands", privateBrand.name, "No brands", `/app/brands/${privateBrand.userId}`],
+  ] as const) {
+    await page.goto(`${path}?q=${encodeURIComponent(query)}`);
+    await expect(page.locator('main p[role="status"]')).toHaveText(status);
+    await expect(page.locator(`a[href="${href}"]`)).toHaveCount(0);
+  }
+
+  const agencyPage = await page.goto(`/app/agencies/${agency.slug}`);
+  expect(agencyPage!.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(agency.name);
+  await expect(page.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(page.getByText("Archived agency review one", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 published reviews", { exact: true }).first()).toBeVisible();
+
+  const modelPage = await page.goto(`/app/models/${model.slug}`);
+  expect(modelPage!.status()).toBe(200);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(model.name);
+  await expect(page.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(page.getByText("Archived model review one", { exact: true })).toBeVisible();
+  await expect(page.getByText("3 published reviews", { exact: true }).first()).toBeVisible();
+
+  const photographerPage = await page.goto(`/app/photographers/${photographer.userId}`);
+  expect(photographerPage!.status()).toBe(200);
+  await expect(page.getByText("Archived profile", { exact: true })).toBeVisible();
+
+  const brandPage = await page.goto(`/app/brands/${brand.userId}`);
+  expect(brandPage!.status()).toBe(200);
+  await expect(page.getByText("Archived profile", { exact: true })).toBeVisible();
+
+  await page.goto(`/app/brands/${privateBrand.userId}`);
+  await expect(page.getByRole("heading", { name: "This page is not here" })).toBeVisible();
+  await expect(page.getByText(privateBrand.name)).toHaveCount(0);
+});
+
+test("archived own profile and organisation pages show the archived notice without edit forms", async ({ browser }) => {
+  test.setTimeout(120_000);
+  const modelPage = await (await newVisitor(browser)).newPage();
+  const modelEmail = newEmail("archived-owner-model");
+  await register(modelPage, modelEmail, "Synthetic Archived Model");
+  await grantRole(modelEmail, "represented_model");
+  const [modelOwner] = await sql<{ id: string }[]>`select id from users where email = ${modelEmail}`;
+  const modelSlug = `archived-own-model-${randomUUID().slice(0, 6)}`;
+  const [modelProfile] = await sql<{ id: string }[]>`insert into model_profiles (user_id, slug, professional_name, country, city, visibility, archived_at, synthetic)
+    values (${modelOwner!.id}, ${modelSlug}, 'Archived Own Model', 'FR', 'Paris', 'members', now(), true) returning id`;
+  await sql`insert into model_private (model_profile_id, date_of_birth) values (${modelProfile!.id}, '1990-01-01')`;
+  await modelPage.goto("/app/profile");
+  await expect(modelPage.getByRole("heading", { level: 1 })).toHaveText("My profile");
+  await expect(modelPage.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(modelPage.getByRole("button", { name: "Save profile", exact: true })).toHaveCount(0);
+
+  const organisationPage = await (await newVisitor(browser)).newPage();
+  const agencyEmail = newEmail("archived-owner-agency");
+  await register(organisationPage, agencyEmail, "Synthetic Archived Agency");
+  await grantRole(agencyEmail, "local_agency");
+  const [agencyOwner] = await sql<{ id: string }[]>`select id from users where email = ${agencyEmail}`;
+  const agencySlug = `archived-own-agency-${randomUUID().slice(0, 6)}`;
+  const [agency] = await sql<{ id: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, archived_at)
+    values (${agencySlug}, 'Archived Own Agency', 'local', 'IT', 'Milan', '', '{}', true, true, now()) returning id`;
+  await sql`insert into agency_representatives (agency_id, user_id, position) values (${agency!.id}, ${agencyOwner!.id}, 'Director')`;
+  await organisationPage.goto("/app/organisation");
+  await expect(organisationPage.getByRole("heading", { level: 1 })).toHaveText("My agency");
+  await expect(organisationPage.getByText("Archived profile", { exact: true })).toBeVisible();
+  await expect(organisationPage.getByRole("button", { name: "Save changes", exact: true })).toHaveCount(0);
+});
 
 test("a member of every role can open every member list and detail page and sees the brands menu item", async ({ browser }) => {
   test.setTimeout(300_000);

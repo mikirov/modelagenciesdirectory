@@ -31,11 +31,11 @@ export default async function MemberAgencyPage({ params }: Props) {
   ]);
   if (!own) await recordView(db, actor.userId, agency.id);
   const isSaved = saved.includes(agency.id);
-  const mayReview = !own && can(actor, "review_agency", settings) && (agency.kind === "local" || !actor.activeRoles.includes("mother_agency"));
+  const mayReview = !own && !agency.archived && can(actor, "review_agency", settings) && (agency.kind === "local" || !actor.activeRoles.includes("mother_agency"));
   return (
     <AgencyProfileView
       agency={agency} reviews={reviews} minimum={settings["reputation.minimum_reviews"]} backHref="/app/agencies"
-      claimHref={can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
+      claimHref={!agency.archived && can(actor, "claim_agency", settings) ? `/app/agencies/${slug}/claim` : undefined}
       actions={
         <>
           <OpButton action={`/api/v1/agencies/${agency.id}/save`} method={isSaved ? "DELETE" : "POST"} label={isSaved ? t("saved") : t("save")} icon={<BookmarkIcon filled={isSaved} className="size-4" />} />

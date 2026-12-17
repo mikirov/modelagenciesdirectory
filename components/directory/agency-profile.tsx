@@ -42,6 +42,7 @@ export async function AgencyProfileView({
         {actions ? <div className="flex flex-wrap gap-3">{actions}</div> : null}
       </div>
       <div className="space-y-6">
+        {agency.archived ? <Notice title={t("profile.archivedTitle")}>{t("profile.archivedBody")}</Notice> : null}
         {agency.founderAffiliated ? <Notice>{t("profile.founder")}</Notice> : null}
         <Panel title={t("profile.reputation")}><ReputationPanel reputation={agency.reputation} minimum={minimum} /></Panel>
         <div className="grid items-start gap-6 lg:grid-cols-[1.6fr_1fr]">

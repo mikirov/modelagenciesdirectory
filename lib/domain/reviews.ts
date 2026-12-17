@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, inArray, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -146,7 +146,7 @@ async function abuseFlags(db: Db, actor: Actor, type: ReviewType, targetId: stri
 const reviewText = { title: f.text(120, 5), body: f.text(4000, 60), scores: z.record(z.string(), z.number(), { error: f.code("scores_incomplete") }), truthful: f.agree };
 
 async function submitReview(db: Database, actor: Actor, settings: Settings, input: { relationshipId: string; title: string; body: string; scores: Record<string, number> }) {
-  const [relationship] = await db.select().from(professionalRelationships).where(and(eq(professionalRelationships.id, input.relationshipId), eq(professionalRelationships.userId, actor.userId))).limit(1);
+  const [relationship] = await db.select().from(professionalRelationships).where(and(eq(professionalRelationships.id, input.relationshipId), eq(professionalRelationships.userId, actor.userId), isNull(professionalRelationships.archivedAt))).limit(1);
   if (!relationship) throw new DomainError("relationship_required");
   const type: ReviewType = relationship.targetAgencyId ? "agency" : "model";
   const targetId = (relationship.targetAgencyId ?? relationship.targetModelId)!;

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import { brandClientProfiles, userRoles, users } from "@/lib/db/schema";
@@ -16,6 +16,10 @@ export const brandFilterSchema = z.object({
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 export type BrandFilter = z.input<typeof brandFilterSchema>;
+export const staffBrandFilterSchema = brandFilterSchema.extend({
+  visibility: z.enum(["private", "members"]).optional(),
+  archived: z.enum(["all", "active", "archived"]).default("all"),
+});
 
 export interface PublicBrand {
   userId: string;
@@ -25,15 +29,25 @@ export interface PublicBrand {
   representativeName: string;
   position: string;
   profileImageFileId: string | null;
+  archived: boolean;
   createdAt: Date;
+}
+
+export interface StaffBrand extends PublicBrand {
+  visibility: "private" | "members";
+  ownerName: string;
+  ownerEmail: string;
+  suspended: boolean;
 }
 
 const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
 
 const visibleBrand = and(
+  eq(brandClientProfiles.visibility, "members"),
   sql`exists (select 1 from ${users} u where u.id = ${brandClientProfiles.userId} and u.suspended_at is null)`,
   sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${brandClientProfiles.userId} and ur.role = 'brand_client' and ur.revoked_at is null)`,
 );
+const listedBrand = and(visibleBrand, isNull(brandClientProfiles.archivedAt));
 
 const columns = {
   userId: brandClientProfiles.userId,
@@ -43,6 +57,7 @@ const columns = {
   representativeName: brandClientProfiles.representativeName,
   position: brandClientProfiles.position,
   profileImageFileId: brandClientProfiles.profileImageFileId,
+  archived: sql<boolean>`${brandClientProfiles.archivedAt} is not null`,
   createdAt: brandClientProfiles.createdAt,
 };
 
@@ -61,7 +76,7 @@ function orderBy(filter: BrandFilter): SQL[] {
 
 export async function searchBrands(db: Db, actor: Actor, settings: Settings, filter: BrandFilter): Promise<{ rows: PublicBrand[]; total: number }> {
   authorize(actor, "browse_brands", settings);
-  const where = and(visibleBrand, ...filterConditions(filter));
+  const where = and(listedBrand, ...filterConditions(filter));
   const current = typeof filter.page === "number" ? filter.page : 1;
   const [rows, [total]] = await Promise.all([
     db.select(columns).from(brandClientProfiles).where(where).orderBy(...orderBy(filter)).limit(BRANDS_PER_PAGE).offset((current - 1) * BRANDS_PER_PAGE),
@@ -77,6 +92,32 @@ export async function brandByUserId(db: Db, actor: Actor, settings: Settings, us
   return row ?? null;
 }
 
+export async function searchBrandsForStaff(db: Db, filter: z.input<typeof staffBrandFilterSchema>): Promise<{ rows: StaffBrand[]; total: number }> {
+  const current = typeof filter.page === "number" ? filter.page : 1;
+  const where = and(
+    ...filterConditions(filter),
+    filter.visibility ? eq(brandClientProfiles.visibility, filter.visibility) : undefined,
+    filter.archived === "active" ? isNull(brandClientProfiles.archivedAt) : filter.archived === "archived" ? isNotNull(brandClientProfiles.archivedAt) : undefined,
+  );
+  const staffColumns = {
+    ...columns,
+    visibility: brandClientProfiles.visibility,
+    ownerName: users.name,
+    ownerEmail: users.email,
+    suspended: sql<boolean>`${users.suspendedAt} is not null`,
+  };
+  const [rows, [total]] = await Promise.all([
+    db.select(staffColumns).from(brandClientProfiles).innerJoin(users, eq(users.id, brandClientProfiles.userId)).where(where)
+      .orderBy(...orderBy(filter)).limit(BRANDS_PER_PAGE).offset((current - 1) * BRANDS_PER_PAGE),
+    db.select({ n: count() }).from(brandClientProfiles).innerJoin(users, eq(users.id, brandClientProfiles.userId)).where(where),
+  ]);
+  return { rows, total: total?.n ?? 0 };
+}
+
 export async function listedBrandCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles).where(visibleBrand)).map((row) => row.country);
+  return (await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles).where(listedBrand)).map((row) => row.country);
+}
+
+export async function brandCountriesForStaff(db: Db): Promise<string[]> {
+  return (await db.selectDistinct({ country: brandClientProfiles.country }).from(brandClientProfiles)).map((row) => row.country);
 }

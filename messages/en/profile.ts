@@ -98,6 +98,8 @@ const profile = {
     remove: "Remove",
     removeTitle: "Remove this entry?",
     reason: "Reason: {reason}",
+    archivedTitle: "Archived profile",
+    archivedBody: "This profile is archived, so it is hidden from the directory and cannot be edited. Contact support if you think this is a mistake.",
   },
   organisation: {
     title: "My agency",
@@ -122,6 +124,8 @@ const profile = {
     viewersFew: "Fewer than 5 members viewed your profile in the last 90 days, so we do not show the number.",
     insightsLocked: "Profile views are part of an active membership.",
     claims: "Claims",
+    archivedTitle: "Archived profile",
+    archivedBody: "This agency profile is archived, so it is hidden from the directory and cannot be edited. Contact support if you think this is a mistake.",
   },
 };
 export default profile;

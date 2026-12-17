@@ -12,6 +12,7 @@ import type { Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
 import { PRODUCTS, type Product } from "./constants";
 import { DomainError } from "./errors";
+import { limitRate } from "./rate-limit";
 
 /**
  * The online withdrawal function (Article 11a of Directive 2011/83/EU, in force since 19 June 2026).
@@ -44,8 +45,31 @@ export async function acknowledge(db: Db, row: Withdrawal): Promise<boolean> {
   return sent;
 }
 
+/** Acknowledgments to one address per day. A real person needs one; a few allow for a typo or a second try. */
+const MAIL_PER_ADDRESS = 3;
+/**
+ * Acknowledgments from the whole page per day. Above this a withdrawal is still recorded,
+ * because the right cannot be refused, but billing staff send the email from Admin > Billing.
+ */
+const MAIL_PER_DAY = 200;
+const DAY = 24 * 60 * 60;
+
+/** The name is repeated in an email we send, so it must not carry a link to someone else's site. */
+const hasLink = (value: string) =>
+  /:\/\/|www\.|[<>@]|[a-z0-9-]\.[a-z]{2,}[/:?#]|[a-z0-9-]\.(?:com|net|org|info|biz|io|co|me|ly|app|site|online|xyz|top|link|click|ru|bg|eu|de|uk)\b/i.test(value);
+
+async function withinDailyMailLimit(db: Db): Promise<boolean> {
+  try {
+    await limitRate(db, "withdrawal-mail all", MAIL_PER_DAY, DAY);
+    return true;
+  } catch (error) {
+    if (error instanceof DomainError && error.code === "rate_limited") return false;
+    throw error;
+  }
+}
+
 const withdrawalInput = z.object({
-  name: f.text(200),
+  name: f.text(200).refine((value) => !hasLink(value), f.code("no_links")),
   accountEmail: f.email,
   product: f.choice(PRODUCTS).optional().transform((value): Product | null => value ?? null),
   subscribedOn: f.optionalDate.refine((value) => !value || value <= new Date().toISOString().slice(0, 10), f.code("date_in_future")),
@@ -54,6 +78,8 @@ const withdrawalInput = z.object({
 });
 
 async function submit(db: Database, actor: Actor | null, input: z.output<typeof withdrawalInput>) {
+  // Anyone can use this page, so one address cannot be sent many messages, whatever network they come from.
+  await limitRate(db, `withdrawal-mail ${input.confirmationEmail ?? input.accountEmail}`, MAIL_PER_ADDRESS, DAY);
   // A signed-in member is linked to their own account. Otherwise the address may name one.
   const [match] = actor ? [{ id: actor.userId }] : await db.select({ id: users.id }).from(users).where(eq(sql`lower(${users.email})`, input.accountEmail)).limit(1);
   const row = await db.transaction(async (tx) => {
@@ -65,7 +91,7 @@ async function submit(db: Database, actor: Actor | null, input: z.output<typeof 
     await audit(tx, { actorId: actor?.userId ?? null, action: "withdrawal.received", entityType: "withdrawal", entityId: created!.id, details: { linked: Boolean(match) } });
     return created!;
   });
-  const acknowledged = await acknowledge(db, row);
+  const acknowledged = (await withinDailyMailLimit(db)) && (await acknowledge(db, row));
   return { id: row.id, receivedAt: row.createdAt, acknowledged };
 }
 

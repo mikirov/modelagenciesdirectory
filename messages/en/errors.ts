@@ -27,6 +27,7 @@ const errors = {
   too_long: "This is too long. Shorten it.",
   bad_email: "Enter an email address, such as name@example.com.",
   bad_url: "Enter a full web address, starting with https://.",
+  no_links: "Enter your name only, without a web address.",
   bad_date: "Enter a valid date.",
   date_in_future: "This date is in the future.",
   date_order: "The end date is before the start date.",

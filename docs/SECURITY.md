@@ -9,12 +9,13 @@ How the site protects accounts, files and decisions. To report a problem, write 
 - A membership opens only after a person approved the application **and** Stripe confirmed the payment through a signed message. Returning from the payment page opens nothing.
 - Administration needs a staff role and two-factor sign-in. Each staff role covers only its own areas.
 - Staff cannot decide on their own applications, reviews, reports or agencies.
-- Only three operations work without signing in: reading the directory, one agency, and the online withdrawal (`POST /withdrawals`, which the law requires to work without account access). It allows 5 per hour from one address, so it cannot be used to send many emails, and it answers only with a receipt, never with account details. `tests/unit/openapi.test.ts` fails if another public operation appears.
+- Only three operations work without signing in: reading the directory, one agency, and the online withdrawal (`POST /withdrawals`, which the law requires to work without account access). It allows 5 per hour from one network address and 3 confirmation emails a day to one email address, refuses names that carry a link, and stops sending confirmations after 200 a day (the withdrawal is still recorded and billing staff send the email from Admin > Billing). It answers only with a receipt, never with account details. `tests/unit/openapi.test.ts` fails if another public operation appears.
 
 ## Accounts
 
 - Passwords have at least 12 characters and are stored as scrypt hashes.
 - Sign-in, registration, password resets and codes are limited per address, in the database, so the limits hold on every server.
+- On staging and previews, emailed links carry the Vercel share token so testers get past deployment protection. The live site never adds it.
 - Someone with two-factor sign-in cannot enter through Google, Apple or an email link, because those would skip the second step.
 - Turning on two-factor sign-in signs out every device that had not used it. A password reset signs out all devices.
 

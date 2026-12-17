@@ -57,3 +57,14 @@ test("adds the token to a reset link with an empty callback", () => {
   expect(new URL(link).searchParams.get("_vercel_share")).toBe(token);
   expect(callbackOf(link)).toBe("");
 });
+
+test("never hands the token out on the live site", () => {
+  const before = process.env.VERCEL_ENV;
+  process.env.VERCEL_ENV = "production";
+  try {
+    expect(withVercelShare(verification, requestWith(`_vercel_jwt=${jwt({ bypass: token, aud: host })}`))).toBe(verification);
+  } finally {
+    if (before === undefined) delete process.env.VERCEL_ENV;
+    else process.env.VERCEL_ENV = before;
+  }
+});

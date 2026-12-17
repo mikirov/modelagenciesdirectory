@@ -57,6 +57,28 @@ describe("online withdrawal", () => {
     for (let i = 0; i < 5; i++) await call(null, "POST", "/withdrawals", { name: "Synthetic Person", accountEmail: `n${i}@example.test` });
     expect(await outcome(call(null, "POST", "/withdrawals", { name: "Synthetic Person", accountEmail: "n6@example.test" }))).toBe("rate_limited");
   });
+
+  test("cannot send many emails to one address", async () => {
+    const send = (accountEmail: string) => outcome(call(null, "POST", "/withdrawals", { name: "Synthetic Person", accountEmail, confirmationEmail: "target@example.test" }));
+    for (let i = 0; i < 3; i++) expect(await send(`a${i}@example.test`)).toBe("ok");
+    expect(await send("a4@example.test")).toBe("rate_limited");
+    expect(await rows()).toHaveLength(3);
+  });
+
+  test("refuses a name that carries a link", async () => {
+    for (const name of ["Visit https://evil.example", "Win at evil.com now", "<b>Person</b>", "x@evil.example"]) {
+      expect(await outcome(call(null, "POST", "/withdrawals", { name, accountEmail: "nobody@example.test" }))).toBe("invalid:name=no_links");
+    }
+    expect(await outcome(call(null, "POST", "/withdrawals", { name: "J. R. O'Neil-Smith", accountEmail: "nobody@example.test" }))).toBe("ok");
+  });
+
+  test("over the daily limit, records the withdrawal and leaves the email to staff", async () => {
+    await db.insert(schema.rateLimits).values({ key: "withdrawal-mail all", count: 200, resetAt: new Date(Date.now() + 3_600_000) });
+    const answer = await call<{ acknowledged: boolean }>(null, "POST", "/withdrawals", { name: "Synthetic Person", accountEmail: "nobody@example.test" });
+    expect(answer.acknowledged).toBe(false);
+    const [row] = await rows();
+    expect(row!.acknowledgedAt).toBeNull();
+  });
 });
 
 describe("handling a withdrawal", () => {

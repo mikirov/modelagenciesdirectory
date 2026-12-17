@@ -43,8 +43,11 @@ function bypassClaims(token: string): Claims | null {
  * Vercel deployment protection strips `_vercel_share` from the address and leaves
  * the bypass token in an HttpOnly cookie. Links we email must carry the token
  * again, or a browser without that cookie is stopped by Vercel's sign-in page.
+ * This is for staging and previews only.
  */
 export function withVercelShare(url: string, request?: Request): string {
+  // The token opens the protected deployment to whoever holds the email. The live site must never hand it out.
+  if (process.env.VERCEL_ENV === "production") return url;
   const raw = cookieFrom(request, COOKIE);
   if (!raw) return url;
   const claims = bypassClaims(raw);

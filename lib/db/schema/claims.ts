@@ -16,6 +16,7 @@ export const profileClaims = pgTable("profile_claims", {
   targetType: text("target_type").$type<ProfileClaimTargetType>().notNull(),
   targetId: text("target_id").notNull(),
   statement: text("statement").notNull(),
+  position: text("position"),
   status: e.decisionStatus("status").notNull().default("pending"),
   reason: text("reason"),
   decidedBy: text("decided_by").references(() => users.id),

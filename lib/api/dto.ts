@@ -53,6 +53,7 @@ export const publicAgencyPageDto = named("PublicAgencyPage", z.object({ rows: z.
 // --- Applications and reviews -----------------------------------------------
 
 export const applicationDto = named("ApplicationResult", z.object({ id, status: z.enum(APPLICATION_STATUSES) }));
+export const agencyInviteDto = named("AgencyInvite", z.object({ url: z.url(), expiresAt: timestamp }));
 export const reviewDto = named("ReviewResult", z.object({ id, type: z.enum(["agency", "model"]) }));
 
 // --- Financial reports ------------------------------------------------------

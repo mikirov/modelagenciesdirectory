@@ -62,7 +62,7 @@ const platform = {
     actions: {
       abuse: { close: "Abuse report closed", report: "Abuse reported" },
       account: { create: "Account created", password_reset: "Password reset", update: "Account changed", suspend: "Account suspended", restore: "Suspension lifted" },
-      agency: { correct: "Agency listing corrected", create: "Agency listing added", update: "Agency profile updated", archive: "Agency listing archived", unarchive: "Agency listing restored", claim: "Agency listing claimed" },
+      agency: { correct: "Agency listing corrected", create: "Agency listing added", update: "Agency profile updated", archive: "Agency listing archived", unarchive: "Agency listing restored", claim: "Agency listing claimed", invite: "Agency invite link generated" },
       brand: { create: "Brand profile added", update: "Brand profile updated", visibility: "Brand profile visibility changed", archive: "Brand profile archived", unarchive: "Brand profile restored", claim: "Brand profile claimed" },
       photographer: { create: "Photographer profile added", update: "Photographer profile updated", visibility: "Photographer profile visibility changed", archive: "Photographer profile archived", unarchive: "Photographer profile restored", claim: "Photographer profile claimed" },
       appeal: { decide: "Appeal decided", open: "Appeal opened", start: "Appeal review started" },

@@ -13,6 +13,7 @@ const notifications = {
   guardian_approval_decided: "Your guardian has decided on something you submitted.",
   verification_update: "One of your verification checks was updated.",
   claim_decided: "A decision has been made on your agency claim.",
+  agency_invite_used: "Someone used your agency invite link and submitted a claim. We will review it.",
   profile_claim_approved: "Your profile claim was approved. You can now edit the profile.",
   profile_claim_rejected: "A decision has been made on your profile claim.",
   relationship_verified: "Your professional relationship is verified. You can now write a review.",

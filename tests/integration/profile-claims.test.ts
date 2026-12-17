@@ -564,6 +564,10 @@ describe("profile claim decisions", () => {
       const agency = await makeAgencyTarget(kind, { representativeId: placeholder });
       const agencyClaimant = await makeUser();
       const { id } = await submitClaim(agencyClaimant, "agency", agency.id);
+      const [pending] = await db.select().from(schema.profileClaims).where(eq(schema.profileClaims.id, id));
+      expect(pending!.position).toBeNull();
+      expect((await adminProfileClaims(db, { status: "pending", targetType: "agency" })).rows.find((row) => row.id === id)).toMatchObject({ position: null });
+      expect(await profileClaimForStaff(db, id)).toMatchObject({ position: null });
       await decideClaim(staff, id, { approve: true });
 
       const [updated] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agency.id));
@@ -572,7 +576,7 @@ describe("profile claim decisions", () => {
       expect(updated!.businessVerifiedAt).toBeInstanceOf(Date);
       const representatives = await db.select().from(schema.agencyRepresentatives).where(eq(schema.agencyRepresentatives.agencyId, agency.id));
       expect(representatives).toHaveLength(1);
-      expect(representatives[0]).toMatchObject({ userId: agencyClaimant, revokedAt: null });
+      expect(representatives[0]).toMatchObject({ userId: agencyClaimant, revokedAt: null, position: null });
       expect(representatives[0]!.verifiedAt).toBeInstanceOf(Date);
       expect((await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, agencyClaimant))).map((row) => row.role)).toEqual([role]);
       expect(await db.select().from(schema.memberships).where(eq(schema.memberships.userId, agencyClaimant))).toEqual([]);
@@ -580,6 +584,25 @@ describe("profile claim decisions", () => {
       expect((await audits("profile_claim.approve")).some((row) => row.entityId === id && row.details.outcome === "claimed" && row.details.role === role)).toBe(true);
       expect((await audits("agency.claim")).some((row) => row.entityId === agency.id && row.actorId === staff)).toBe(true);
     }
+  });
+
+  test("returns claim position in the staff queue and detail and sets it on the representative", async () => {
+    const agency = await makeAgencyTarget("local");
+    const [claim] = await db.insert(schema.profileClaims).values({
+      claimantId: claimant, targetType: "agency", targetId: agency.id, position: "Agency Director", statement,
+    }).returning();
+    const queued = await adminProfileClaims(db, { status: "pending", targetType: "agency" });
+    expect(queued.rows.find((row) => row.id === claim!.id)).toMatchObject({ position: "Agency Director" });
+    expect(await profileClaimForStaff(db, claim!.id)).toMatchObject({ position: "Agency Director" });
+    expect((await myProfileClaims(db, claimant)).find((row) => row.id === claim!.id)).toMatchObject({ position: "Agency Director" });
+
+    await decideClaim(staff, claim!.id, { approve: true });
+    const representatives = await db.select().from(schema.agencyRepresentatives).where(eq(schema.agencyRepresentatives.agencyId, agency.id));
+    expect(representatives).toHaveLength(1);
+    expect(representatives[0]).toMatchObject({ userId: claimant, position: "Agency Director", revokedAt: null });
+    expect((await audits("profile_claim.approve"))[0]).toMatchObject({
+      entityId: claim!.id, details: { targetType: "agency", outcome: "claimed", role: "local_agency", position: "Agency Director" },
+    });
   });
 
   test("merges an existing model profile, moving slug, references and placeholder history", async () => {

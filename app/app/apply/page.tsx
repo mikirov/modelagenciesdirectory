@@ -21,15 +21,16 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const [t, labels, settings, mine] = await Promise.all([getTranslations("apply"), getTranslations("labels"), getSettings(), myApplications(getDb(), actor.userId)]);
   const prices = await livePrices(settings);
   const wizardStrings: ApplyWizardStrings = {
-    step1: t("wizard.step1"), step2: t("wizard.step2"), question: t("wizard.question"), intro: t("wizard.intro"),
+    step: t("wizard.step"), question: t("wizard.question"), intro: t("wizard.intro"),
     roleQuestion: t("wizard.roleQuestion"), roleIntro: t("wizard.roleIntro"), continue: t("wizard.continue"),
-    back: t("wizard.back"), selected: t("wizard.selected"),
+    continueAs: t("wizard.continueAs"), back: t("wizard.back"), selected: t("wizard.selected"),
   };
   const wizardTypes: ApplyWizardType[] = APPLICATION_TYPES.map((type) => ({
     key: type.key,
     title: t(`groups.${type.key}.title`),
     intro: t(`groups.${type.key}.intro`),
     image: `/apply-images/${type.key}.svg`,
+    features: (["f1", "f2", "f3", "f4"] as const).map((key) => t(`wizard.features.${type.key}.${key}`)),
     roles: type.roles.map((role) => {
       const application = mine.find((item) => item.role === role);
       const price = prices[ROLE_PRODUCT[role]];

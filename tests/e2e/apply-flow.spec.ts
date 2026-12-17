@@ -132,12 +132,11 @@ async function fitsWidth(page: Page) {
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 
-test("the mobile apply chooser asks what they are first, with images, then the role", async ({ browser }) => {
+test("the mobile apply chooser shows the profile grid, detail and role selection", async ({ browser }) => {
   const page = await (await newVisitor(browser, phone)).newPage();
   await register(page, newEmail("mobile-wizard"), "Synthetic Mobile Applicant", "/app/apply");
   await page.goto("/app/apply");
-  await expect(page.getByRole("heading", { level: 2, name: "What are you applying as?" })).toBeVisible();
-  await expect(page.getByText("Step 1 of 2")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Choose your profile" })).toBeVisible();
   for (const type of ["model", "agency", "photographer", "brand"]) {
     await expect(page.locator(`img[src="/apply-images/${type}.svg"]`).first()).toBeVisible();
   }
@@ -146,25 +145,29 @@ test("the mobile apply chooser asks what they are first, with images, then the r
   await expect(page.getByRole("button", { name: "Model", exact: true })).toHaveAttribute("aria-pressed", "false");
   await page.getByRole("button", { name: "Model", exact: true }).click();
   await expect(page.getByRole("button", { name: "Model", exact: true })).toHaveAttribute("aria-pressed", "true");
-  await expect(continueButton).toBeEnabled();
   await continueButton.click();
-  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Model" })).toBeVisible();
+  await expect(page.getByText("Be discovered by verified agencies")).toBeVisible();
+  await page.getByRole("button", { name: "Continue as Model" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Select your role" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Freelance model", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Represented model", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Represented model", exact: true }).click();
   await expect(page.getByRole("link", { name: "Start application: Represented model" })).toHaveAttribute("href", "/app/apply/represented_model");
   await page.getByRole("button", { name: "Back", exact: true }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "What are you applying as?" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Model" })).toBeVisible();
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Choose your profile" })).toBeVisible();
   await page.getByRole("button", { name: "Photographer", exact: true }).click();
-  await continueButton.click();
-  await expect(page.getByText("Step 2 of 2")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Photographer", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Photographer" })).toBeVisible();
+  await expect(page.getByText("Create a professional profile and portfolio")).toBeVisible();
   await page.getByRole("link", { name: "Start application: Photographer" }).click();
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
   await expect(page.getByRole("button", { name: "Submit application" })).toBeVisible();
 });
 
-test("the mobile apply wizard is accessible and fits a phone on both steps", async ({ browser }) => {
+test("the mobile apply wizard is accessible and fits a phone on every step", async ({ browser }) => {
   const page = await (await newVisitor(browser, phone)).newPage();
   await register(page, newEmail("mobile-wizard-axe"), "Synthetic Mobile Axe", "/app/apply");
   await page.goto("/app/apply");
@@ -172,7 +175,13 @@ test("the mobile apply wizard is accessible and fits a phone on both steps", asy
   await fitsWidth(page);
   await page.getByRole("button", { name: "Agency", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  await expect(page.getByText("Step 2 of 2")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Agency" })).toBeVisible();
   await accessible(page);
   await fitsWidth(page);
+  await page.getByRole("button", { name: "Continue as Agency" }).click();
+  await expect(page.getByRole("heading", { level: 2, name: "Select your role" })).toBeVisible();
+  await accessible(page);
+  await fitsWidth(page);
+  await page.getByRole("button", { name: "Local agency", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Start application: Local agency" })).toBeVisible();
 });

@@ -39,8 +39,8 @@ const mail = {
   },
   applicationApproved: {
     subject: "There is an update on your MAD. account",
-    body: "Your membership application was approved. Open your application to activate your membership.",
-    action: "Open your application",
+    body: "Your membership application was approved. Continue to your membership page to activate it.",
+    action: "Activate your membership",
   },
   applicationRejected: {
     subject: "There is an update on your MAD. account",

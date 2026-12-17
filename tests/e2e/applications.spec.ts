@@ -84,6 +84,7 @@ test("freelance model: apply, answer a question, get approved", async ({ browser
   if (!onStaging) {
     const letter = await latestLetter(email);
     expect(letter.text).toContain("Your membership application was approved.");
+    expect(letter.text).toContain("/app/membership");
   }
   await page.reload();
   await expect(page.getByText("You are approved. Your membership starts once you activate it.")).toBeVisible();

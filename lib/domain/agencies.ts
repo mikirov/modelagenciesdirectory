@@ -15,6 +15,7 @@ import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { notify } from "./notify";
+import { rejectPendingProfileClaimsForAgency } from "./profile-claims";
 import { publicSummary, publicSummaryFilterSchema, searchPublicDirectory, type PublicSummary } from "./public-directory";
 import { emptyReputation, reputationOf, type Reputation } from "./reputation";
 import type { Settings } from "./settings";
@@ -244,15 +245,16 @@ async function claimAgency(db: Database, actor: Actor, settings: Settings, agenc
 
 async function decideClaim(db: Database, staff: Actor, claimId: string, input: { approve: boolean; reason: string | null }) {
   if (!input.approve && !input.reason) throw invalidField("reason", "required");
-  const claim = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx) => {
     const [row] = await tx.update(agencyClaims)
       .set({ status: input.approve ? "verified" : "rejected", reason: input.reason, decidedBy: staff.userId, decidedAt: new Date() })
       .where(and(eq(agencyClaims.id, claimId), eq(agencyClaims.status, "pending"))).returning();
     if (!row) throw new DomainError("wrong_state");
     if (row.userId === staff.userId) throw new DomainError("conflict_of_interest");
+    let rejectedProfileClaims: Array<{ id: string; claimantId: string }> = [];
     if (input.approve) {
       const now = new Date();
-      const [agency] = await tx.update(agencyProfiles).set({ claimedAt: now, businessVerifiedAt: now, updatedAt: now })
+      const [agency] = await tx.update(agencyProfiles).set({ claimedAt: now, businessVerifiedAt: now, claimable: false, updatedAt: now })
         .where(and(eq(agencyProfiles.id, row.agencyId), isNull(agencyProfiles.claimedAt), isNull(agencyProfiles.archivedAt))).returning({ id: agencyProfiles.id });
       if (!agency) {
         const [target] = await tx.select({ archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, row.agencyId)).limit(1);
@@ -261,11 +263,13 @@ async function decideClaim(db: Database, staff: Actor, claimId: string, input: {
         throw new DomainError("conflict");
       }
       await tx.insert(agencyRepresentatives).values({ agencyId: row.agencyId, userId: row.userId, position: row.position }).onConflictDoUpdate({ target: [agencyRepresentatives.agencyId, agencyRepresentatives.userId], set: { revokedAt: null } });
+      rejectedProfileClaims = await rejectPendingProfileClaimsForAgency(tx, row.agencyId, staff.userId, row.id);
     }
     await audit(tx, { actorId: staff.userId, asStaff: true, action: input.approve ? "claim.approve" : "claim.reject", entityType: "claim", entityId: claimId, reason: input.reason });
-    return row;
+    return { row, rejectedProfileClaims };
   });
-  await notify(db, { userId: claim.userId, type: "claim_decided", href: "/app/organisation" });
+  await notify(db, { userId: result.row.userId, type: "claim_decided", href: "/app/organisation" });
+  for (const rejected of result.rejectedProfileClaims) await notify(db, { userId: rejected.claimantId, type: "profile_claim_rejected", href: "/app/claims" });
 }
 
 const requireBrowse = (actor: Actor | null, settings: Settings) => authorize(actor, "browse_directory", settings);

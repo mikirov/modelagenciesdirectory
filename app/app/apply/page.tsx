@@ -51,10 +51,10 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader title={t("title")} intro={t("intro")} />
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <ApplyWizard types={wizardTypes} strings={wizardStrings} />
       </div>
-      <div className="hidden md:block">
+      <div className="hidden lg:block">
       {APPLICATION_TYPES.map((type) => (
         <section key={type.key} aria-labelledby={`group-${type.key}`} className="border-t border-line py-8 first:border-t-0 first:pt-0 md:py-10">
           <h2 id={`group-${type.key}`} className="heading text-[1.625rem] md:text-[1.75rem]">{t(`groups.${type.key}.title`)}</h2>

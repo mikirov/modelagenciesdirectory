@@ -185,3 +185,12 @@ test("the mobile apply wizard is accessible and fits a phone on every step", asy
   await page.getByRole("button", { name: "Local agency", exact: true }).click();
   await expect(page.getByRole("link", { name: "Start application: Local agency" })).toBeVisible();
 });
+
+
+test("the mobile apply wizard also shows on tablet widths before the desktop sidebar", async ({ browser }) => {
+  const page = await (await newVisitor(browser, { viewport: { width: 912, height: 1200 } })).newPage();
+  await register(page, newEmail("tablet-wizard"), "Synthetic Tablet Applicant", "/app/apply");
+  await page.goto("/app/apply");
+  await expect(page.getByRole("heading", { level: 2, name: "Choose your profile" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Model", exact: true })).toBeVisible();
+});

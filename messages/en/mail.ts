@@ -31,13 +31,7 @@ const mail = {
     body: "{minor} is applying to MAD., a professional directory for the modelling industry, and named you as their parent or legal guardian. Nothing goes ahead without you. Open the link to read what is involved, then decide. It works for 7 days.",
     action: "Read and decide",
   },
-  withdrawal: {
-    subject: "We received your withdrawal",
-    body: "We received your withdrawal on {receivedAt}. Your statement: {statement} We will pay back what you paid, with the same payment method, within 14 days of that date, and end the membership. Keep this message as your confirmation.",
-    statement: "“I withdraw from my agreement for a {membership}. Subscribed on: {subscribedOn}. Name: {name}. Email address of the account: {email}.”",
-    anyMembership: "MAD. membership",
-    notGiven: "not given",
-  },
+
   applicationReceived: {
     subject: "We received your application",
     body: "Thank you for applying to MAD. Your membership application has reached our reviewers. We will email you when there is news, and you can follow its progress in your account at any time.",

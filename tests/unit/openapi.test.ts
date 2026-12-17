@@ -14,8 +14,7 @@ test("every operation is described, with its access and its path parameters", ()
   }
   const open = operations.filter((operation) => operation.auth === "public").map((operation) => `${operation.method} ${operation.path}`);
   // Adding a public operation is a decision, so it has to be written down here too.
-  // POST /withdrawals: EU law requires withdrawing online to work for anyone, also without access to the account.
-  expect(open.sort()).toEqual(["GET /agencies", "GET /agencies/:slug", "POST /withdrawals"]);
+  expect(open.sort()).toEqual(["GET /agencies", "GET /agencies/:slug"]);
 });
 
 test("no two operations share a method and an address", () => {

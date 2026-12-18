@@ -7,14 +7,12 @@ import { cache } from "react";
 import { JsonLd } from "@/components/site/json-ld";
 import { policyHeadings, PolicyText } from "@/components/site/policy-text";
 import { PublicTitle, WRAP } from "@/components/site/public-page";
-import { Notice } from "@/components/ui/primitives";
 import { legalDraft } from "@/content/legal";
 import { getSettings } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { POLICY_SLUGS, type PolicySlug } from "@/lib/domain/constants";
 import { defaultSettings } from "@/lib/domain/settings";
 import { isConfigured } from "@/lib/env";
-import { dateFormat } from "@/lib/i18n/format";
 import { breadcrumbs, pageMetadata } from "@/lib/seo";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -35,7 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function LegalPage({ params }: Props) {
   const slug = (await params).slug as PolicySlug;
   if (!POLICY_SLUGS.includes(slug)) notFound();
-  const [titles, t, site, format, row] = await Promise.all([getTranslations("legal.titles"), getTranslations("public.legal"), getTranslations("site.nav"), dateFormat(), load(slug)]);
+  const [titles, t, site, row] = await Promise.all([getTranslations("legal.titles"), getTranslations("public.legal"), getTranslations("site.nav"), load(slug)]);
   const text = row?.body ?? legalDraft(slug, isConfigured() ? await getSettings() : defaultSettings());
   const contents = <ul className="mt-3 space-y-1 border-l border-gold pl-4">{policyHeadings(text).map((item) => <li key={item.id}><a className="inline-block py-1.5 hover:underline" href={`#${item.id}`}>{item.title}</a></li>)}</ul>;
   return (
@@ -44,8 +42,6 @@ export default async function LegalPage({ params }: Props) {
       <PublicTitle title={titles(slug)} />
       <div className="grid gap-x-16 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="max-w-[46rem]">
-          {row?.legallyReviewed ? null : <Notice tone="caution">{t("draft")}</Notice>}
-          <p className="mt-6 text-sm text-soft">{row?.publishedAt ? t("updated", { version: row.version, date: format.date(row.publishedAt) }) : t("draftVersion")}</p>
           <details className="mt-6 border-y border-line py-1 lg:hidden">
             <summary className="link inline-flex min-h-11 items-center">{t("contents")}</summary>
             <nav aria-label={t("contents")} className="pb-4">{contents}</nav>

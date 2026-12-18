@@ -269,9 +269,9 @@ If we change this notice in a way that matters to you, we tell members before it
   cookies: `
 A cookie is a small piece of text that a website stores in your browser. This page lists every cookie that MAD. uses. There are few, and none of them follows you.
 
-## Why you see no cookie banner
+## About the cookie banner
 
-The law asks for your consent before a site stores anything that is not needed for what you asked it to do. We use only cookies that are needed to sign you in and keep your account safe, and one that remembers a display setting after you change it yourself. So there is nothing to agree to.
+We show a short cookie banner so you know what we use. The law asks for your consent before a site stores anything that is not needed for what you asked it to do. We use only cookies that are needed to sign you in and keep your account safe, plus cookies that remember choices you make yourself: a display setting and the fact that you closed the cookie notice. Closing the banner does not accept any advertising or tracking; there are none.
 
 We use no advertising or analytics cookies, no tracking pixels, no fingerprinting, and no content from other companies that could set cookies here. We also store nothing else in your browser, such as in its local storage.
 
@@ -284,10 +284,11 @@ Page views and page speed are measured in aggregate by our host, Vercel, without
 | mad.two_factor | Remembers that your password was right while you enter your 6-digit code | When you sign in with a second factor | 10 minutes |
 | mad.state | Protects sign-in with Google or Apple, so that nobody can slip their own sign-in into yours | When you choose Google or Apple | 5 minutes |
 | mad-theme | Remembers whether you want the light, dark or system appearance | When you change the appearance | 1 year |
+| mad-cookie-banner | Remembers that you closed the cookie notice | When you close the cookie notice | 1 year |
 
-All of them are set by MAD. itself and can be read only by this site. The three sign-in and security cookies are HttpOnly and SameSite, and on the live site they are Secure and start with “__Secure-”, which makes browsers send them only over an encrypted connection. The mad-theme cookie is SameSite=Lax, is not HttpOnly and is not Secure, because our own page sets it without a server round trip; it contains only “light”, “dark” or “system”.
+All of them are set by MAD. itself and can be read only by this site. The three sign-in and security cookies are HttpOnly and SameSite, and on the live site they are Secure and start with “__Secure-”, which makes browsers send them only over an encrypted connection. The mad-theme and mad-cookie-banner cookies are SameSite=Lax, are not HttpOnly and are not Secure, because our own page sets them without a server round trip; mad-theme contains only “light”, “dark” or “system”, and mad-cookie-banner contains only “dismissed”.
 
-If you only read public pages and leave the appearance as it is, we set no cookie at all.
+If you only read public pages, leave the appearance as it is and leave the cookie banner open, we set no cookie at all.
 
 ## Other companies
 

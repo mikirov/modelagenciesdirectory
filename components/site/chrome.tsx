@@ -3,6 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
+import { CookieBanner } from "./cookie-banner";
 import { Mark, WideMark } from "./logo";
 import { NavDrawer } from "./nav-drawer";
 import { ThemeSwitch, type Theme } from "./theme-switch";
@@ -100,7 +101,7 @@ export async function SiteFooter() {
         <div className="mt-12 flex flex-wrap items-center justify-between gap-5">
           <ThemeSwitch
             initial={theme}
-            labels={{ note: t("footer.themeNote"), legend: t("footer.theme"), light: t("footer.light"), dark: t("footer.dark"), system: t("footer.system") }}
+            labels={{ legend: t("footer.theme"), light: t("footer.light"), dark: t("footer.dark"), system: t("footer.system") }}
           />
         </div>
       </div>
@@ -109,9 +110,12 @@ export async function SiteFooter() {
 }
 
 export async function PublicShell({ children, signedIn = false }: { children: ReactNode; signedIn?: boolean }) {
+  const [jar, t] = await Promise.all([cookies(), getTranslations("site")]);
+  const showCookieBanner = jar.get("mad-cookie-banner")?.value !== "dismissed";
   return (
     <div className="flex min-h-dvh flex-col">
       <PublicHeader signedIn={signedIn} />
+      {showCookieBanner ? <CookieBanner labels={{ title: t("cookie.title"), body: t("cookie.body"), policy: t("cookie.policy"), dismiss: t("cookie.dismiss") }} /> : null}
       <main id="content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
       <SiteFooter />
     </div>

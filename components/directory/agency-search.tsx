@@ -101,7 +101,12 @@ export async function AgencyRow({ agency, href, trailing }: { agency: PublicAgen
             <span className="figures font-medium" aria-hidden>{reputation.average.toFixed(1)}</span>
             <span className="figures text-sm text-soft" aria-hidden>({reputation.count})</span>
           </>
-        ) : <span className="text-sm text-soft">{t("reviews", { count: reputation.count })}</span>}
+        ) : (
+          <span className="inline-flex items-center gap-2">
+            <RatingScale value={0} dimmed label={t("reviews", { count: reputation.count })} />
+            <span className="text-sm text-soft">{t("reviews", { count: reputation.count })}</span>
+          </span>
+        )}
         {trailing ? <span className="relative z-10">{trailing}</span> : null}
       </div>
     </li>

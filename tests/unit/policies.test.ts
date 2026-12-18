@@ -52,7 +52,7 @@ test("privacy is a full GDPR notice", () => {
 
 test("cookies describe the functional cookie accurately", () => {
   const text = legalDraft("cookies", defaultSettings());
-  for (const name of ["mad.session_token", "mad.two_factor", "mad.state", "mad-theme"]) expect(text).toContain(name);
+  for (const name of ["mad.session_token", "mad.two_factor", "mad.state", "mad-theme", "mad-cookie-banner"]) expect(text).toContain(name);
   expect(text).toContain("SameSite=Lax");
   expect(text).toContain("not HttpOnly");
   expect(text).not.toContain("to be confirmed");

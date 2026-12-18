@@ -18,7 +18,8 @@ export async function ReputationPanel({ reputation, minimum }: { reputation: Rep
         ) : (
           <>
             <p className="text-base font-medium">{t("reviews", { count: reputation.count })}</p>
-            <p className="mt-1 text-sm text-soft">{t("averageFrom", { minimum })}</p>
+            <div className="mt-3"><RatingScale wide value={0} dimmed label={t("reviews", { count: reputation.count })} /></div>
+            <p className="mt-3 text-sm text-soft">{t("averageFrom", { minimum })}</p>
           </>
         )}
       </div>

@@ -18,7 +18,7 @@ test("the cookie policy names every cookie the site sets, with its real lifetime
   expect(await stored(context), "reading public pages sets no cookie").toEqual({});
 
   await page.goto("/legal/cookies");
-  await expect(page.getByText("Saved in a cookie")).toBeVisible();
+  await expect(page.getByLabel("Appearance")).toBeVisible();
   await page.getByLabel("Appearance").selectOption("dark");
   expect((await stored(context))["mad-theme"]).toBeCloseTo(365, 0);
 
@@ -41,4 +41,19 @@ test("the cookie policy names every cookie the site sets, with its real lifetime
   const names = new Set([...Object.keys(await stored(context)), ...Object.keys(waiting), ...Object.keys(await stored(second))]);
   expect([...names].filter((name) => !listed.includes(name))).toEqual([]);
   for (const tab of [page, other]) expect(await tab.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+});
+
+test("the cookie banner can be dismissed and remembers the choice", async ({ browser }) => {
+  const context = await newVisitor(browser);
+  const page = await context.newPage();
+  await page.goto("/");
+  const banner = page.getByRole("region", { name: "Cookies" });
+  await expect(banner).toBeVisible();
+  await banner.getByRole("link", { name: "Cookie policy" }).click();
+  await expect(page).toHaveURL(/\/legal\/cookies$/);
+  await page.getByRole("button", { name: "Got it" }).click();
+  await expect(banner).toHaveCount(0);
+  expect((await stored(context))["mad-cookie-banner"]).toBeCloseTo(365, 0);
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Cookies" })).toHaveCount(0);
 });

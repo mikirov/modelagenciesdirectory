@@ -27,12 +27,17 @@ const site = {
     founder: "by VÈLISHE MODEL MANAGEMENT",
     independence: "MAD. applies the same rules to VÈLISHE and its partners as to everyone else.",
     theme: "Appearance",
-    themeNote: "Saved in a cookie",
     light: "Light",
     dark: "Dark",
     system: "Match device",
     explore: "Explore",
     rules: "Policies",
+  },
+  cookie: {
+    title: "Cookies",
+    body: "We use only the cookies needed to sign you in, keep your account safe and remember your appearance. No advertising or tracking cookies.",
+    policy: "Cookie policy",
+    dismiss: "Got it",
   },
   notFound: {
     title: "This page is not here",

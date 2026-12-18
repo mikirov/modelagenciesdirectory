@@ -5,10 +5,10 @@ const STAR = "M12 2.5l2.9 6.4 7 .8-5.2 4.7 1.45 6.9L12 17.8l-6.15 3.5 1.45-6.9L2
  * for a part score, so 4.2 and 4.8 look different. The number is always written
  * beside it: gold alone is too pale to carry the meaning.
  */
-export function RatingScale({ value, label, wide = false }: { value: number; label: string; wide?: boolean }) {
-  const score = Math.min(5, Math.max(0, value));
+export function RatingScale({ value, label, wide = false, dimmed = false }: { value: number; label: string; wide?: boolean; dimmed?: boolean }) {
+  const score = dimmed ? 0 : Math.min(5, Math.max(0, value));
   return (
-    <span role="img" aria-label={label} className={`inline-flex shrink-0 ${wide ? "gap-1.5" : "gap-0.5"}`}>
+    <span role="img" aria-label={label} className={`inline-flex shrink-0 ${wide ? "gap-1.5" : "gap-0.5"} ${dimmed ? "opacity-55" : ""}`}>
       {[0, 1, 2, 3, 4].map((index) => {
         const part = Math.min(1, Math.max(0, score - index));
         return (
@@ -44,7 +44,10 @@ export function RatingBreakdown({
         <li key={category.key} className="grid grid-cols-[1fr_auto_2.25rem] items-center gap-4">
           <span>{category.label}</span>
           {category.average === null ? (
-            <span className="text-sm text-soft">{notShown}</span>
+            <span className="col-span-2 flex items-center justify-end gap-2">
+              <span className="text-sm text-soft">{notShown}</span>
+              <RatingScale value={0} dimmed label={`${category.label}: ${notShown}`} />
+            </span>
           ) : (
             <RatingScale value={category.average} label={scoreLabel(category.label, category.average.toFixed(1))} />
           )}

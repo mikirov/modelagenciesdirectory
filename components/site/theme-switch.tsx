@@ -9,7 +9,7 @@ export function ThemeSwitch({
   labels,
 }: {
   initial: Theme;
-  labels: { note: string; legend: string; light: string; dark: string; system: string };
+  labels: { legend: string; light: string; dark: string; system: string };
 }) {
   const [theme, setTheme] = useState<Theme>(initial);
 
@@ -31,7 +31,6 @@ export function ThemeSwitch({
         <option value="dark">{labels.dark}</option>
         <option value="system">{labels.system}</option>
       </select>
-      <span className="text-soft">{labels.note}</span>
     </label>
   );
 }

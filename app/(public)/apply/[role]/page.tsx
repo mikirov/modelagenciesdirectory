@@ -9,10 +9,8 @@ import { Notice } from "@/components/ui/primitives";
 import { getActor, getSettings } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { myApplications } from "@/lib/domain/applications";
-import { MEMBER_ROLES, MODEL_ROLES, ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
-import { formatPrice } from "@/lib/i18n/money";
+import { MEMBER_ROLES, MODEL_ROLES, type MemberRole } from "@/lib/domain/constants";
 import { breadcrumbs, pageMetadata, webPage } from "@/lib/seo";
-import { livePrices } from "@/lib/stripe";
 
 type Props = { params: Promise<{ role: string }> };
 
@@ -47,7 +45,6 @@ export default async function PublicApplyRolePage({ params }: Props) {
     getSettings(),
     getActor(),
   ]);
-  const prices = await livePrices(settings);
   const application = actor ? (await myApplications(getDb(), actor.userId)).find((item) => item.role === role) : undefined;
   const hasRole = Boolean(actor?.roles.length);
   const editable = !hasRole && (!application || EDITABLE_STATUSES.includes(application.status));
@@ -63,8 +60,6 @@ export default async function PublicApplyRolePage({ params }: Props) {
       ? apply("form.minorsClosed")
       : t("guardianNote")
     : null;
-  const price = prices[ROLE_PRODUCT[role]];
-  const priceText = price === null ? apply("priceUnconfirmed") : price === 0 ? apply("priceFree") : apply("priceMonthly", { price: formatPrice(price) });
   const steps = how.raw("join") as Array<{ title: string; body: string }>;
   return (
     <div className={`${WRAP} pb-20`}>
@@ -92,8 +87,7 @@ export default async function PublicApplyRolePage({ params }: Props) {
         </ul>
       </Split>
       <Split title={t("priceTitle")}>
-        <p className="figures">{priceText}</p>
-        <p className="mt-3 text-soft">{t("nothingYet")}</p>
+        <p className="text-soft">{t("nothingYet")}</p>
         <p className="mt-5"><Link className="link" href={`/membership#${role}`}>{site("membership")}</Link></p>
       </Split>
       <Split title={t("nextTitle")}>

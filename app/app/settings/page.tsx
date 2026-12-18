@@ -50,7 +50,7 @@ export default async function SettingsPage() {
           <ButtonLink variant="secondary" className="mt-5" href="/app/support?topic=account&about=email">{t("emailAction")}</ButtonLink>
         </Panel>
         <Panel title={t("appearanceTitle")} intro={t("appearanceBody")}>
-          <ThemeSwitch initial={theme === "dark" || theme === "system" ? (theme as Theme) : "light"} labels={{ note: site("themeNote"), legend: site("theme"), light: site("light"), dark: site("dark"), system: site("system") }} />
+          <ThemeSwitch initial={theme === "dark" || theme === "system" ? (theme as Theme) : "light"} labels={{ legend: site("theme"), light: site("light"), dark: site("dark"), system: site("system") }} />
         </Panel>
       </div>
     </>

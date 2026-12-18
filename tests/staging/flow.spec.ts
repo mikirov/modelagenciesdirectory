@@ -43,8 +43,8 @@ test("1. public pages load without console errors", async ({ browser, baseURL })
     await page.screenshot({ path: `${shots}/1-public${path === "/" ? "-home" : path.replaceAll("/", "-")}.png` });
   }
   await page.goto("/membership");
-  await expect(page.getByText("€5.99").first()).toBeVisible();
-  await expect(page.getByText("€9.95").first()).toBeVisible();
+  await expect(page.getByText("€5.99")).toHaveCount(0);
+  await expect(page.getByText("€9.95")).toHaveCount(0);
   console.log(errors.length ? `Public console errors:\n${[...new Set(errors)].join("\n")}` : "Public pages: no console errors");
   expect(failures).toEqual([]);
   expect(errors).toEqual([]);

@@ -11,7 +11,7 @@ const publicPages = {
     how: "How it works",
     twoWay: {
       title: "Reputation works both ways",
-      intro: "Models can say how an agency worked with them. Agencies, photographers and brands can say how a model worked with them. The same rules apply to everyone.",
+      intro: "Models can share their professional experiences with agencies. Agencies, photographers and brands can, in turn, provide feedback on their collaborations with models. The same standards of transparency and accountability apply to everyone.",
       left: "What agencies are reviewed on",
       right: "What models are reviewed on",
       and: "and",

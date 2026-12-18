@@ -7,10 +7,6 @@ import { TwoWay } from "@/components/site/two-way";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { SearchIcon } from "@/components/ui/icons";
 import { guides } from "@/content/guides";
-import { getSettings } from "@/lib/auth/session";
-import { MEMBER_ROLES, ROLE_PRODUCT } from "@/lib/domain/constants";
-import { livePrices } from "@/lib/stripe";
-import { formatPrice } from "@/lib/i18n/money";
 import { pageMetadata, siteGraph } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -21,8 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
 
 export default async function HomePage() {
-  const [t, site, labels, apply, roleCta, settings] = await Promise.all([getTranslations("public.home"), getTranslations("site"), getTranslations("labels.role"), getTranslations("apply.choose"), getTranslations("public.apply.roles"), getSettings()]);
-  const prices = await livePrices(settings);
+  const [t, site] = await Promise.all([getTranslations("public.home"), getTranslations("site")]);
   const steps = t.raw("path.steps") as Array<{ title: string; body: string }>;
   const promises = t.raw("promises.items") as Array<{ title: string; body: string }>;
   return (
@@ -72,25 +67,6 @@ export default async function HomePage() {
           </div>
           <MoneyExample />
         </div>
-      </section>
-
-      <section aria-labelledby="roles" className={`${WRAP} py-16 md:py-32`}>
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <div><h2 id="roles" className="display text-[clamp(2.25rem,7.5vw,3.75rem)]">{t("roles.title")}</h2><p className="mt-4 text-[1.0625rem] text-soft">{t("roles.intro")}</p></div>
-          <ButtonLink variant="secondary" href="/membership">{t("roles.all")}</ButtonLink>
-        </div>
-        <ul className="mt-12 border-t border-ink">
-          {MEMBER_ROLES.map((role) => {
-            const price = prices[ROLE_PRODUCT[role]];
-            return (
-              <li key={role} className="grid items-baseline gap-x-10 gap-y-1.5 border-b border-line py-6 md:grid-cols-[17rem_1fr_11rem]">
-                <h3 className="heading text-[1.5rem]"><Link href={`/apply/${role}`} aria-label={roleCta(`${role}.cta`)} className="decoration-gold decoration-1 underline-offset-4 hover:underline">{labels(role)}</Link></h3>
-                <p className="max-w-[60ch] text-soft">{apply(role)}</p>
-                {price === null ? null : <p className="figures font-medium md:text-right">{t("roles.monthly", { price: formatPrice(price) })}</p>}
-              </li>
-            );
-          })}
-        </ul>
       </section>
 
       <section aria-labelledby="promises" className="bg-sunken">

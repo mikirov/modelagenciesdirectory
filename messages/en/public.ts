@@ -37,13 +37,11 @@ const publicPages = {
       net: "Net earnings",
       private: "Only you and your reviewer see your reports. Statistics appear only for groups large enough that nobody can be recognised.",
     },
-    roles: { title: "One directory, six kinds of member", intro: "Every application is read by a person. You pay only after you are approved.", monthly: "{price} a month", all: "Compare memberships" },
     promises: {
-      title: "Three things that do not change",
+      title: "Two things that do not change",
       items: [
         { title: "Paying buys no reputation", body: "Membership never affects scores, search order or moderation. Nobody can pay to remove a review." },
         { title: "Under 18 means a guardian", body: "A parent or legal guardian agrees first, approves every sensitive step and can stop at any time. Nobody can message a young member privately." },
-        { title: "The founder gets no exception", body: "VÈLISHE Model Management founded MAD. Its own profile follows the same rules, and says so." },
       ],
     },
     guides: "Guides",

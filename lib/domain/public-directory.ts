@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, ilike, isNull, lte, sql, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, eq, ilike, isNull, lte, or, sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import {
@@ -7,6 +7,7 @@ import {
 } from "@/lib/db/schema";
 import type { Actor } from "@/lib/permissions/check";
 import type { Capability } from "@/lib/permissions/matrix";
+import { COUNTRY_CODES, countryName } from "./countries";
 import { adultCutoff, today } from "./dates";
 
 export const PUBLIC_MEMBER_TYPES = ["agency", "model", "photographer", "brand"] as const;
@@ -21,12 +22,14 @@ export interface PublicSummary {
   name: string;
   country: string;
   imageFileId: string | null;
+  city?: string | null;
   archived: boolean;
 }
 
 export const publicSummaryFilterSchema = z.object({
   q: z.string().trim().max(100).optional(),
   country: z.string().length(2).optional(),
+  kind: z.enum(["mother", "local"]).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 export type PublicSummaryFilter = z.input<typeof publicSummaryFilterSchema>;
@@ -41,10 +44,10 @@ const activeRole = (userId: SQLWrapper, role: "photographer" | "brand_client") =
 
 const agencyColumns = {
   id: agencyProfiles.id, slug: agencyProfiles.slug, name: agencyProfiles.name,
-  country: agencyProfiles.country, imageFileId: agencyProfiles.logoFileId,
+  country: agencyProfiles.country, city: agencyProfiles.city, imageFileId: agencyProfiles.logoFileId,
   archived: sql<boolean>`${agencyProfiles.archivedAt} is not null`,
 };
-type AgencySummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null; archived: boolean };
+type AgencySummaryRow = { id: string; slug: string; name: string; country: string; city: string; imageFileId: string | null; archived: boolean };
 const agencySummary = (row: AgencySummaryRow): PublicSummary => ({ type: "agency", ...row, key: row.slug });
 
 const modelColumns = {
@@ -53,7 +56,7 @@ const modelColumns = {
   archived: sql<boolean>`${modelProfiles.archivedAt} is not null`,
 };
 type ModelSummaryRow = { id: string; slug: string; name: string; country: string; imageFileId: string | null; archived: boolean };
-const modelSummary = (row: ModelSummaryRow): PublicSummary => ({ type: "model", ...row, key: row.slug });
+const modelSummary = (row: ModelSummaryRow): PublicSummary => ({ type: "model", ...row, city: null, key: row.slug });
 
 const modelVisible = () => and(
   eq(modelProfiles.visibility, "members"),
@@ -67,7 +70,7 @@ const photographerColumns = {
   archived: sql<boolean>`${photographerProfiles.archivedAt} is not null`,
 };
 type UserSummaryRow = { id: string; name: string; country: string; imageFileId: string | null; archived: boolean };
-const photographerSummary = (row: UserSummaryRow): PublicSummary => ({ type: "photographer", ...row, slug: null, key: row.id });
+const photographerSummary = (row: UserSummaryRow): PublicSummary => ({ type: "photographer", ...row, city: null, slug: null, key: row.id });
 
 const photographerVisible = () => and(
   eq(photographerProfiles.visibility, "members"),
@@ -80,7 +83,7 @@ const brandColumns = {
   country: brandClientProfiles.country, imageFileId: brandClientProfiles.profileImageFileId,
   archived: sql<boolean>`${brandClientProfiles.archivedAt} is not null`,
 };
-const brandSummary = (row: UserSummaryRow): PublicSummary => ({ type: "brand", ...row, slug: null, key: row.id });
+const brandSummary = (row: UserSummaryRow): PublicSummary => ({ type: "brand", ...row, city: null, slug: null, key: row.id });
 
 const brandVisible = () => and(
   eq(brandClientProfiles.visibility, "members"),
@@ -94,10 +97,12 @@ const photographerListed = () => and(photographerVisible(), isNull(photographerP
 const brandListed = () => and(brandVisible(), isNull(brandClientProfiles.archivedAt));
 
 async function searchAgencySummaries(db: Db, filter: PublicSummaryFilter): Promise<{ rows: PublicSummary[]; total: number }> {
+  const countryCode = filter.q ? COUNTRY_CODES.find((code) => countryName(code).toLowerCase() === filter.q!.toLowerCase()) : undefined;
   const where = and(
     agencyListed(),
-    filter.q ? ilike(agencyProfiles.name, like(filter.q)) : undefined,
+    filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q)), ilike(agencyProfiles.country, filter.q), countryCode ? eq(agencyProfiles.country, countryCode) : undefined) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
+    filter.kind ? eq(agencyProfiles.kind, filter.kind) : undefined,
   );
   const [rows, [total]] = await Promise.all([
     db.select(agencyColumns).from(agencyProfiles).where(where)

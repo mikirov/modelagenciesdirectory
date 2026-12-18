@@ -7,7 +7,9 @@ const TAB_KEYS = { agency: "agencies", model: "models", photographer: "photograp
 export async function DirectoryTabs({ active }: { active: PublicMemberType }) {
   const [t, site] = await Promise.all([getTranslations("directory.public.shared"), getTranslations("site.nav")]);
   return (
-    <Tabs
+    <div className="mb-4">
+      <p className="mb-2 font-semibold">{t("question")}</p>
+      <Tabs
       label={site("directory")}
       current={active}
       items={PUBLIC_MEMBER_TYPES.map((type) => ({
@@ -15,6 +17,7 @@ export async function DirectoryTabs({ active }: { active: PublicMemberType }) {
         href: publicDirectoryPath(type),
         label: t(`tabs.${TAB_KEYS[type]}`),
       }))}
-    />
+      />
+    </div>
   );
 }

@@ -35,9 +35,10 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
     searchPublicDirectory(db, type, filter),
     country ? Promise.resolve<string[]>([]) : publicDirectoryCountries(db, type),
   ]);
+  const labels = await getTranslations("labels");
   const ratings = await reputationOf(db, type, rows.map((row) => row.id), settings["reputation.minimum_reviews"]);
   const pageCount = Math.max(1, Math.ceil(total / PUBLIC_DIRECTORY_PAGE_SIZE));
-  const filtered = Boolean(read.q) || (!country && Boolean(read.country));
+  const filtered = Boolean(read.q) || (!country && Boolean(read.country)) || Boolean(read.kind);
   const countryOptions = countries
     .map((value) => ({ value, label: countryName(value) }))
     .sort((a, b) => a.label.localeCompare(b.label));
@@ -45,7 +46,7 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
   return (
     <>
       <form method="get" action={path} role="search" aria-label={copy("title")} className="mb-6 sm:mb-10">
-        <div className={`flex flex-wrap items-end gap-2 md:grid md:gap-4 ${country ? "md:grid-cols-[minmax(0,1fr)_auto]" : "md:grid-cols-[minmax(0,1fr)_16rem_auto]"}`}>
+        <div className={`flex flex-wrap items-end gap-2 md:grid md:gap-4 ${country ? "md:grid-cols-[minmax(0,1fr)_12rem_auto]" : type === "agency" ? "md:grid-cols-[minmax(0,1fr)_12rem_12rem_auto]" : "md:grid-cols-[minmax(0,1fr)_16rem_auto]"}`}>
           <label className="min-w-0 flex-1 basis-[calc(100%-3.5rem)] space-y-1.5 md:basis-auto md:order-1">
             <span className="block text-sm">{shared("name")}</span>
             <input type="search" name="q" defaultValue={filter.q} placeholder={copy("searchPlaceholder")} maxLength={100} enterKeyHint="search" className="control" />
@@ -60,6 +61,16 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
               </select>
             </label>
           )}
+          {type === "agency" ? (
+            <label className="order-4 w-full space-y-1.5 md:order-2 md:w-auto">
+              <span className="block text-sm">{shared("agencyKind")}</span>
+              <select name="kind" defaultValue={filter.kind ?? ""} className="control">
+                <option value="">{shared("anyKind")}</option>
+                <option value="mother">{labels("agencyKind.mother")}</option>
+                <option value="local">{labels("agencyKind.local")}</option>
+              </select>
+            </label>
+          ) : null}
         </div>
       </form>
 
@@ -92,7 +103,7 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
                     )}
                   </div>
                   <h2 className="heading mt-2.5 text-[1.05rem] leading-tight decoration-gold underline-offset-4 group-hover:underline sm:mt-4 sm:text-[1.375rem]">{summary.name}</h2>
-                  <p className="mt-0.5 text-sm text-soft sm:mt-1 sm:text-base">{countryName(summary.country)}</p>
+                  <p className="mt-0.5 text-sm text-soft sm:mt-1 sm:text-base">{[summary.city, countryName(summary.country)].filter(Boolean).join(", ")}</p>
                   <div className="mt-1.5">
                     <RatingSummary average={ratings.get(summary.id)?.average ?? null} count={ratings.get(summary.id)?.count ?? 0} label={`${summary.name}: ${(ratings.get(summary.id)?.average ?? 0).toFixed(1)} out of 5, ${ratings.get(summary.id)?.count ?? 0} reviews`} />
                   </div>

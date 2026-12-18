@@ -86,7 +86,7 @@ export default async function HomePage() {
               <li key={role} className="grid items-baseline gap-x-10 gap-y-1.5 border-b border-line py-6 md:grid-cols-[17rem_1fr_11rem]">
                 <h3 className="heading text-[1.5rem]"><Link href={`/apply/${role}`} aria-label={roleCta(`${role}.cta`)} className="decoration-gold decoration-1 underline-offset-4 hover:underline">{labels(role)}</Link></h3>
                 <p className="max-w-[60ch] text-soft">{apply(role)}</p>
-                <p className="figures font-medium md:text-right">{price === null ? t("roles.unconfirmed") : t("roles.monthly", { price: formatPrice(price) })}</p>
+                {price === null ? null : <p className="figures font-medium md:text-right">{t("roles.monthly", { price: formatPrice(price) })}</p>}
               </li>
             );
           })}

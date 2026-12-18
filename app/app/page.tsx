@@ -90,7 +90,7 @@ async function Activate({ actor, settings }: { actor: Actor; settings: Settings 
   return (
     <Panel title={t("title")}>
       <p className="max-w-[60ch]">{ended ? t("ended") : t("body")}</p>
-      {actor.isMinor ? <p className="mt-4 font-medium">{t("minor")}</p> : open ? <ButtonLink className="mt-5" href="/app/membership">{ended ? t("again") : t("action")}</ButtonLink> : <p className="mt-4 font-medium">{t("unconfirmed")}</p>}
+      {actor.isMinor ? <p className="mt-4 font-medium">{t("minor")}</p> : open ? <ButtonLink className="mt-5" href="/app/membership">{ended ? t("again") : t("action")}</ButtonLink> : null}
       {runsAgency || actor.modelProfileId ? (
         <div className="mt-6 border-t border-line pt-5"><h3 className="font-semibold">{t("free")}</h3><p className="mt-1 text-soft">{runsAgency ? t("freeAgency") : t("freeReply")}</p></div>
       ) : null}

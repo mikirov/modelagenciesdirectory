@@ -75,7 +75,7 @@ export async function saveSetting(db: Db, staffId: string, key: string, value: u
   await audit(db, { actorId: staffId, asStaff: true, action: "settings.update", entityType: "setting", entityId: key, reason, details: { value: parsed.data, ...details } });
 }
 
-export const saleOf = (settings: Settings, product: Product): SaleMode => settings[`pricing.${product}`] ?? "closed";
+export const saleOf = (settings: Settings, product: Product): SaleMode => settings[`pricing.${product}`] ?? "stripe";
 /** Free account types are active as soon as they are approved. */
 export const isFree = (settings: Settings, product: Product) => saleOf(settings, product) === "free";
 

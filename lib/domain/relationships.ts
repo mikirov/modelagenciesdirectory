@@ -5,10 +5,10 @@ import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
-import { agencyProfiles, agencyReviews, files, modelProfiles, modelReviews, professionalRelationships, reviewEvidence, userRoles, users } from "@/lib/db/schema";
-import { authorize, checkDirection, type Actor, type ReviewTarget } from "@/lib/permissions/check";
+import { agencyProfiles, agencyReviews, brandClientProfiles, brandReviews, files, modelProfiles, modelReviews, photographerProfiles, photographerReviews, professionalRelationships, reviewEvidence, userRoles, users } from "@/lib/db/schema";
+import { authorize, checkDirection, REVIEW_CAPABILITY, type Actor, type ReviewTarget } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { MEMBER_ROLES, RELATIONSHIP_KINDS, type MemberRole } from "./constants";
+import { MEMBER_ROLES, RELATIONSHIP_KINDS, type MemberRole, type ReviewTargetType } from "./constants";
 import { isIsoDate, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
@@ -17,24 +17,32 @@ import { notify } from "./notify";
 import { contains } from "./people";
 import type { Settings } from "./settings";
 
-export async function reviewTarget(db: Db, type: "agency" | "model", id: string): Promise<(ReviewTarget & { name: string }) | null> {
+export async function reviewTarget(db: Db, type: ReviewTargetType, id: string): Promise<(ReviewTarget & { name: string }) | null> {
   if (type === "agency") {
     const [row] = await db.select().from(agencyProfiles).where(and(eq(agencyProfiles.id, id), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).limit(1);
     return row ? { type, id, kind: row.kind, name: row.name } : null;
   }
-  const [row] = await db.select().from(modelProfiles).where(and(eq(modelProfiles.id, id), eq(modelProfiles.visibility, "members"), isNull(modelProfiles.archivedAt))).limit(1);
-  return row ? { type, id, userId: row.userId, name: row.professionalName } : null;
+  if (type === "model") {
+    const [row] = await db.select().from(modelProfiles).where(and(eq(modelProfiles.id, id), eq(modelProfiles.visibility, "members"), isNull(modelProfiles.archivedAt))).limit(1);
+    return row ? { type, id, userId: row.userId, name: row.professionalName } : null;
+  }
+  if (type === "photographer") {
+    const [row] = await db.select().from(photographerProfiles).where(and(eq(photographerProfiles.userId, id), eq(photographerProfiles.visibility, "members"), isNull(photographerProfiles.archivedAt))).limit(1);
+    return row ? { type, id, userId: row.userId, name: row.professionalName } : null;
+  }
+  const [row] = await db.select().from(brandClientProfiles).where(and(eq(brandClientProfiles.userId, id), eq(brandClientProfiles.visibility, "members"), isNull(brandClientProfiles.archivedAt))).limit(1);
+  return row ? { type, id, userId: row.userId, name: row.companyName } : null;
 }
 
 const input = z.object({
   agencyId: z.uuid(f.code("not_found")).optional(), modelId: z.uuid(f.code("not_found")).optional(),
+  photographerId: z.string().trim().min(1).max(200).optional(), brandId: z.string().trim().min(1).max(200).optional(),
   kind: f.choice(RELATIONSHIP_KINDS), startedOn: f.pastDate, endedOn: f.optionalDate, description: f.text(1500, 20), files: f.requiredFiles,
-});
+}).refine((value) => [value.agencyId, value.modelId, value.photographerId, value.brandId].filter(Boolean).length === 1, { path: ["agencyId"], message: f.code("bad_choice") });
 
-type TargetType = "agency" | "model";
+type TargetType = ReviewTargetType;
 const RELATIONSHIP_DIRECTIONS: Record<TargetType, readonly MemberRole[]> = {
-  agency: ["represented_model"],
-  model: ["mother_agency", "photographer", "brand_client"],
+  agency: MEMBER_ROLES, model: MEMBER_ROLES, photographer: MEMBER_ROLES, brand: MEMBER_ROLES,
 };
 const ADMIN_RELATIONSHIP_STATUSES = ["pending", "info_requested", "verified", "rejected"] as const;
 const OPEN_RELATIONSHIP_STATUSES = ["awaiting_guardian", "pending", "info_requested"] as const;
@@ -68,6 +76,8 @@ const adminRelationshipCreateSchema = z.object({
   agencyId: optionalUuidField,
   targetAgencyId: optionalUuidField,
   targetModelId: optionalUuidField,
+  targetPhotographerId: optionalIdField,
+  targetBrandId: optionalIdField,
   kind: f.choice(RELATIONSHIP_KINDS),
   startedOn: f.pastDate,
   endedOn: f.optionalDate,
@@ -82,6 +92,8 @@ const adminRelationshipUpdateSchema = z.object({
   agencyId: optionalUuidField,
   targetAgencyId: optionalUuidField,
   targetModelId: optionalUuidField,
+  targetPhotographerId: optionalIdField,
+  targetBrandId: optionalIdField,
   kind: f.choice(RELATIONSHIP_KINDS).optional(),
   startedOn: patchStartedOn,
   endedOn: patchEndedOn,
@@ -118,18 +130,32 @@ async function assertSubjectRole(db: Db, userId: string, role: MemberRole, field
   if (!grant) throw invalidField(field, "bad_choice");
 }
 
-async function resolveTarget(db: Db, targetAgencyId: string | null, targetModelId: string | null, allowArchived: boolean): Promise<TargetType> {
-  if (Boolean(targetAgencyId) === Boolean(targetModelId)) throw new DomainError("invalid");
-  if (targetAgencyId) {
+async function resolveTarget(db: Db, targets: { targetAgencyId: string | null; targetModelId: string | null; targetPhotographerId: string | null; targetBrandId: string | null }, allowArchived: boolean): Promise<TargetType> {
+  const entries = Object.entries(targets).filter(([, value]) => value !== null);
+  if (entries.length !== 1) throw new DomainError("invalid");
+  const [key, id] = entries[0]! as [keyof typeof targets, string];
+  if (key === "targetAgencyId") {
     const [row] = await db.select({ id: agencyProfiles.id }).from(agencyProfiles)
-      .where(and(eq(agencyProfiles.id, targetAgencyId), allowArchived ? undefined : isNull(agencyProfiles.archivedAt))).limit(1);
+      .where(and(eq(agencyProfiles.id, id), allowArchived ? undefined : isNull(agencyProfiles.archivedAt))).limit(1);
     if (!row) throw new DomainError("not_found");
     return "agency";
   }
-  const [row] = await db.select({ id: modelProfiles.id }).from(modelProfiles)
-    .where(and(eq(modelProfiles.id, targetModelId!), allowArchived ? undefined : isNull(modelProfiles.archivedAt))).limit(1);
+  if (key === "targetModelId") {
+    const [row] = await db.select({ id: modelProfiles.id }).from(modelProfiles)
+      .where(and(eq(modelProfiles.id, id), allowArchived ? undefined : isNull(modelProfiles.archivedAt))).limit(1);
+    if (!row) throw new DomainError("not_found");
+    return "model";
+  }
+  if (key === "targetPhotographerId") {
+    const [row] = await db.select({ id: photographerProfiles.userId }).from(photographerProfiles)
+      .where(and(eq(photographerProfiles.userId, id), allowArchived ? undefined : isNull(photographerProfiles.archivedAt))).limit(1);
+    if (!row) throw new DomainError("not_found");
+    return "photographer";
+  }
+  const [row] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles)
+    .where(and(eq(brandClientProfiles.userId, id), allowArchived ? undefined : isNull(brandClientProfiles.archivedAt))).limit(1);
   if (!row) throw new DomainError("not_found");
-  return "model";
+  return "brand";
 }
 
 function assertDirection(role: MemberRole, type: TargetType): void {
@@ -151,13 +177,18 @@ function validateStatusReason(status: string, reason: string | null | undefined)
   if ((status === "rejected" || status === "info_requested") && !reason) throw invalidField("reason", "required");
 }
 
+const targetWhere = (t: { targetAgencyId: string | null; targetModelId: string | null; targetPhotographerId: string | null; targetBrandId: string | null }) =>
+  t.targetAgencyId ? eq(professionalRelationships.targetAgencyId, t.targetAgencyId)
+    : t.targetModelId ? eq(professionalRelationships.targetModelId, t.targetModelId)
+      : t.targetPhotographerId ? eq(professionalRelationships.targetPhotographerId, t.targetPhotographerId)
+        : eq(professionalRelationships.targetBrandId, t.targetBrandId!);
+
 async function duplicateExists(
-  db: Db, userId: string, targetAgencyId: string | null, targetModelId: string | null, excludeId?: string,
+  db: Db, userId: string, t: { targetAgencyId: string | null; targetModelId: string | null; targetPhotographerId: string | null; targetBrandId: string | null }, excludeId?: string,
 ): Promise<boolean> {
-  const target = targetAgencyId ? eq(professionalRelationships.targetAgencyId, targetAgencyId) : eq(professionalRelationships.targetModelId, targetModelId!);
   const [row] = await db.select({ id: professionalRelationships.id }).from(professionalRelationships)
     .where(and(
-      eq(professionalRelationships.userId, userId), target,
+      eq(professionalRelationships.userId, userId), targetWhere(t),
       inArray(professionalRelationships.status, [...OPEN_RELATIONSHIP_STATUSES]),
       isNull(professionalRelationships.archivedAt), excludeId ? ne(professionalRelationships.id, excludeId) : undefined,
     )).limit(1);
@@ -173,27 +204,31 @@ async function notifyRelationshipDecision(db: Db, userId: string, status: string
 }
 
 async function createRelationship(db: Database, actor: Actor, settings: Settings, values: z.output<typeof input>) {
-  if (Boolean(values.agencyId) === Boolean(values.modelId)) throw new DomainError("invalid");
-  const type = values.agencyId ? "agency" : "model";
-  const role = authorize(actor, type === "agency" ? "review_agency" : "review_model", settings);
-  const target = await reviewTarget(db, type, (values.agencyId ?? values.modelId)!);
+  const targetType: TargetType = values.agencyId ? "agency" : values.modelId ? "model" : values.photographerId ? "photographer" : "brand";
+  const role = authorize(actor, REVIEW_CAPABILITY[targetType], settings);
+  const targetId = (values.agencyId ?? values.modelId ?? values.photographerId ?? values.brandId)!;
+  const target = await reviewTarget(db, targetType, targetId);
   if (!target) throw new DomainError("not_found");
   checkDirection(actor, role, target);
   validateDates(values.startedOn, values.endedOn);
   const evidence = await ownFiles(db, actor.userId, values.files, "relationship");
   const waits = await needsGuardian(db, actor, "reviews");
+  const targets = {
+    targetAgencyId: values.agencyId ?? null, targetModelId: values.modelId ?? null,
+    targetPhotographerId: values.photographerId ?? null, targetBrandId: values.brandId ?? null,
+  };
 
   const id = await db.transaction(async (tx) => {
     await lockUser(tx, actor.userId);
-    if (await duplicateExists(tx, actor.userId, values.agencyId ?? null, values.modelId ?? null)) throw new DomainError("already_exists");
+    if (await duplicateExists(tx, actor.userId, targets)) throw new DomainError("already_exists");
     const [row] = await tx.insert(professionalRelationships).values({
       userId: actor.userId, role, agencyId: role === "mother_agency" ? (actor.agencyIds[0] ?? null) : null,
-      targetAgencyId: values.agencyId ?? null, targetModelId: values.modelId ?? null, kind: values.kind, startedOn: values.startedOn, endedOn: values.endedOn, description: values.description,
+      ...targets, kind: values.kind, startedOn: values.startedOn, endedOn: values.endedOn, description: values.description,
       status: waits ? "awaiting_guardian" : "pending",
     }).returning();
     await tx.insert(reviewEvidence).values(evidence.map((file) => ({ fileId: file.id, relationshipId: row!.id })));
     if (waits) await askGuardian(tx, actor, "relationship", row!.id);
-    await audit(tx, { actorId: actor.userId, action: "relationship.submit", entityType: "relationship", entityId: row!.id, details: { type, kind: values.kind } });
+    await audit(tx, { actorId: actor.userId, action: "relationship.submit", entityType: "relationship", entityId: row!.id, details: { type: targetType, kind: values.kind } });
     return row!.id;
   });
   if (waits) await notify(db, { userId: actor.userId, type: "guardian_approval_needed", href: "/app/relationships" });
@@ -204,25 +239,27 @@ export async function createAdminRelationship(db: Database, actor: Actor, values
   validateStatusReason(values.status, values.reason);
   const { user, field } = await resolveSubject(db, values);
   await assertSubjectRole(db, user.id, values.role, field);
-  const targetAgencyId = values.targetAgencyId ?? null;
-  const targetModelId = values.targetModelId ?? null;
-  const targetType = await resolveTarget(db, targetAgencyId, targetModelId, false);
+  const targets = {
+    targetAgencyId: values.targetAgencyId ?? null, targetModelId: values.targetModelId ?? null,
+    targetPhotographerId: values.targetPhotographerId ?? null, targetBrandId: values.targetBrandId ?? null,
+  };
+  const targetType = await resolveTarget(db, targets, false);
   assertDirection(values.role, targetType);
   const agencyId = values.agencyId ?? null;
   if (agencyId) {
-    if (targetAgencyId && agencyId === targetAgencyId) throw invalidField("agencyId", "own_organisation");
+    if (targets.targetAgencyId && agencyId === targets.targetAgencyId) throw invalidField("agencyId", "own_organisation");
     await assertAgencyExists(db, agencyId);
   }
   validateDates(values.startedOn, values.endedOn);
   const evidence = await ownFiles(db, actor.userId, values.files, "relationship");
   const row = await db.transaction(async (tx) => {
     await lockUser(tx, user.id);
-    if (await duplicateExists(tx, user.id, targetAgencyId, targetModelId)) throw new DomainError("already_exists");
-    if (await isInvolvedInRelationship(tx, actor, { userId: user.id, agencyId, targetAgencyId, targetModelId })) throw new DomainError("conflict_of_interest");
+    if (await duplicateExists(tx, user.id, targets)) throw new DomainError("already_exists");
+    if (await isInvolvedInRelationship(tx, actor, { userId: user.id, agencyId, ...targets })) throw new DomainError("conflict_of_interest");
     const decided = values.status !== "pending";
     const memberReason = values.status === "rejected" || values.status === "info_requested" ? values.reason : null;
     const [inserted] = await tx.insert(professionalRelationships).values({
-      userId: user.id, role: values.role, agencyId, targetAgencyId, targetModelId, kind: values.kind,
+      userId: user.id, role: values.role, agencyId, ...targets, kind: values.kind,
       startedOn: values.startedOn, endedOn: values.endedOn, description: values.description,
       status: values.status, reason: memberReason, decidedBy: decided ? actor.userId : null, decidedAt: decided ? new Date() : null,
     }).returning();
@@ -256,11 +293,18 @@ export async function updateAdminRelationship(db: Database, actor: Actor, id: st
     const nextRole = values.role ?? (current.role as MemberRole);
     if (hasSubject || values.role !== undefined) await assertSubjectRole(tx, nextUserId, nextRole, subjectField ?? "role");
 
-    const targetProvided = values.targetAgencyId !== undefined || values.targetModelId !== undefined;
-    const nextTargetAgencyId = targetProvided ? (values.targetAgencyId ?? null) : current.targetAgencyId;
-    const nextTargetModelId = targetProvided ? (values.targetModelId ?? null) : current.targetModelId;
-    const targetChanged = nextTargetAgencyId !== current.targetAgencyId || nextTargetModelId !== current.targetModelId;
-    const targetType = await resolveTarget(tx, nextTargetAgencyId, nextTargetModelId, !targetChanged);
+    const targetProvided = values.targetAgencyId !== undefined || values.targetModelId !== undefined || values.targetPhotographerId !== undefined || values.targetBrandId !== undefined;
+    const nextTargets = targetProvided ? {
+      targetAgencyId: values.targetAgencyId ?? null, targetModelId: values.targetModelId ?? null,
+      targetPhotographerId: values.targetPhotographerId ?? null, targetBrandId: values.targetBrandId ?? null,
+    } : {
+      targetAgencyId: current.targetAgencyId, targetModelId: current.targetModelId,
+      targetPhotographerId: current.targetPhotographerId, targetBrandId: current.targetBrandId,
+    };
+    const targetChanged = nextTargets.targetAgencyId !== current.targetAgencyId || nextTargets.targetModelId !== current.targetModelId
+      || nextTargets.targetPhotographerId !== current.targetPhotographerId || nextTargets.targetBrandId !== current.targetBrandId;
+    const nextTargetAgencyId = nextTargets.targetAgencyId;
+    const targetType = await resolveTarget(tx, nextTargets, !targetChanged);
     assertDirection(nextRole, targetType);
 
     const nextAgencyId = values.agencyId !== undefined ? values.agencyId : current.agencyId;
@@ -282,15 +326,15 @@ export async function updateAdminRelationship(db: Database, actor: Actor, id: st
     const nextDecidedAt = nextStatus === "pending" ? null : statusChanged ? new Date() : current.decidedAt;
 
     if (await isInvolvedInRelationship(tx, actor, current)) throw new DomainError("conflict_of_interest");
-    const nextFacts = { userId: nextUserId, agencyId: nextAgencyId, targetAgencyId: nextTargetAgencyId, targetModelId: nextTargetModelId };
+    const nextFacts = { userId: nextUserId, agencyId: nextAgencyId, ...nextTargets };
     if (await isInvolvedInRelationship(tx, actor, nextFacts)) throw new DomainError("conflict_of_interest");
 
     await lockUser(tx, nextUserId);
     const duplicateRelevant = nextUserId !== current.userId || targetChanged || (statusChanged && (OPEN_RELATIONSHIP_STATUSES as readonly string[]).includes(nextStatus));
-    if (duplicateRelevant && await duplicateExists(tx, nextUserId, nextTargetAgencyId, nextTargetModelId, current.id)) throw new DomainError("already_exists");
+    if (duplicateRelevant && await duplicateExists(tx, nextUserId, nextTargets, current.id)) throw new DomainError("already_exists");
 
     const next = {
-      userId: nextUserId, role: nextRole, agencyId: nextAgencyId, targetAgencyId: nextTargetAgencyId, targetModelId: nextTargetModelId,
+      userId: nextUserId, role: nextRole, agencyId: nextAgencyId, ...nextTargets,
       kind: nextKind, startedOn: nextStartedOn, endedOn: nextEndedOn, description: nextDescription,
       status: nextStatus, reason: nextReason, decidedBy: nextDecidedBy, decidedAt: nextDecidedAt,
     };
@@ -327,21 +371,29 @@ export async function unarchiveAdminRelationship(db: Database, actor: Actor, id:
     if (await isInvolvedInRelationship(tx, actor, current)) throw new DomainError("conflict_of_interest");
     await lockUser(tx, current.userId);
     if ((OPEN_RELATIONSHIP_STATUSES as readonly string[]).includes(current.status)
-      && await duplicateExists(tx, current.userId, current.targetAgencyId, current.targetModelId, current.id)) throw new DomainError("already_exists");
+      && await duplicateExists(tx, current.userId, { targetAgencyId: current.targetAgencyId, targetModelId: current.targetModelId, targetPhotographerId: current.targetPhotographerId, targetBrandId: current.targetBrandId }, current.id)) throw new DomainError("already_exists");
     await tx.update(professionalRelationships).set({ archivedAt: null }).where(eq(professionalRelationships.id, id));
     await audit(tx, { actorId: actor.userId, asStaff: true, action: "relationship.unarchive", entityType: "relationship", entityId: id, reason });
   });
 }
 
-const columns = { relationship: professionalRelationships, agencyName: agencyProfiles.name, modelName: modelProfiles.professionalName };
+const columns = {
+  relationship: professionalRelationships, agencyName: agencyProfiles.name, modelName: modelProfiles.professionalName,
+  photographerName: photographerProfiles.professionalName, brandName: brandClientProfiles.companyName,
+};
 
 export async function myRelationships(db: Db, userId: string) {
   const rows = await db.select({
     ...columns,
-    agencyArchivedAt: agencyProfiles.archivedAt,
+    agencyArchivedAt: agencyProfiles.archivedAt, agencyCity: agencyProfiles.city, agencyCountry: agencyProfiles.country,
     modelArchivedAt: modelProfiles.archivedAt,
+    photographerArchivedAt: photographerProfiles.archivedAt,
+    brandArchivedAt: brandClientProfiles.archivedAt,
   }).from(professionalRelationships)
-    .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
+    .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId))
+    .leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
+    .leftJoin(photographerProfiles, eq(photographerProfiles.userId, professionalRelationships.targetPhotographerId))
+    .leftJoin(brandClientProfiles, eq(brandClientProfiles.userId, professionalRelationships.targetBrandId))
     .where(and(eq(professionalRelationships.userId, userId), isNull(professionalRelationships.archivedAt))).orderBy(desc(professionalRelationships.createdAt)).limit(200);
   const ids = rows.map((row) => row.relationship.id);
   if (ids.length === 0) return [];
@@ -349,13 +401,20 @@ export async function myRelationships(db: Db, userId: string) {
   const reviewed = [
     ...(await db.select({ id: agencyReviews.relationshipId, status: agencyReviews.status }).from(agencyReviews).where(inArray(agencyReviews.relationshipId, ids))),
     ...(await db.select({ id: modelReviews.relationshipId, status: modelReviews.status }).from(modelReviews).where(inArray(modelReviews.relationshipId, ids))),
+    ...(await db.select({ id: photographerReviews.relationshipId, status: photographerReviews.status }).from(photographerReviews).where(inArray(photographerReviews.relationshipId, ids))),
+    ...(await db.select({ id: brandReviews.relationshipId, status: brandReviews.status }).from(brandReviews).where(inArray(brandReviews.relationshipId, ids))),
   ].filter((row) => live(row.status)).map((row) => row.id);
-  return rows.map((row) => ({
-    ...row.relationship,
-    targetName: row.agencyName ?? row.modelName ?? "",
-    targetArchived: row.relationship.targetAgencyId !== null ? row.agencyArchivedAt !== null : row.modelArchivedAt !== null,
-    hasReview: reviewed.includes(row.relationship.id),
-  }));
+  const targetType = (row: typeof rows[number]): TargetType => row.relationship.targetAgencyId ? "agency" : row.relationship.targetModelId ? "model" : row.relationship.targetPhotographerId ? "photographer" : "brand";
+  return rows.map((row) => {
+    const type = targetType(row);
+    return {
+      ...row.relationship,
+      targetType: type,
+      targetName: (type === "agency" ? row.agencyName : type === "model" ? row.modelName : type === "photographer" ? row.photographerName : row.brandName) ?? "",
+      targetArchived: type === "agency" ? row.agencyArchivedAt !== null : type === "model" ? row.modelArchivedAt !== null : type === "photographer" ? row.photographerArchivedAt !== null : row.brandArchivedAt !== null,
+      hasReview: reviewed.includes(row.relationship.id),
+    };
+  });
 }
 
 export async function relationshipEvidence(db: Db, relationshipIds: string[]) {
@@ -380,14 +439,18 @@ function relationshipsQuery(db: Db) {
   return db.select({ ...columns, submitter: users.name, submitterEmail: users.email }).from(professionalRelationships)
     .innerJoin(users, eq(users.id, professionalRelationships.userId))
     .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId))
-    .leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId));
+    .leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
+    .leftJoin(photographerProfiles, eq(photographerProfiles.userId, professionalRelationships.targetPhotographerId))
+    .leftJoin(brandClientProfiles, eq(brandClientProfiles.userId, professionalRelationships.targetBrandId));
 }
 
 function relationshipCountQuery(db: Db) {
   return db.select({ n: count() }).from(professionalRelationships)
     .innerJoin(users, eq(users.id, professionalRelationships.userId))
     .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId))
-    .leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId));
+    .leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
+    .leftJoin(photographerProfiles, eq(photographerProfiles.userId, professionalRelationships.targetPhotographerId))
+    .leftJoin(brandClientProfiles, eq(brandClientProfiles.userId, professionalRelationships.targetBrandId));
 }
 
 export async function relationshipQueue(
@@ -408,6 +471,7 @@ export async function relationshipQueue(
     pattern ? or(
       ilike(users.name, pattern), ilike(users.email, pattern),
       ilike(agencyProfiles.name, pattern), ilike(modelProfiles.professionalName, pattern),
+      ilike(photographerProfiles.professionalName, pattern), ilike(brandClientProfiles.companyName, pattern),
     ) : undefined,
   );
   const [rows, [total]] = await Promise.all([
@@ -421,16 +485,20 @@ export async function relationshipQueue(
 export async function relationshipForStaff(db: Db, id: string) {
   const [row] = await db.select({ ...columns, submitter: users.name, submitterEmail: users.email }).from(professionalRelationships).innerJoin(users, eq(users.id, professionalRelationships.userId))
     .leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId))
+    .leftJoin(photographerProfiles, eq(photographerProfiles.userId, professionalRelationships.targetPhotographerId))
+    .leftJoin(brandClientProfiles, eq(brandClientProfiles.userId, professionalRelationships.targetBrandId))
     .where(eq(professionalRelationships.id, id)).limit(1);
   return row ? { ...row, evidence: await relationshipEvidence(db, [id]) } : null;
 }
 
-type InvolvementFacts = Pick<typeof professionalRelationships.$inferSelect, "userId" | "agencyId" | "targetAgencyId" | "targetModelId">;
+type InvolvementFacts = Pick<typeof professionalRelationships.$inferSelect, "userId" | "agencyId" | "targetAgencyId" | "targetModelId" | "targetPhotographerId" | "targetBrandId">;
 
 /** Staff who are part of the relationship cannot decide on it. */
 export async function isInvolvedInRelationship(db: Db, actor: Actor, row: InvolvementFacts): Promise<boolean> {
   if (row.userId === actor.userId || (row.agencyId && actor.agencyIds.includes(row.agencyId)) || (row.targetAgencyId && actor.agencyIds.includes(row.targetAgencyId))) return true;
   if (row.targetModelId !== null && row.targetModelId === actor.modelProfileId) return true;
+  if (row.targetPhotographerId !== null && row.targetPhotographerId === actor.userId) return true;
+  if (row.targetBrandId !== null && row.targetBrandId === actor.userId) return true;
   if (await isGuardianOf(db, actor.userId, row.userId)) return true;
   if (!row.targetModelId) return false;
   const [model] = await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, row.targetModelId)).limit(1);

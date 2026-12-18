@@ -9,7 +9,7 @@ const app = {
     brands: "Brands",
     modelProfile: "My profile",
     organisation: "My agency",
-    relationships: "Relationships",
+    relationships: "Relationships", contracts: "Contracts",
     reviews: "Reviews",
     reports: "Financial reports",
     insights: "Industry insights",

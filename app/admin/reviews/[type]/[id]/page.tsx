@@ -12,7 +12,8 @@ import { requireStaff } from "@/lib/auth/staff";
 import { getDb } from "@/lib/db";
 import { namesOf } from "@/lib/domain/names";
 import { relationshipForStaff } from "@/lib/domain/relationships";
-import { amendmentRequired, getReview, hasOpenDispute, isInvolvedInReview, reviewExtras, targetName } from "@/lib/domain/reviews";
+import { REVIEW_TARGET_TYPES } from "@/lib/domain/constants";
+import { amendmentRequired, getReview, hasOpenDispute, isInvolvedInReview, reviewExtras, targetName, type ReviewType } from "@/lib/domain/reviews";
 import { dateFormat } from "@/lib/i18n/format";
 import { canStaff } from "@/lib/permissions/check";
 import { toneOf } from "@/lib/ui/tones";
@@ -34,14 +35,14 @@ const earlierText = (previous: string | null): Earlier | null => {
 export default async function ReviewModerationPage({ params }: { params: Promise<{ type: string; id: string }> }) {
   const actor = await requireStaff("moderation");
   const { type, id } = await params;
-  if ((type !== "agency" && type !== "model") || !/^[0-9a-f-]{36}$/.test(id)) notFound();
+  if (!REVIEW_TARGET_TYPES.includes(type as ReviewType) || !/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = getDb();
-  const review = await getReview(db, type, id);
+  const review = await getReview(db, type as ReviewType, id);
   // A young member's text belongs to the guardian until it is approved. Earlier versions were already moderated.
   if (!review || review.status === "draft" || (review.status === "awaiting_guardian" && review.version === 1)) notFound();
   const [t, p, common, labels, format, extras, target, relationship, openDispute, amendment, involved] = await Promise.all([
     getTranslations("admin.moderation"), getTranslations("platform.reviews"), getTranslations("admin.common"), getTranslations("labels"), dateFormat(actor),
-    reviewExtras(db, review), targetName(db, review), relationshipForStaff(db, review.relationshipId), hasOpenDispute(db, type, id), amendmentRequired(db, review), isInvolvedInReview(db, actor, review),
+    reviewExtras(db, review), targetName(db, review), relationshipForStaff(db, review.relationshipId), hasOpenDispute(db, type as ReviewType, id), amendmentRequired(db, review), isInvolvedInReview(db, actor, review),
   ]);
   const names = await namesOf(db, [review.reviewerId, ...extras.events.map((event) => event.actorId), ...extras.responses.map((response) => response.authorId)]);
 
@@ -74,7 +75,7 @@ export default async function ReviewModerationPage({ params }: { params: Promise
 
   const header = (
     <PageHeader
-      back={<Link className="link" href={type === "agency" ? "/admin/reviews" : "/admin/reviews?type=model"}>{common("back")}</Link>}
+      back={<Link className="link" href={type === "agency" ? "/admin/reviews" : `/admin/reviews?type=${type}`}>{common("back")}</Link>}
       title={review.title}
       intro={<span className="flex flex-wrap items-center gap-x-4 gap-y-2">{t("about")} {target}<Badge tone={toneOf(review.status)}>{labels(`review.${review.status}`)}</Badge>{review.version > 1 ? <Chip>{t("version", { version: review.version })}</Chip> : null}</span>}
     />
@@ -109,7 +110,7 @@ export default async function ReviewModerationPage({ params }: { params: Promise
           </Panel>
           {relationship ? (
             <Panel title={t("relationship")} actions={<Badge tone={toneOf(relationship.relationship.status)}>{labels(`decision.${relationship.relationship.status}`)}</Badge>}>
-              <RelationshipDetails actor={actor} relationship={relationship.relationship} submitter={relationship.submitter} target={relationship.agencyName ?? relationship.modelName ?? ""} evidence={relationship.evidence} />
+              <RelationshipDetails actor={actor} relationship={relationship.relationship} submitter={relationship.submitter} target={relationship.agencyName ?? relationship.modelName ?? relationship.photographerName ?? relationship.brandName ?? ""} evidence={relationship.evidence} />
             </Panel>
           ) : null}
         </div>

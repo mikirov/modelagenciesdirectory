@@ -6,9 +6,10 @@ import { OpForm } from "@/components/form/op-form";
 import { PageHeader, Panel } from "@/components/ui/primitives";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
-import { RELATIONSHIP_KINDS } from "@/lib/domain/constants";
+import { RELATIONSHIP_KINDS, REVIEW_TARGET_TYPES } from "@/lib/domain/constants";
 import { today } from "@/lib/domain/dates";
 import { reviewTarget } from "@/lib/domain/relationships";
+import { REVIEW_CAPABILITY } from "@/lib/permissions/check";
 import { one, type Query } from "@/lib/ui/query";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -17,12 +18,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function NewRelationshipPage({ searchParams }: { searchParams: Promise<Query> }) {
   const query = await searchParams;
-  const type = one(query, "agency") ? "agency" : "model";
+  const type = REVIEW_TARGET_TYPES.find((value) => one(query, value)) ?? "model";
   const id = one(query, type);
-  if (!id || !/^[0-9a-f-]{36}$/.test(id)) notFound();
-  const { actor } = await requireCapability(type === "agency" ? "review_agency" : "review_model");
+  if (!id || (type !== "agency" && !/^.{1,200}$/.test(id))) notFound();
+  const { actor } = await requireCapability(REVIEW_CAPABILITY[type]);
   const target = await reviewTarget(getDb(), type, id);
-  if (!target || target.userId === actor.userId || actor.agencyIds.includes(id)) notFound();
+  if (!target || target.userId === actor.userId || (type === "agency" && actor.agencyIds.includes(id))) notFound();
   const [t, labels] = await Promise.all([getTranslations("reviews.relationships"), getTranslations("labels.relationship")]);
   return (
     <>
@@ -30,7 +31,7 @@ export default async function NewRelationshipPage({ searchParams }: { searchPara
       <div className="max-w-3xl">
         <Panel>
           <OpForm
-            action="/api/v1/relationships" extra={type === "agency" ? { agencyId: id } : { modelId: id }} submitLabel={t("form.submit")} redirectTo="/app/relationships"
+            action="/api/v1/relationships" extra={{ [`${type}Id`]: id }} submitLabel={t("form.submit")} redirectTo="/app/relationships"
             fields={[
               { name: "kind", label: t("form.kind"), type: "select", required: true, options: RELATIONSHIP_KINDS.map((value) => ({ value, label: labels(value) })) },
               { name: "startedOn", label: t("form.startedOn"), type: "date", required: true, half: true, max: today() },

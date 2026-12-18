@@ -41,6 +41,7 @@ const errors = {
   file_type: "Upload a PDF, JPG, PNG or WebP file. This file’s contents do not match any of those.",
   file_size: "Each file can be up to 4 MB.",
   scores_incomplete: "Give every category a score from 1 to 5.",
+  answers_incomplete: "Answer every yes or no question.",
   country_closed: "Applications from this country are not open yet.",
 
   bad_number: "Enter a whole number within the range shown.",

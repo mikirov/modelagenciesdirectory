@@ -5,7 +5,6 @@ const membership = {
   apply: "See your application",
   price: "{price} a month",
   free: "Free for approved members",
-  unconfirmed: "The price for this account type is not confirmed yet. We will let you know when you can activate it. Nothing has been charged.",
   includes: "Included",
   features: {
     freelance_model: ["Search and compare agencies", "Read published reviews and category scores", "Keep a private shortlist"],

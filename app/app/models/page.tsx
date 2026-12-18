@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import { Chip, EmptyState, PageHeader, Pagination } from "@/components/ui/primitives";
+import { RatingSummary } from "@/components/ui/rating-summary";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { countryName } from "@/lib/domain/countries";
@@ -89,7 +90,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
                   </p>
                 ) : null}
               </div>
-              {model.reputation ? <p className="figures text-sm text-soft">{d("reviews", { count: model.reputation.count })}</p> : null}
+              {model.reputation ? <div className="mt-2"><RatingSummary average={model.reputation.average} count={model.reputation.count} label={`${model.professionalName}: ${(model.reputation.average ?? 0).toFixed(1)} out of 5, ${model.reputation.count} reviews`} /></div> : null}
             </li>
           ))}
         </ul>

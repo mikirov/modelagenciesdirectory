@@ -6,7 +6,7 @@ import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
-import { abuseReports, agencyProfiles, agencyReviews, files, guardianRelationships, modelProfiles, modelReviews, reviewAppeals, reviewDisputes, reviewEvidence, users } from "@/lib/db/schema";
+import { abuseReports, agencyProfiles, agencyReviews, brandClientProfiles, brandReviews, files, guardianRelationships, modelProfiles, modelReviews, photographerProfiles, photographerReviews, reviewAppeals, reviewDisputes, reviewEvidence, users } from "@/lib/db/schema";
 import type { Actor } from "@/lib/permissions/check";
 import { isUnder18 } from "./age";
 import { audit } from "./audit";
@@ -22,8 +22,9 @@ export const OUTCOMES = ["upheld", "amended", "removed"] as const;
 type Outcome = (typeof OUTCOMES)[number];
 type Dispute = typeof reviewDisputes.$inferSelect;
 
-export const reviewOf = (db: Db, dispute: Pick<Dispute, "agencyReviewId" | "modelReviewId">, lock = false) =>
-  getReview(db, dispute.agencyReviewId ? "agency" : "model", (dispute.agencyReviewId ?? dispute.modelReviewId)!, lock);
+export const reviewOf = (db: Db, dispute: Pick<Dispute, "agencyReviewId" | "modelReviewId" | "photographerReviewId" | "brandReviewId">, lock = false) =>
+  getReview(db, dispute.agencyReviewId ? "agency" : dispute.modelReviewId ? "model" : dispute.photographerReviewId ? "photographer" : "brand",
+    (dispute.agencyReviewId ?? dispute.modelReviewId ?? dispute.photographerReviewId ?? dispute.brandReviewId)!, lock);
 
 /**
  * Which side this person speaks for. For members under 18 the guardian speaks;
@@ -52,7 +53,8 @@ async function openDispute(db: Database, actor: Actor, type: ReviewType, reviewI
     if (!current) throw new DomainError("not_found");
     await requireTargetVoice(tx, actor, current);
     if (!["right_of_reply", "published", "restricted"].includes(current.status)) throw new DomainError(current.status === "disputed" ? "already_exists" : "wrong_state");
-    const [open] = await tx.select({ id: reviewDisputes.id }).from(reviewDisputes).where(and(eq(type === "agency" ? reviewDisputes.agencyReviewId : reviewDisputes.modelReviewId, reviewId), ne(reviewDisputes.status, "decided"))).limit(1);
+    const disputeCol = type === "agency" ? reviewDisputes.agencyReviewId : type === "model" ? reviewDisputes.modelReviewId : type === "photographer" ? reviewDisputes.photographerReviewId : reviewDisputes.brandReviewId;
+    const [open] = await tx.select({ id: reviewDisputes.id }).from(reviewDisputes).where(and(eq(disputeCol, reviewId), ne(reviewDisputes.status, "decided"))).limit(1);
     if (open) throw new DomainError("already_exists");
     const [dispute] = await tx.insert(reviewDisputes).values({ ...reviewLink(type, reviewId), openedBy: actor.userId, reason: input.reason, statement: input.statement }).returning();
     if (evidence.length) await tx.insert(reviewEvidence).values(evidence.map((file) => ({ fileId: file.id, disputeId: dispute!.id })));
@@ -145,8 +147,13 @@ async function decideAppeal(db: Database, staff: Actor, id: string, input: { out
 
 // --- Reading ----------------------------------------------------------------
 
-export async function myCases(db: Db, reviewIds: { agency: string[]; model: string[] }) {
-  const where = or(reviewIds.agency.length ? inArray(reviewDisputes.agencyReviewId, reviewIds.agency) : undefined, reviewIds.model.length ? inArray(reviewDisputes.modelReviewId, reviewIds.model) : undefined);
+export async function myCases(db: Db, reviewIds: Record<"agency" | "model" | "photographer" | "brand", string[]>) {
+  const where = or(
+    reviewIds.agency.length ? inArray(reviewDisputes.agencyReviewId, reviewIds.agency) : undefined,
+    reviewIds.model.length ? inArray(reviewDisputes.modelReviewId, reviewIds.model) : undefined,
+    reviewIds.photographer.length ? inArray(reviewDisputes.photographerReviewId, reviewIds.photographer) : undefined,
+    reviewIds.brand.length ? inArray(reviewDisputes.brandReviewId, reviewIds.brand) : undefined,
+  );
   return where ? db.select().from(reviewDisputes).where(where).orderBy(desc(reviewDisputes.createdAt)).limit(100) : [];
 }
 
@@ -163,11 +170,14 @@ export async function caseDetail(db: Db, id: string) {
 
 /** The review behind a case, whichever of the two tables it is in. */
 const reviewTitle = {
-  title: sql<string>`coalesce(${agencyReviews.title}, ${modelReviews.title})`, target: sql<string>`coalesce(${agencyProfiles.name}, ${modelProfiles.professionalName})`,
+  title: sql<string>`coalesce(${agencyReviews.title}, ${modelReviews.title}, ${photographerReviews.title}, ${brandReviews.title})`,
+  target: sql<string>`coalesce(${agencyProfiles.name}, ${modelProfiles.professionalName}, ${photographerProfiles.professionalName}, ${brandClientProfiles.companyName})`,
 };
 const withReview = <T extends PgSelect>(query: T) =>
   query.leftJoin(agencyReviews, eq(agencyReviews.id, reviewDisputes.agencyReviewId)).leftJoin(agencyProfiles, eq(agencyProfiles.id, agencyReviews.agencyId))
-    .leftJoin(modelReviews, eq(modelReviews.id, reviewDisputes.modelReviewId)).leftJoin(modelProfiles, eq(modelProfiles.id, modelReviews.modelId));
+    .leftJoin(modelReviews, eq(modelReviews.id, reviewDisputes.modelReviewId)).leftJoin(modelProfiles, eq(modelProfiles.id, modelReviews.modelId))
+    .leftJoin(photographerReviews, eq(photographerReviews.id, reviewDisputes.photographerReviewId)).leftJoin(photographerProfiles, eq(photographerProfiles.userId, photographerReviews.photographerId))
+    .leftJoin(brandReviews, eq(brandReviews.id, reviewDisputes.brandReviewId)).leftJoin(brandClientProfiles, eq(brandClientProfiles.userId, brandReviews.brandId));
 
 export async function caseQueue(db: Db) {
   const [disputes, appeals] = await Promise.all([
@@ -220,7 +230,8 @@ export async function abuseSubject(db: Db, report: Pick<AbuseReport, "subjectTyp
     const [row] = await db.select().from(modelProfiles).where(eq(modelProfiles.id, id)).limit(1);
     return row ? { name: row.professionalName, title: null, text: [row.bio, row.experience].filter(Boolean).join("\n\n"), slug: null, link: row.portfolioUrl, imageId: row.profileImageFileId } : null;
   }
-  const review = await getReview(db, report.subjectType === "agency_review" ? "agency" : "model", id);
+  const reviewType = report.subjectType === "agency_review" ? "agency" : report.subjectType === "model_review" ? "model" : report.subjectType === "photographer_review" ? "photographer" : report.subjectType === "brand_review" ? "brand" : null;
+  const review = reviewType ? await getReview(db, reviewType, id) : null;
   return review ? { name: await targetName(db, review), title: review.title, text: review.body, slug: null, link: null, imageId: null } : null;
 }
 

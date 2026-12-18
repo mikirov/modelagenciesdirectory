@@ -3,7 +3,7 @@ import { OpButton } from "@/components/form/op-button";
 
 export const ABUSE_CATEGORIES = ["inaccurate", "personal_information", "harassment", "discrimination", "fake", "impersonation", "minor_safety", "other"] as const;
 
-export async function ReportButton({ subjectType, subjectId }: { subjectType: "agency" | "agency_review" | "model" | "model_review"; subjectId: string }) {
+export async function ReportButton({ subjectType, subjectId }: { subjectType: "agency" | "agency_review" | "model" | "model_review" | "photographer" | "photographer_review" | "brand" | "brand_review"; subjectId: string }) {
   const t = await getTranslations("trust.report");
   return (
     <OpButton

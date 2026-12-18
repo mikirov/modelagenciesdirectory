@@ -37,7 +37,6 @@ export async function MembershipCard({
           <ul className="mt-2 space-y-1.5">{features.map((feature) => <li key={feature} className="border-l-2 border-gold pl-3">{feature}</li>)}</ul>
         </div>
         <div className="space-y-5">
-          {price === null ? <Notice>{t("unconfirmed")}</Notice> : null}
           {confirming ? <Notice role="status">{t("confirming")}</Notice> : returned === "cancelled" && open ? <Notice>{t("cancelledCheckout")}</Notice> : null}
           {status === "past_due" ? <Notice tone="negative">{t("pastDue")}</Notice> : null}
           {membership?.currentPeriodEnd && ["active", "past_due"].includes(status) ? <p className="figures">{membership.cancelAtPeriodEnd ? t("ends", { date: format.date(membership.currentPeriodEnd) }) : t("renews", { date: format.date(membership.currentPeriodEnd) })}</p> : null}

@@ -40,6 +40,8 @@ const profile = {
     portfolio: "Portfolio",
     relationship: "Relationship",
     verifiedRelationship: "Verified relationship",
+    review: "Write review",
+    noReviews: "No reviews have been published.",
     sorts: { name: "Name", newest: "Newest" },
   },
   brands: {
@@ -56,6 +58,8 @@ const profile = {
     position: "Position",
     imageAlt: "Profile image of {name}",
     noImage: "No image",
+    review: "Write review",
+    noReviews: "No reviews have been published.",
     sorts: { name: "Name", newest: "Newest" },
   },
   own: {

@@ -6,11 +6,11 @@ import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
-  agencyProfiles, agencyRepresentatives, agencyReviews, guardianRelationships, modelPrivate, modelProfiles, modelReviews, moderationEvents, professionalRelationships, reviewDisputes, reviewResponses, reviewScores, users,
+  agencyProfiles, agencyRepresentatives, agencyReviewAnswers, agencyReviews, brandClientProfiles, brandReviews, guardianRelationships, modelPrivate, modelProfiles, modelReviews, moderationEvents, photographerProfiles, photographerReviews, professionalRelationships, reviewDisputes, reviewResponses, reviewScores, users,
 } from "@/lib/db/schema";
 import { authorizeReview, type Actor, type ReviewTarget } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, REVIEW_STATUSES, type MemberRole, type ReviewStatus } from "./constants";
+import { ADULT_AGE, AGENCY_YES_NO_QUESTIONS, DIMENSIONS_BY_TARGET, REVIEW_STATUSES, REVIEW_TARGET_TYPES, type AgencyYesNoQuestion, type MemberRole, type ReviewStatus, type ReviewTargetType } from "./constants";
 import { contentFlags, hasContactDetails, mentionsAppearance, normalise } from "./content-check";
 import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
@@ -18,17 +18,27 @@ import { askGuardian, isGuardianOf, needsGuardian } from "./guardians";
 import { notify, notifyAgency, type NotificationType } from "./notify";
 import type { Settings } from "./settings";
 
-export type ReviewType = "agency" | "model";
-export const REVIEW_TYPES = ["agency", "model"] as const;
+export type ReviewType = ReviewTargetType;
+export const REVIEW_TYPES = REVIEW_TARGET_TYPES;
 /** Both tables share these columns, so one set of rules covers both directions. */
 export interface ReviewRow {
   id: string; type: ReviewType; reviewerId: string; reviewerRole: (typeof agencyReviews.$inferSelect)["reviewerRole"]; reviewerAgencyId: string | null; targetId: string; relationshipId: string;
   title: string; body: string; status: ReviewStatus; flags: string[]; version: number; replyDeadline: Date | null; submittedAt: Date; publishedAt: Date | null; createdAt: Date;
 }
 
-const tableOf = (type: ReviewType) => (type === "agency" ? agencyReviews : modelReviews);
-const targetOf = (type: ReviewType) => (type === "agency" ? agencyReviews.agencyId : modelReviews.modelId);
-export const reviewLink = (type: ReviewType, id: string) => (type === "agency" ? { agencyReviewId: id } : { modelReviewId: id });
+const tableOf = (type: ReviewType) => (type === "agency" ? agencyReviews : type === "model" ? modelReviews : type === "photographer" ? photographerReviews : brandReviews);
+const targetOf = (type: ReviewType) => (type === "agency" ? agencyReviews.agencyId : type === "model" ? modelReviews.modelId : type === "photographer" ? photographerReviews.photographerId : brandReviews.brandId);
+export const reviewLink = (type: ReviewType, id: string) => (
+  type === "agency" ? { agencyReviewId: id } : type === "model" ? { modelReviewId: id } : type === "photographer" ? { photographerReviewId: id } : { brandReviewId: id }
+) as { agencyReviewId: string } | { modelReviewId: string } | { photographerReviewId: string } | { brandReviewId: string };
+const scoreLink = (type: ReviewType) => (type === "agency" ? reviewScores.agencyReviewId : type === "model" ? reviewScores.modelReviewId : type === "photographer" ? reviewScores.photographerReviewId : reviewScores.brandReviewId);
+const responseLink = (type: ReviewType) => (type === "agency" ? reviewResponses.agencyReviewId : type === "model" ? reviewResponses.modelReviewId : type === "photographer" ? reviewResponses.photographerReviewId : reviewResponses.brandReviewId);
+const disputeLink = (type: ReviewType) => (type === "agency" ? reviewDisputes.agencyReviewId : type === "model" ? reviewDisputes.modelReviewId : type === "photographer" ? reviewDisputes.photographerReviewId : reviewDisputes.brandReviewId);
+const eventLink = (type: ReviewType) => (type === "agency" ? moderationEvents.agencyReviewId : type === "model" ? moderationEvents.modelReviewId : type === "photographer" ? moderationEvents.photographerReviewId : moderationEvents.brandReviewId);
+const CHILD_TYPE = (row: { agencyReviewId: string | null; modelReviewId: string | null; photographerReviewId?: string | null; brandReviewId?: string | null }): ReviewType =>
+  row.agencyReviewId ? "agency" : row.modelReviewId ? "model" : row.photographerReviewId ? "photographer" : "brand";
+const CHILD_ID = (row: { agencyReviewId: string | null; modelReviewId: string | null; photographerReviewId?: string | null; brandReviewId?: string | null }) =>
+  (row.agencyReviewId ?? row.modelReviewId ?? row.photographerReviewId ?? row.brandReviewId)!;
 const selection = (type: ReviewType) => {
   const t = tableOf(type);
   return {
@@ -68,14 +78,17 @@ export async function moveReview(
  */
 export async function speaksForTarget(db: Db, actor: Actor, review: Pick<ReviewRow, "type" | "targetId">): Promise<"yes" | "no" | "guardian_only"> {
   if (review.type === "agency") return actor.agencyIds.includes(review.targetId) ? "yes" : "no";
-  const [model] = await db.select({ userId: modelProfiles.userId, dateOfBirth: modelPrivate.dateOfBirth }).from(modelProfiles).innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(eq(modelProfiles.id, review.targetId)).limit(1);
-  if (!model) return "no";
-  const isMinor = ageOn(model.dateOfBirth, today()) < ADULT_AGE;
-  if (model.userId === actor.userId) return isMinor ? "guardian_only" : "yes";
-  if (!isMinor) return "no";
-  const [guardian] = await db.select({ id: guardianRelationships.id }).from(guardianRelationships)
-    .where(and(eq(guardianRelationships.minorUserId, model.userId), eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.status, "verified"))).limit(1);
-  return guardian ? "yes" : "no";
+  if (review.type === "model") {
+    const [model] = await db.select({ userId: modelProfiles.userId, dateOfBirth: modelPrivate.dateOfBirth }).from(modelProfiles).innerJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id)).where(eq(modelProfiles.id, review.targetId)).limit(1);
+    if (!model) return "no";
+    const isMinor = ageOn(model.dateOfBirth, today()) < ADULT_AGE;
+    if (model.userId === actor.userId) return isMinor ? "guardian_only" : "yes";
+    if (!isMinor) return "no";
+    const [guardian] = await db.select({ id: guardianRelationships.id }).from(guardianRelationships)
+      .where(and(eq(guardianRelationships.minorUserId, model.userId), eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.status, "verified"))).limit(1);
+    return guardian ? "yes" : "no";
+  }
+  return review.targetId === actor.userId ? "yes" : "no";
 }
 
 export async function requireTargetVoice(db: Db, actor: Actor, review: Pick<ReviewRow, "type" | "targetId">): Promise<void> {
@@ -86,6 +99,10 @@ export async function requireTargetVoice(db: Db, actor: Actor, review: Pick<Revi
 
 export async function notifyTarget(db: Db, review: Pick<ReviewRow, "type" | "targetId">, type: NotificationType, href: string): Promise<boolean> {
   if (review.type === "agency") return (await notifyAgency(db, review.targetId, { type, href })) > 0;
+  if (review.type === "photographer" || review.type === "brand") {
+    await notify(db, { userId: review.targetId, type, href });
+    return true;
+  }
   const [model] = await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, review.targetId)).limit(1);
   if (model) await notify(db, { userId: model.userId, type, href, guardianHref: href });
   return Boolean(model);
@@ -103,10 +120,10 @@ export async function refuseIfInvolved(db: Db, actor: Actor, review: ReviewRow):
 // --- Writing ----------------------------------------------------------------
 
 const scoresFor = (type: ReviewType, scores: Record<string, number>) => {
-  const dimensions: readonly string[] = type === "agency" ? AGENCY_DIMENSIONS : MODEL_DIMENSIONS;
+  const dimensions: readonly string[] = DIMENSIONS_BY_TARGET[type];
   const complete = dimensions.every((dimension) => Number.isInteger(scores[dimension]) && scores[dimension]! >= 1 && scores[dimension]! <= 5);
   if (!complete || Object.keys(scores).some((key) => !dimensions.includes(key))) throw invalidField("scores", "scores_incomplete");
-  return dimensions.map((dimension) => ({ dimension: dimension as (typeof AGENCY_DIMENSIONS)[number], score: scores[dimension]! }));
+  return dimensions.map((dimension) => ({ dimension: dimension as (typeof DIMENSIONS_BY_TARGET)["agency"][number], score: scores[dimension]! }));
 };
 
 function checkText(type: ReviewType, title: string, body: string) {
@@ -134,7 +151,9 @@ async function abuseFlags(db: Db, actor: Actor, type: ReviewType, targetId: stri
   const since = new Date(Date.now() - 90 * 86_400_000);
   const theirUsers = type === "agency"
     ? (await db.select({ id: agencyRepresentatives.userId }).from(agencyRepresentatives).where(eq(agencyRepresentatives.agencyId, targetId))).map((row) => row.id)
-    : (await db.select({ id: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, targetId))).map((row) => row.id);
+    : type === "model"
+      ? (await db.select({ id: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, targetId))).map((row) => row.id)
+      : [targetId];
   if (theirUsers.length > 0) {
     const [aboutMe] = actor.modelProfileId ? await db.select({ id: modelReviews.id }).from(modelReviews).where(and(inArray(modelReviews.reviewerId, theirUsers), eq(modelReviews.modelId, actor.modelProfileId), gte(modelReviews.submittedAt, since))).limit(1) : [];
     const [aboutMyAgency] = actor.agencyIds.length ? await db.select({ id: agencyReviews.id }).from(agencyReviews).where(and(inArray(agencyReviews.reviewerId, theirUsers), inArray(agencyReviews.agencyId, actor.agencyIds), gte(agencyReviews.submittedAt, since))).limit(1) : [];
@@ -143,37 +162,80 @@ async function abuseFlags(db: Db, actor: Actor, type: ReviewType, targetId: stri
   return [...new Set(flags)];
 }
 
-const reviewText = { title: f.text(120, 5), body: f.text(4000, 60), scores: z.record(z.string(), z.number(), { error: f.code("scores_incomplete") }), truthful: f.agree };
+const reviewText = {
+  title: f.text(120, 5).optional(),
+  body: f.text(4000, 20),
+  scores: z.record(z.string(), z.number(), { error: f.code("scores_incomplete") }),
+  answers: z.record(z.string(), z.boolean()).optional(),
+  truthful: f.agree,
+};
 
-async function submitReview(db: Database, actor: Actor, settings: Settings, input: { relationshipId: string; title: string; body: string; scores: Record<string, number> }) {
+function answersFor(type: ReviewType, answers: Record<string, boolean> | undefined): Array<{ question: AgencyYesNoQuestion; answer: boolean }> {
+  if (type !== "agency") {
+    if (answers && Object.keys(answers).length > 0) throw invalidField("answers", "bad_choice");
+    return [];
+  }
+  const complete = AGENCY_YES_NO_QUESTIONS.every((question) => typeof answers?.[question] === "boolean");
+  if (!answers || !complete || Object.keys(answers).some((key) => !AGENCY_YES_NO_QUESTIONS.includes(key as AgencyYesNoQuestion))) {
+    throw invalidField("answers", "answers_incomplete");
+  }
+  return AGENCY_YES_NO_QUESTIONS.map((question) => ({ question, answer: answers[question]! }));
+}
+
+function insertReview(tx: Db, type: ReviewType, values: Record<string, unknown>, targetId: string) {
+  if (type === "agency") return tx.insert(agencyReviews).values({ ...(values as typeof agencyReviews.$inferInsert), agencyId: targetId }).returning({ id: agencyReviews.id });
+  if (type === "model") return tx.insert(modelReviews).values({ ...(values as typeof modelReviews.$inferInsert), modelId: targetId }).returning({ id: modelReviews.id });
+  if (type === "photographer") return tx.insert(photographerReviews).values({ ...(values as typeof photographerReviews.$inferInsert), photographerId: targetId }).returning({ id: photographerReviews.id });
+  return tx.insert(brandReviews).values({ ...(values as typeof brandReviews.$inferInsert), brandId: targetId }).returning({ id: brandReviews.id });
+}
+
+async function submitReview(db: Database, actor: Actor, settings: Settings, input: { relationshipId: string; title?: string; body: string; scores: Record<string, number>; answers?: Record<string, boolean> }) {
   const [relationship] = await db.select().from(professionalRelationships).where(and(eq(professionalRelationships.id, input.relationshipId), eq(professionalRelationships.userId, actor.userId), isNull(professionalRelationships.archivedAt))).limit(1);
   if (!relationship) throw new DomainError("relationship_required");
-  const type: ReviewType = relationship.targetAgencyId ? "agency" : "model";
-  const targetId = (relationship.targetAgencyId ?? relationship.targetModelId)!;
+  const type: ReviewType = CHILD_TYPE({ agencyReviewId: relationship.targetAgencyId, modelReviewId: relationship.targetModelId, photographerReviewId: relationship.targetPhotographerId, brandReviewId: relationship.targetBrandId });
+  const targetId = (relationship.targetAgencyId ?? relationship.targetModelId ?? relationship.targetPhotographerId ?? relationship.targetBrandId)!;
   let target: ReviewTarget;
+  let targetName = "";
   if (type === "agency") {
-    const [row] = await db.select({ kind: agencyProfiles.kind, archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, targetId)).limit(1);
+    const [row] = await db.select({ name: agencyProfiles.name, kind: agencyProfiles.kind, archivedAt: agencyProfiles.archivedAt }).from(agencyProfiles).where(eq(agencyProfiles.id, targetId)).limit(1);
     if (!row) throw new DomainError("not_found");
     if (row.archivedAt) throw new DomainError("wrong_state");
     target = { type, id: targetId, kind: row.kind };
-  } else {
-    const [row] = await db.select({ userId: modelProfiles.userId, archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, targetId)).limit(1);
+    targetName = row.name;
+  } else if (type === "model") {
+    const [row] = await db.select({ userId: modelProfiles.userId, name: modelProfiles.professionalName, archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, targetId)).limit(1);
     if (!row) throw new DomainError("not_found");
     if (row.archivedAt) throw new DomainError("wrong_state");
     target = { type, id: targetId, userId: row.userId };
+    targetName = row.name;
+  } else if (type === "photographer") {
+    const [row] = await db.select({ userId: photographerProfiles.userId, name: photographerProfiles.professionalName, archivedAt: photographerProfiles.archivedAt }).from(photographerProfiles).where(eq(photographerProfiles.userId, targetId)).limit(1);
+    if (!row) throw new DomainError("not_found");
+    if (row.archivedAt) throw new DomainError("wrong_state");
+    target = { type, id: targetId, userId: row.userId };
+    targetName = row.name;
+  } else {
+    const [row] = await db.select({ userId: brandClientProfiles.userId, name: brandClientProfiles.companyName, archivedAt: brandClientProfiles.archivedAt }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, targetId)).limit(1);
+    if (!row) throw new DomainError("not_found");
+    if (row.archivedAt) throw new DomainError("wrong_state");
+    target = { type, id: targetId, userId: row.userId };
+    targetName = row.name;
   }
   const role = authorizeReview(actor, target, { ...relationship, role: relationship.role as MemberRole }, settings);
   const scores = scoresFor(type, input.scores);
-  const flags = [...checkText(type, input.title, input.body), ...(await abuseFlags(db, actor, type, targetId, input.body))];
+  const answers = answersFor(type, input.answers);
+  const title = input.title?.trim() || `Review of ${targetName || "member"}`.slice(0, 120);
+  const flags = [...checkText(type, title, input.body), ...(await abuseFlags(db, actor, type, targetId, input.body))];
   const waits = await needsGuardian(db, actor, "reviews");
 
   const id = await db.transaction(async (tx) => {
     const table = tableOf(type);
     const [existing] = await tx.select({ id: table.id }).from(table).where(and(eq(table.relationshipId, relationship.id), ne(table.status, "withdrawn"), ne(table.status, "rejected"))).limit(1);
     if (existing) throw new DomainError("review_exists");
-    const values = { reviewerId: actor.userId, reviewerRole: role, reviewerAgencyId: relationship.agencyId, relationshipId: relationship.id, title: input.title, body: input.body, flags, status: waits ? ("awaiting_guardian" as const) : ("submitted" as const) };
-    const [row] = type === "agency" ? await tx.insert(agencyReviews).values({ ...values, agencyId: targetId }).returning({ id: agencyReviews.id }) : await tx.insert(modelReviews).values({ ...values, modelId: targetId }).returning({ id: modelReviews.id });
+    const values = { reviewerId: actor.userId, reviewerRole: role, reviewerAgencyId: relationship.agencyId, relationshipId: relationship.id, title, body: input.body, flags, status: waits ? ("awaiting_guardian" as const) : ("submitted" as const) };
+    const [row] = await insertReview(tx, type, values as unknown as Record<string, unknown>, targetId);
     await tx.insert(reviewScores).values(scores.map((score) => ({ ...reviewLink(type, row!.id), ...score })));
+    if (answers.length > 0) await tx.insert(agencyReviewAnswers).values(answers.map((answer) => ({ agencyReviewId: row!.id, ...answer })));
     await tx.insert(moderationEvents).values({ ...reviewLink(type, row!.id), actorId: actor.userId, action: "submit", toStatus: values.status });
     if (waits) await askGuardian(tx, actor, "agency_review", row!.id);
     await audit(tx, { actorId: actor.userId, action: "review.submit", entityType: `${type}_review`, entityId: row!.id, details: { flags } });
@@ -184,19 +246,25 @@ async function submitReview(db: Database, actor: Actor, settings: Settings, inpu
 }
 
 /** Only after a dispute required it. The earlier text is kept in the history. */
-async function amendReview(db: Database, actor: Actor, type: ReviewType, id: string, input: { title: string; body: string; scores: Record<string, number> }) {
+async function amendReview(db: Database, actor: Actor, type: ReviewType, id: string, input: { title?: string; body: string; scores: Record<string, number>; answers?: Record<string, boolean> }) {
   const scores = scoresFor(type, input.scores);
-  const flags = checkText(type, input.title, input.body);
+  const answers = answersFor(type, input.answers);
+  const title = input.title?.trim() || "Review";
+  const flags = checkText(type, title, input.body);
   const waits = await needsGuardian(db, actor, "reviews");
   await db.transaction(async (tx) => {
     const review = await lockReview(tx, type, id);
     if (review.reviewerId !== actor.userId) throw new DomainError("not_found");
     if (!(await amendmentRequired(tx, review))) throw new DomainError("wrong_state");
-    const previousScores = await tx.select({ dimension: reviewScores.dimension, score: reviewScores.score }).from(reviewScores).where(eq(type === "agency" ? reviewScores.agencyReviewId : reviewScores.modelReviewId, id));
+    const previousScores = await tx.select({ dimension: reviewScores.dimension, score: reviewScores.score }).from(reviewScores).where(eq(scoreLink(type), id));
     await moveReview(tx, review, waits ? "awaiting_guardian" : "submitted", { actorId: actor.userId, action: "amend", previous: JSON.stringify({ title: review.title, body: review.body, scores: previousScores }) });
-    await tx.update(tableOf(type)).set({ title: input.title, body: input.body, flags, version: review.version + 1, submittedAt: new Date() }).where(eq(tableOf(type).id, id));
-    await tx.delete(reviewScores).where(eq(type === "agency" ? reviewScores.agencyReviewId : reviewScores.modelReviewId, id));
+    await tx.update(tableOf(type)).set({ title, body: input.body, flags, version: review.version + 1, submittedAt: new Date() }).where(eq(tableOf(type).id, id));
+    await tx.delete(reviewScores).where(eq(scoreLink(type), id));
     await tx.insert(reviewScores).values(scores.map((score) => ({ ...reviewLink(type, id), ...score })));
+    if (type === "agency") {
+      await tx.delete(agencyReviewAnswers).where(eq(agencyReviewAnswers.agencyReviewId, id));
+      if (answers.length > 0) await tx.insert(agencyReviewAnswers).values(answers.map((answer) => ({ agencyReviewId: id, ...answer })));
+    }
     if (waits) await askGuardian(tx, actor, "agency_review", id);
   });
   if (waits) await notify(db, { userId: actor.userId, type: "guardian_approval_needed", href: "/app/reviews" });
@@ -204,14 +272,14 @@ async function amendReview(db: Database, actor: Actor, type: ReviewType, id: str
 
 /** A dispute raised before publication is decided first. */
 export async function hasOpenDispute(db: Db, type: ReviewType, id: string): Promise<boolean> {
-  const [row] = await db.select({ id: reviewDisputes.id }).from(reviewDisputes).where(and(eq(type === "agency" ? reviewDisputes.agencyReviewId : reviewDisputes.modelReviewId, id), ne(reviewDisputes.status, "decided"))).limit(1);
+  const [row] = await db.select({ id: reviewDisputes.id }).from(reviewDisputes).where(and(eq(disputeLink(type), id), ne(reviewDisputes.status, "decided"))).limit(1);
   return Boolean(row);
 }
 
 export async function amendmentRequired(db: Db, review: Pick<ReviewRow, "type" | "id" | "status">): Promise<boolean> {
   if (review.status !== "restricted") return false;
   const [dispute] = await db.select({ outcome: reviewDisputes.outcome }).from(reviewDisputes)
-    .where(and(eq(review.type === "agency" ? reviewDisputes.agencyReviewId : reviewDisputes.modelReviewId, review.id), eq(reviewDisputes.status, "decided"))).orderBy(desc(reviewDisputes.decidedAt)).limit(1);
+    .where(and(eq(disputeLink(review.type), review.id), eq(reviewDisputes.status, "decided"))).orderBy(desc(reviewDisputes.decidedAt)).limit(1);
   return dispute?.outcome === "amended";
 }
 
@@ -243,7 +311,7 @@ async function moderate(db: Database, staff: Actor, settings: Settings, type: Re
       if (relationship?.status !== "verified") throw new DomainError("relationship_required");
       const days = settings["reviews.reply_window_days"];
       // An amended review was already open for reply once. An unclaimed agency has nobody to reply yet.
-      const reachable = type === "model" || (await tx.select({ id: agencyRepresentatives.userId }).from(agencyRepresentatives).where(and(eq(agencyRepresentatives.agencyId, current.targetId), sql`${agencyRepresentatives.revokedAt} is null`)).limit(1)).length > 0;
+      const reachable = type !== "agency" || (await tx.select({ id: agencyRepresentatives.userId }).from(agencyRepresentatives).where(and(eq(agencyRepresentatives.agencyId, current.targetId), sql`${agencyRepresentatives.revokedAt} is null`)).limit(1)).length > 0;
       if (days > 0 && reachable && current.version === 1) await moveReview(tx, current, "right_of_reply", by, { replyDeadline: new Date(Date.now() + days * 86_400_000) });
       else await moveReview(tx, current, "published", by, { publishedAt: current.publishedAt ?? new Date() });
     } else if (input.action === "reject") {
@@ -285,7 +353,7 @@ export async function publishDue(db: Database): Promise<number> {
     for (const { id } of due) {
       const review = await db.transaction(async (tx) => {
         const current = await lockReview(tx, type, id);
-        const [pending] = await tx.select({ id: reviewResponses.id }).from(reviewResponses).where(and(eq(type === "agency" ? reviewResponses.agencyReviewId : reviewResponses.modelReviewId, id), eq(reviewResponses.status, "in_moderation"))).limit(1);
+        const [pending] = await tx.select({ id: reviewResponses.id }).from(reviewResponses).where(and(eq(responseLink(type), id), eq(reviewResponses.status, "in_moderation"))).limit(1);
         if (current.status !== "right_of_reply" || pending || (await hasOpenDispute(tx, type, id))) return null;
         await moveReview(tx, current, "published", { actorId: null, action: "publish" }, { publishedAt: new Date() });
         return getReview(tx, type, id);
@@ -308,7 +376,7 @@ async function respond(db: Database, actor: Actor, type: ReviewType, id: string,
     const review = await lockReview(tx, type, id);
     await requireTargetVoice(tx, actor, review);
     if (!["right_of_reply", "published", "disputed"].includes(review.status)) throw new DomainError("wrong_state");
-    const [existing] = await tx.select({ id: reviewResponses.id }).from(reviewResponses).where(and(eq(type === "agency" ? reviewResponses.agencyReviewId : reviewResponses.modelReviewId, id), ne(reviewResponses.status, "rejected"))).limit(1);
+    const [existing] = await tx.select({ id: reviewResponses.id }).from(reviewResponses).where(and(eq(responseLink(type), id), ne(reviewResponses.status, "rejected"))).limit(1);
     if (existing) throw new DomainError("reply_exists");
     const [row] = await tx.insert(reviewResponses).values({ ...reviewLink(type, id), authorId: actor.userId, body }).returning();
     await audit(tx, { actorId: actor.userId, action: "response.submit", entityType: "response", entityId: row!.id });
@@ -321,8 +389,8 @@ async function decideResponse(db: Database, staff: Actor, responseId: string, in
     const [response] = await tx.select().from(reviewResponses).where(eq(reviewResponses.id, responseId)).for("update").limit(1);
     if (!response) throw new DomainError("not_found");
     if (response.status !== "in_moderation") throw new DomainError("wrong_state");
-    const type: ReviewType = response.agencyReviewId ? "agency" : "model";
-    const current = await lockReview(tx, type, (response.agencyReviewId ?? response.modelReviewId)!);
+    const type = CHILD_TYPE(response);
+    const current = await lockReview(tx, type, CHILD_ID(response));
     await refuseIfInvolved(tx, staff, current);
     await tx.update(reviewResponses).set({ status: input.approve ? "published" : "rejected", reason: input.reason, decidedBy: staff.userId, decidedAt: new Date() }).where(eq(reviewResponses.id, responseId));
     await audit(tx, { actorId: staff.userId, asStaff: true, action: input.approve ? "response.publish" : "response.reject", entityType: "response", entityId: responseId, reason: input.reason });
@@ -339,20 +407,29 @@ async function decideResponse(db: Database, staff: Actor, responseId: string, in
 // --- Reading ----------------------------------------------------------------
 
 export async function targetName(db: Db, review: Pick<ReviewRow, "type" | "targetId">): Promise<string> {
-  const [row] = review.type === "agency" ? await db.select({ name: agencyProfiles.name }).from(agencyProfiles).where(eq(agencyProfiles.id, review.targetId)) : await db.select({ name: modelProfiles.professionalName }).from(modelProfiles).where(eq(modelProfiles.id, review.targetId));
+  const [row] =
+    review.type === "agency" ? await db.select({ name: agencyProfiles.name }).from(agencyProfiles).where(eq(agencyProfiles.id, review.targetId))
+    : review.type === "model" ? await db.select({ name: modelProfiles.professionalName }).from(modelProfiles).where(eq(modelProfiles.id, review.targetId))
+    : review.type === "photographer" ? await db.select({ name: photographerProfiles.professionalName }).from(photographerProfiles).where(eq(photographerProfiles.userId, review.targetId))
+    : await db.select({ name: brandClientProfiles.companyName }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, review.targetId));
   return row?.name ?? "";
 }
 
 export async function reviewExtras(db: Db, review: Pick<ReviewRow, "type" | "id">) {
-  const by = <A, B>(agency: A, model: B): A | B => (review.type === "agency" ? agency : model);
-  const [scores, responses, events, disputes] = await Promise.all([
-    db.select({ dimension: reviewScores.dimension, score: reviewScores.score }).from(reviewScores).where(eq(by(reviewScores.agencyReviewId, reviewScores.modelReviewId), review.id)),
-    db.select().from(reviewResponses).where(eq(by(reviewResponses.agencyReviewId, reviewResponses.modelReviewId), review.id)).orderBy(desc(reviewResponses.createdAt)),
-    db.select().from(moderationEvents).where(eq(by(moderationEvents.agencyReviewId, moderationEvents.modelReviewId), review.id)).orderBy(asc(moderationEvents.createdAt)),
-    db.select().from(reviewDisputes).where(eq(by(reviewDisputes.agencyReviewId, reviewDisputes.modelReviewId), review.id)).orderBy(desc(reviewDisputes.createdAt)),
+  const [scores, responses, events, disputes, answers] = await Promise.all([
+    db.select({ dimension: reviewScores.dimension, score: reviewScores.score }).from(reviewScores).where(eq(scoreLink(review.type), review.id)),
+    db.select().from(reviewResponses).where(eq(responseLink(review.type), review.id)).orderBy(desc(reviewResponses.createdAt)),
+    db.select().from(moderationEvents).where(eq(eventLink(review.type), review.id)).orderBy(asc(moderationEvents.createdAt)),
+    db.select().from(reviewDisputes).where(eq(disputeLink(review.type), review.id)).orderBy(desc(reviewDisputes.createdAt)),
+    review.type === "agency" ? db.select({ question: agencyReviewAnswers.question, answer: agencyReviewAnswers.answer }).from(agencyReviewAnswers).where(eq(agencyReviewAnswers.agencyReviewId, review.id)) : Promise.resolve([]),
   ]);
-  const order: readonly string[] = review.type === "agency" ? AGENCY_DIMENSIONS : MODEL_DIMENSIONS;
-  return { scores: scores.sort((a, b) => order.indexOf(a.dimension) - order.indexOf(b.dimension)), responses, events, disputes };
+  const order: readonly string[] = DIMENSIONS_BY_TARGET[review.type];
+  const answerOrder = AGENCY_YES_NO_QUESTIONS;
+  return {
+    scores: scores.sort((a, b) => order.indexOf(a.dimension) - order.indexOf(b.dimension)),
+    responses, events, disputes,
+    answers: (answers as Array<{ question: string; answer: boolean }>).sort((a, b) => answerOrder.indexOf(a.question as AgencyYesNoQuestion) - answerOrder.indexOf(b.question as AgencyYesNoQuestion)),
+  };
 }
 
 export async function myReviews(db: Db, userId: string): Promise<ReviewRow[]> {
@@ -367,6 +444,8 @@ export async function reviewsAbout(db: Db, actor: Actor, wardModelIds: string[] 
   const lists = await Promise.all([
     actor.agencyIds.length ? db.select(selection("agency")).from(agencyReviews).where(and(inArray(agencyReviews.agencyId, actor.agencyIds), inArray(agencyReviews.status, visible))).limit(200) : [],
     models.length ? db.select(selection("model")).from(modelReviews).where(and(inArray(modelReviews.modelId, models), inArray(modelReviews.status, visible))).limit(200) : [],
+    db.select(selection("photographer")).from(photographerReviews).where(and(eq(photographerReviews.photographerId, actor.userId), inArray(photographerReviews.status, visible))).limit(200),
+    db.select(selection("brand")).from(brandReviews).where(and(eq(brandReviews.brandId, actor.userId), inArray(brandReviews.status, visible))).limit(200),
   ]);
   return (lists.flat() as ReviewRow[]).sort((a, b) => b.submittedAt.getTime() - a.submittedAt.getTime());
 }
@@ -386,8 +465,8 @@ export async function moderationQueue(db: Db, type: ReviewType, status: ReviewSt
 export const pendingResponses = (db: Db) => db.select().from(reviewResponses).where(eq(reviewResponses.status, "in_moderation")).orderBy(asc(reviewResponses.createdAt)).limit(100);
 
 const typeParam = (params: Record<string, string>): ReviewType => {
-  if (params.type !== "agency" && params.type !== "model") throw new DomainError("not_found");
-  return params.type;
+  if (!REVIEW_TARGET_TYPES.includes(params.type as ReviewType)) throw new DomainError("not_found");
+  return params.type as ReviewType;
 };
 
 export const reviewOperations = [

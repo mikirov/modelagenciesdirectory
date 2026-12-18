@@ -1,7 +1,11 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { getDb } from "@/lib/db";
+import { getSettings } from "@/lib/auth/session";
+import { reputationOf } from "@/lib/domain/reputation";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice, Panel } from "@/components/ui/primitives";
+import { RatingSummary } from "@/components/ui/rating-summary";
 import { countryName } from "@/lib/domain/countries";
 import type { PaywallTarget, PublicMemberType, PublicSummary } from "@/lib/domain/public-directory";
 import { ClaimCta } from "./claim-cta";
@@ -16,6 +20,8 @@ export async function PublicMemberSummary({
   claimHref?: string;
 }) {
   const t = await getTranslations("directory.public.shared");
+  const [db, settings] = [getDb(), await getSettings()];
+  const reputation = (await reputationOf(db, type, [summary.id], settings["reputation.minimum_reviews"])).get(summary.id);
   const logo = type === "agency" || type === "brand";
   return (
     <>
@@ -34,6 +40,7 @@ export async function PublicMemberSummary({
         <div>
           <h1 className="display text-[2.25rem] md:text-[3.5rem]">{summary.name}</h1>
           <p className="mt-3 text-base text-soft">{countryName(summary.country)}</p>
+          <div className="mt-2"><RatingSummary average={reputation?.average ?? null} count={reputation?.count ?? 0} label={`${summary.name}: ${(reputation?.average ?? 0).toFixed(1)} out of 5, ${reputation?.count ?? 0} reviews`} /></div>
         </div>
       </div>
       {claimHref ? <div className="mb-8"><ClaimCta href={claimHref} namespace="public.profileClaim" /></div> : null}

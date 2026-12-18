@@ -2,7 +2,7 @@
 const member = {
   tabs: {
     label: "Quick navigation",
-    home: "Home", directory: "Directory", models: "Models", photographers: "Photographers", brands: "Brands", saved: "Saved", reviews: "Reviews", notifications: "Notifications", guardian: "Guardian", application: "Application",
+    home: "Home", directory: "Directory", models: "Models", photographers: "Photographers", brands: "Brands", saved: "Saved", reviews: "Reviews", relationships: "Relationships", contracts: "Contracts", notifications: "Notifications", guardian: "Guardian", application: "Application",
     membership: "Membership", menu: "Menu",
     unread: "{count} unread",
     aboutMe: "Reviews about me",
@@ -52,7 +52,6 @@ const member = {
       freeAgency: "Keep your agency’s listing correct, and reply to reviews about it.",
       freeReply: "Reply to a review about you.",
       minor: "Your parent or guardian activates the membership for you.",
-      unconfirmed: "The price for this account type is not confirmed yet. We tell you as soon as you can activate it.",
       ended: "Your membership has ended. Your reviews and records are still here.",
       again: "Start membership again",
     },

@@ -31,6 +31,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
   // Freelance models write no reviews, but always keep their right to reply to one.
   const reviewsItem = canReview ? { href: "/app/reviews", label: t("reviews") } : { href: "/app/reviews?view=about", label: m("tabs.aboutMe") };
   const isAgency = actor.roles.includes("mother_agency");
+  const isModel = actor.roles.some((role) => role === "freelance_model" || role === "represented_model");
 
   const item = (href: string, label: string, show = true): NavItem[] => (show ? [{ href, label }] : []);
   const groups: Array<{ title?: string; items: NavItem[] }> = [
@@ -51,7 +52,8 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
       items: [
         ...item("/app/profile", t("modelProfile"), actor.hasIndividualProfile),
         ...item("/app/organisation", t("organisation"), isAgency),
-        ...item("/app/relationships", t("relationships"), member && canReview),
+        ...item("/app/contracts", t("contracts"), member && isModel),
+        ...item("/app/relationships", t("relationships"), member && canReview && !isModel),
         ...item(reviewsItem.href, reviewsItem.label, member && (canReview || actor.modelProfileId !== null)),
         ...item("/app/reports", t("reports"), can(actor, "submit_report", settings)),
         ...item("/app/cases", t("cases"), member && canReview),

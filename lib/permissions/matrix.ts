@@ -7,7 +7,7 @@ import type { SettingKey } from "@/lib/domain/settings";
  */
 export const CAPABILITIES = [
   "browse_directory", "read_agency_reviews", "save_and_compare", "browse_models", "browse_photographers", "browse_brands",
-  "review_agency", "review_model", "submit_report", "view_insights", "claim_agency",
+  "review_agency", "review_model", "review_photographer", "review_brand", "submit_report", "view_insights", "claim_agency",
 ] as const;
 export type Capability = (typeof CAPABILITIES)[number];
 
@@ -40,10 +40,16 @@ export const MATRIX: Record<Capability, Record<MemberRole, Rule>> = {
     freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   review_agency: {
-    freelance_model: "no", represented_model: "relationship", mother_agency: "no", photographer: "no", brand_client: "no",
+    freelance_model: "relationship", represented_model: "relationship", mother_agency: "relationship", photographer: "relationship", brand_client: "relationship",
   },
   review_model: {
-    freelance_model: "no", represented_model: "no", mother_agency: "relationship", photographer: "relationship", brand_client: "relationship",
+    freelance_model: "relationship", represented_model: "relationship", mother_agency: "relationship", photographer: "relationship", brand_client: "relationship",
+  },
+  review_photographer: {
+    freelance_model: "relationship", represented_model: "relationship", mother_agency: "relationship", photographer: "relationship", brand_client: "relationship",
+  },
+  review_brand: {
+    freelance_model: "relationship", represented_model: "relationship", mother_agency: "relationship", photographer: "relationship", brand_client: "relationship",
   },
   submit_report: {
     freelance_model: "no", represented_model: "yes",

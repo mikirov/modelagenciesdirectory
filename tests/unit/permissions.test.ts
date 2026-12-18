@@ -22,8 +22,10 @@ const EXPECTED: Record<Capability, string> = {
   browse_models:       "Y Y Y Y Y",
   browse_photographers: "Y Y Y Y Y",
   browse_brands:       "Y Y Y Y Y",
-  review_agency:       "N Y N N N",
-  review_model:        "N N Y Y Y",
+  review_agency:       "Y Y Y Y Y",
+  review_model:        "Y Y Y Y Y",
+  review_photographer: "Y Y Y Y Y",
+  review_brand:        "Y Y Y Y Y",
   submit_report:       "N Y C N N",
   view_insights:       "Y Y Y N N",
   claim_agency:        "N N Y N N",
@@ -90,14 +92,18 @@ describe("review directions (6.3)", () => {
   const targets: Record<string, ReviewTarget> = {
     mother: { type: "agency", id: "a-mother", kind: "mother" },
     model: { type: "model", id: "m1", userId: "other" },
+    photographer: { type: "photographer", id: "p1", userId: "other" },
+    brand: { type: "brand", id: "b1", userId: "other" },
   };
   const ALLOWED: Record<MemberRole, string[]> = {
-    freelance_model: [], represented_model: ["mother"], mother_agency: ["model"],
-    photographer: ["model"], brand_client: ["model"],
+    freelance_model: ["mother", "model", "photographer", "brand"], represented_model: ["mother", "model", "photographer", "brand"],
+    mother_agency: ["mother", "model", "photographer", "brand"], photographer: ["mother", "model", "photographer", "brand"],
+    brand_client: ["mother", "model", "photographer", "brand"],
   };
   const relationship = (role: MemberRole, target: ReviewTarget, overrides: Partial<RelationshipFacts> = {}): RelationshipFacts => ({
     userId: "u1", role, agencyId: null, status: "verified",
-    targetAgencyId: target.type === "agency" ? target.id : null, targetModelId: target.type === "model" ? target.id : null, ...overrides,
+    targetAgencyId: target.type === "agency" ? target.id : null, targetModelId: target.type === "model" ? target.id : null,
+    targetPhotographerId: target.type === "photographer" ? target.id : null, targetBrandId: target.type === "brand" ? target.id : null, ...overrides,
   });
 
   for (const role of MEMBER_ROLES) {

@@ -5,7 +5,7 @@ import type { Database, Db, Transaction } from "@/lib/db";
 import {
   accounts, agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandClientProfiles, campaignRecords,
   dataRequests, files, financialReportItems, financialReports, financialReportVersions, guardianApprovals, guardianRelationships, memberships, modelPrivate, modelProfiles, modelReviews,
-  notifications, passkeys, photographerProfiles, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
+  notifications, passkeys, photographerProfiles, photographerReviews, brandReviews, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
   userRoles, users, verificationDocuments, verificationRecords, verifications,
 } from "@/lib/db/schema";
 import { getStorage } from "@/lib/files/storage";
@@ -90,6 +90,8 @@ export async function erasureBlockers(db: Db, userId: string): Promise<ErrorCode
     eq(reviewDisputes.openedBy, userId),
     reviewIds.agency.length ? inArray(reviewDisputes.agencyReviewId, reviewIds.agency) : undefined,
     reviewIds.model.length ? inArray(reviewDisputes.modelReviewId, reviewIds.model) : undefined,
+    reviewIds.photographer.length ? inArray(reviewDisputes.photographerReviewId, reviewIds.photographer) : undefined,
+    reviewIds.brand.length ? inArray(reviewDisputes.brandReviewId, reviewIds.brand) : undefined,
   );
   const [dispute] = await db.select({ id: reviewDisputes.id }).from(reviewDisputes).where(and(ne(reviewDisputes.status, "decided"), involved)).limit(1);
   const [appeal] = await db.select({ id: reviewAppeals.id }).from(reviewAppeals).innerJoin(reviewDisputes, eq(reviewDisputes.id, reviewAppeals.disputeId)).where(and(ne(reviewAppeals.status, "decided"), or(eq(reviewAppeals.openedBy, userId), involved))).limit(1);
@@ -99,14 +101,18 @@ export async function erasureBlockers(db: Db, userId: string): Promise<ErrorCode
 }
 
 /** Reviews the person wrote, and those about their own model profile. */
-async function reviewsInvolving(db: Db, userId: string, lock = false): Promise<{ agency: string[]; model: string[] }> {
+async function reviewsInvolving(db: Db, userId: string, lock = false): Promise<Record<"agency" | "model" | "photographer" | "brand", string[]>> {
   const agency = db.select({ id: agencyReviews.id }).from(agencyReviews).where(eq(agencyReviews.reviewerId, userId));
   const model = db.select({ id: modelReviews.id }).from(modelReviews)
     .where(or(eq(modelReviews.reviewerId, userId), inArray(modelReviews.modelId, db.select({ id: modelProfiles.id }).from(modelProfiles).where(eq(modelProfiles.userId, userId)))));
-  return {
-    agency: (lock ? await agency.for("update") : await agency).map((row) => row.id),
-    model: (lock ? await model.for("update") : await model).map((row) => row.id),
-  };
+  const photographer = db.select({ id: photographerReviews.id }).from(photographerReviews).where(or(eq(photographerReviews.reviewerId, userId), eq(photographerReviews.photographerId, userId)));
+  const brand = db.select({ id: brandReviews.id }).from(brandReviews).where(or(eq(brandReviews.reviewerId, userId), eq(brandReviews.brandId, userId)));
+  if (lock) {
+    const [a, m, p, b] = await Promise.all([agency.for("update"), model.for("update"), photographer.for("update"), brand.for("update")]);
+    return { agency: a.map((row) => row.id), model: m.map((row) => row.id), photographer: p.map((row) => row.id), brand: b.map((row) => row.id) };
+  }
+  const [a, m, p, b] = await Promise.all([agency, model, photographer, brand]);
+  return { agency: a.map((row) => row.id), model: m.map((row) => row.id), photographer: p.map((row) => row.id), brand: b.map((row) => row.id) };
 }
 
 export async function eraseAccount(db: Database, staff: Actor, request: { requesterId: string; resolution: string; lock: (tx: Transaction) => Promise<typeof dataRequests.$inferSelect> }) {

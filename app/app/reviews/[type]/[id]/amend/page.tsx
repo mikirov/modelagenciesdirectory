@@ -6,6 +6,7 @@ import { OpForm } from "@/components/form/op-form";
 import { PageHeader, Panel } from "@/components/ui/primitives";
 import { requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
+import { REVIEW_TARGET_TYPES } from "@/lib/domain/constants";
 import { amendmentRequired, getReview, reviewExtras, type ReviewType } from "@/lib/domain/reviews";
 import { reviewFields } from "@/lib/forms/review-fields";
 
@@ -16,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function AmendPage({ params }: { params: Promise<{ type: string; id: string }> }) {
   const actor = await requireActor();
   const { type, id } = await params;
-  if (!["agency", "model"].includes(type) || !/^[0-9a-f-]{36}$/.test(id)) notFound();
+  if (!REVIEW_TARGET_TYPES.includes(type as ReviewType) || !/^[0-9a-f-]{36}$/.test(id)) notFound();
   const db = getDb();
   const review = await getReview(db, type as ReviewType, id);
   if (!review || review.reviewerId !== actor.userId || !(await amendmentRequired(db, review))) notFound();

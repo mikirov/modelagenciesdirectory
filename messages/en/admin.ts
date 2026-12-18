@@ -121,7 +121,7 @@ const admin = {
     addForPerson: "Add relationship",
   },
   moderation: {
-    title: "Review moderation", intro: "Check rules and evidence, not whether you agree. Reviews are never edited by staff.", queue: "Reviews", agency: "About agencies", model: "About models", responses: "Replies waiting for a check", noResponses: "No replies are waiting.",
+    title: "Review moderation", intro: "Check rules and evidence, not whether you agree. Reviews are never edited by staff.", queue: "Reviews", agency: "About agencies", model: "About models", photographer: "Photographers", brand: "Brands", responses: "Replies waiting for a check", noResponses: "No replies are waiting.",
     about: "About", by: "Written by", flags: "Automatic signals", noFlags: "None", evidence: "Relationship evidence", relationship: "Relationship", approve: "Approve", approveTitle: "Approve this review?", approveBody: "The reviewed party gets the chance to reply first. If nobody can reply yet, it is published straight away.",
     reject: "Reject", rejectTitle: "Reject this review?", publish: "Publish now", restrict: "Hide temporarily", restrictTitle: "Hide this review for now?", restrictBody: "Use this only for a serious risk, such as private information. Criticism alone is not a reason.", restore: "Show again", replyUntil: "Reply window open until {date}", replyEnded: "Reply window ended {date}",
     publishReply: "Publish reply", rejectReply: "Reject reply", rejectReplyTitle: "Reject this reply?", review: "Review", scores: "Scores", history: "History", version: "Version {version}", earlier: "Earlier version",

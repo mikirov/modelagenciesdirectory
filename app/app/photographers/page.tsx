@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import { Chip, EmptyState, PageHeader, Pagination } from "@/components/ui/primitives";
+import { RatingSummary } from "@/components/ui/rating-summary";
+import { reputationOf } from "@/lib/domain/reputation";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { countryName } from "@/lib/domain/countries";
@@ -38,6 +40,7 @@ export default async function PhotographersPage({ searchParams }: { searchParams
     listedPhotographerCountries(db),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / PHOTOGRAPHERS_PER_PAGE));
+  const ratings = await reputationOf(db, "photographer", rows.map((row) => row.userId), settings["reputation.minimum_reviews"]);
   const keys = photographerFacetKeys(actor.activeRoles.length ? actor.activeRoles : actor.roles);
   const shownKeys = keys.filter((key) => key !== "search");
 
@@ -77,6 +80,7 @@ export default async function PhotographersPage({ searchParams }: { searchParams
                 </h2>
                 <p className="mt-1 text-soft">{[photographer.city, countryName(photographer.country)].filter(Boolean).join(", ")}</p>
                 {photographer.hasVerifiedRelationship ? <p className="mt-2"><Chip>{t("verifiedRelationship")}</Chip></p> : null}
+                <div className="mt-2"><RatingSummary average={ratings.get(photographer.userId)?.average ?? null} count={ratings.get(photographer.userId)?.count ?? 0} label={`${photographer.professionalName}: ${(ratings.get(photographer.userId)?.average ?? 0).toFixed(1)} out of 5, ${ratings.get(photographer.userId)?.count ?? 0} reviews`} /></div>
               </div>
               <p className="relative z-10 text-sm">
                 <span className="text-soft">{t("portfolio")}</span>{" "}

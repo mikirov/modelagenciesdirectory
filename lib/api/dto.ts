@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  APPLICATION_STATUSES, DECISION_STATUSES, DEDUCTION_CATEGORIES, INVOICE_STATUSES, JOB_CATEGORIES, LEGACY_MEMBER_ROLES, LEGACY_PRODUCTS, MEMBERSHIP_STATUSES, RELATIONSHIP_KINDS, REPORT_STATUSES, REVIEW_STATUSES,
+  APPLICATION_STATUSES, DECISION_STATUSES, DEDUCTION_CATEGORIES, INVOICE_STATUSES, JOB_CATEGORIES, LEGACY_MEMBER_ROLES, LEGACY_PRODUCTS, MEMBERSHIP_STATUSES, RELATIONSHIP_KINDS, REVIEW_TARGET_TYPES, REPORT_STATUSES, REVIEW_STATUSES,
 } from "@/lib/domain/constants";
 
 /**
@@ -52,7 +52,7 @@ export const publicAgencyPageDto = named("PublicAgencyPage", z.object({ rows: z.
 
 export const applicationDto = named("ApplicationResult", z.object({ id, status: z.enum(APPLICATION_STATUSES) }));
 export const agencyInviteDto = named("AgencyInvite", z.object({ url: z.url(), expiresAt: timestamp }));
-export const reviewDto = named("ReviewResult", z.object({ id, type: z.enum(["agency", "model"]) }));
+export const reviewDto = named("ReviewResult", z.object({ id, type: z.enum(REVIEW_TARGET_TYPES) }));
 
 // --- Financial reports ------------------------------------------------------
 

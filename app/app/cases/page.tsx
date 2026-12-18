@@ -22,8 +22,8 @@ export default async function CasesPage() {
     ...(await myReviews(db, actor.userId)), ...(await Promise.all(wards.map((ward) => myReviews(db, ward.relationship.minorUserId)))).flat(),
     ...(await reviewsAbout(db, actor, wards.flatMap((ward) => (ward.profile ? [ward.profile.id] : [])))),
   ];
-  const ids = (type: "agency" | "model") => reviews.filter((review) => review.type === type).map((review) => review.id);
-  const [t, labels, format, cases] = await Promise.all([getTranslations("reviews.cases"), getTranslations("labels"), dateFormat(actor), myCases(db, { agency: ids("agency"), model: ids("model") })]);
+  const ids = (type: "agency" | "model" | "photographer" | "brand") => reviews.filter((review) => review.type === type).map((review) => review.id);
+  const [t, labels, format, cases] = await Promise.all([getTranslations("reviews.cases"), getTranslations("labels"), dateFormat(actor), myCases(db, { agency: ids("agency"), model: ids("model"), photographer: ids("photographer"), brand: ids("brand") })]);
   const rows = await Promise.all(cases.map(async (item) => {
     const review = (await reviewOf(db, item))!;
     return { item, review, name: await targetName(db, review) };

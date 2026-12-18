@@ -6,7 +6,7 @@ import type { PublishedReview } from "@/lib/domain/published-reviews";
 import { dateFormat } from "@/lib/i18n/format";
 
 export async function ReviewCard({ review, actions }: { review: PublishedReview; actions?: React.ReactNode }) {
-  const [t, labels, ui, format] = await Promise.all([getTranslations("directory.review"), getTranslations("labels"), getTranslations("ui"), dateFormat()]);
+  const [t, labels, ui, format, yesNo] = await Promise.all([getTranslations("directory.review"), getTranslations("labels"), getTranslations("ui"), dateFormat(), getTranslations("reviews.yesNo")]);
   // Month and year are enough context, and make it harder to work out who wrote it.
   const month = (value: string) => new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
   const period = review.endedOn ? (month(review.startedOn) === month(review.endedOn) ? month(review.startedOn) : t("range", { start: month(review.startedOn), end: month(review.endedOn) })) : t("present", { start: month(review.startedOn) });
@@ -22,6 +22,15 @@ export async function ReviewCard({ review, actions }: { review: PublishedReview;
             <p className="font-semibold">{t("reply")}</p>
             <p className="mt-1.5 max-w-[66ch] whitespace-pre-line break-words">{review.response}</p>
           </div>
+        ) : null}
+        {review.answers?.length ? (
+          <ul className="mt-5 flex flex-wrap gap-2">
+            {review.answers.map((item) => (
+              <li key={item.question} className="rounded-control bg-sunken px-3 py-1.5 text-sm">
+                {yesNo(item.question as "informed_rate")}: <strong>{item.answer ? "Yes" : "No"}</strong>
+              </li>
+            ))}
+          </ul>
         ) : null}
         <div className="mt-5 flex flex-wrap items-center gap-x-5 text-sm text-soft">
           {review.publishedAt ? <span>{t("published", { date: format.date(review.publishedAt) })}</span> : null}

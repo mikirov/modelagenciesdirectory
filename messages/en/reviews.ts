@@ -92,6 +92,11 @@ const reviews = {
     treated_professionally: "Were you treated professionally and respectfully?",
     respected_terms: "Did the agency respect the terms of your agreement?",
   },
+  wizard: {
+    step: "Question {current} of {total}", back: "Back", next: "Next", yes: "Yes", no: "No",
+    starLabel: "{value} out of 5", leaveReview: "Leave a review", commentHelp: "Say what happened at work. Leave out names, contact details and anything you cannot support.",
+    publish: "Publish", truthful: "This is my own professional experience. Nobody paid me or offered me anything for this review.", working: "Publishing",
+  },
   write: {
     title: "Review {name}",
     introAgency: "Describe what happened at work, in a way you could show evidence for. A moderator reads it, and the agency can reply before it is published.",

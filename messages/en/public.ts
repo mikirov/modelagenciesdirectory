@@ -37,7 +37,7 @@ const publicPages = {
       net: "Net earnings",
       private: "Only you and your reviewer see your reports. Statistics appear only for groups large enough that nobody can be recognised.",
     },
-    roles: { title: "One directory, six kinds of member", intro: "Every application is read by a person. You pay only after you are approved.", monthly: "{price} a month", unconfirmed: "Price to be confirmed", all: "Compare memberships" },
+    roles: { title: "One directory, six kinds of member", intro: "Every application is read by a person. You pay only after you are approved.", monthly: "{price} a month", all: "Compare memberships" },
     promises: {
       title: "Three things that do not change",
       items: [
@@ -212,8 +212,6 @@ const publicPages = {
     title: "Membership",
     intro: "Apply first, pay after approval. Every price is per month, and you can cancel at any time.",
     perMonth: "a month",
-    unconfirmed: "To be confirmed",
-    unconfirmedBody: "You can apply now. We will tell you the price before you can activate anything.",
     includes: "Includes",
     apply: "Apply as {role}",
     billingTitle: "How billing works",

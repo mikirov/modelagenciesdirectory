@@ -85,6 +85,13 @@
       "when": 1797614805309,
       "tag": "0011_reviews_all_roles_and_dimensions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797615285902,
+      "tag": "0012_contracts_and_pricing",
+      "breakpoints": true
     }
   ]
 }

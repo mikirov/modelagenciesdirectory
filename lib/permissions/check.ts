@@ -1,4 +1,4 @@
-import type { MemberRole, StaffRole } from "@/lib/domain/constants";
+import type { MemberRole, ReviewTargetType, StaffRole } from "@/lib/domain/constants";
 import { DomainError, type ErrorCode } from "@/lib/domain/errors";
 import type { Settings } from "@/lib/domain/settings";
 import { MATRIX, type Capability } from "./matrix";
@@ -66,11 +66,9 @@ export function authorize(actor: Actor | null, capability: Capability, settings:
 }
 
 export interface ReviewTarget {
-  type: "agency" | "model";
+  type: ReviewTargetType;
   id: string;
-  /** For agencies. */
   kind?: "mother" | "local";
-  /** For models: the account behind the profile. */
   userId?: string;
 }
 
@@ -80,18 +78,35 @@ export interface RelationshipFacts {
   agencyId: string | null;
   targetAgencyId: string | null;
   targetModelId: string | null;
+  targetPhotographerId?: string | null;
+  targetBrandId?: string | null;
   status: string;
 }
 
+export const REVIEW_CAPABILITY: Record<ReviewTargetType, Capability> = {
+  agency: "review_agency", model: "review_model", photographer: "review_photographer", brand: "review_brand",
+};
+
 /** Checks 5 and 7: target type, and no self-review or own-organisation review. */
 export function checkDirection(actor: Actor, role: MemberRole, target: ReviewTarget): void {
-  const capability: Capability = target.type === "agency" ? "review_agency" : "review_model";
+  const capability = REVIEW_CAPABILITY[target.type];
   if (MATRIX[capability][role] !== "relationship") throw new DomainError("relationship_direction");
   if (target.type === "agency") {
     if (actor.agencyIds.includes(target.id)) throw new DomainError("own_organisation");
-  } else if (target.userId === actor.userId || target.id === actor.modelProfileId) {
+  } else if (target.type === "model") {
+    if (target.userId === actor.userId || target.id === actor.modelProfileId) throw new DomainError("own_organisation");
+  } else if (target.userId === actor.userId || target.id === actor.userId) {
     throw new DomainError("own_organisation");
   }
+}
+
+export function targetKey(target: Pick<ReviewTarget, "type" | "id">): { targetAgencyId: string | null; targetModelId: string | null; targetPhotographerId: string | null; targetBrandId: string | null } {
+  return {
+    targetAgencyId: target.type === "agency" ? target.id : null,
+    targetModelId: target.type === "model" ? target.id : null,
+    targetPhotographerId: target.type === "photographer" ? target.id : null,
+    targetBrandId: target.type === "brand" ? target.id : null,
+  };
 }
 
 /** The whole review rule, including check 6: a verified relationship with this exact target. */
@@ -101,13 +116,17 @@ export function authorizeReview(
   relationship: RelationshipFacts | null,
   settings: Settings,
 ): MemberRole {
-  const role = authorize(actor, target.type === "agency" ? "review_agency" : "review_model", settings);
+  const role = authorize(actor, REVIEW_CAPABILITY[target.type], settings);
   checkDirection(actor!, role, target);
+  const key = targetKey(target);
   const matches =
     relationship !== null &&
     relationship.userId === actor!.userId &&
     relationship.status === "verified" &&
-    (target.type === "agency" ? relationship.targetAgencyId === target.id : relationship.targetModelId === target.id);
+    ((target.type === "agency" && relationship.targetAgencyId === key.targetAgencyId) ||
+      (target.type === "model" && relationship.targetModelId === key.targetModelId) ||
+      (target.type === "photographer" && relationship.targetPhotographerId === key.targetPhotographerId) ||
+      (target.type === "brand" && relationship.targetBrandId === key.targetBrandId));
   if (!matches) throw new DomainError("relationship_required");
   if (relationship.role !== role) throw new DomainError("relationship_direction");
   return role;

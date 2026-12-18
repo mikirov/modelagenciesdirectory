@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, integer, pgTable, smallint, text, timestamp, unique, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { AGENCY_DIMENSIONS, AGENCY_YES_NO_QUESTIONS, BRAND_DIMENSIONS, DIMENSIONS_BY_TARGET, MODEL_DIMENSIONS, PHOTOGRAPHER_DIMENSIONS } from "@/lib/domain/constants";
+import { AGENCY_YES_NO_QUESTIONS, DIMENSIONS_BY_TARGET } from "@/lib/domain/constants";
 import * as e from "./enums";
 import { users } from "./accounts";
 import { agencyProfiles, brandClientProfiles, modelProfiles, photographerProfiles } from "./profiles";

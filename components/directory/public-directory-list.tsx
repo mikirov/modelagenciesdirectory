@@ -3,7 +3,10 @@ import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
 import { SearchIcon } from "@/components/ui/icons";
 import { EmptyState, Pagination } from "@/components/ui/primitives";
+import { RatingSummary } from "@/components/ui/rating-summary";
 import { getDb } from "@/lib/db";
+import { getSettings } from "@/lib/auth/session";
+import { reputationOf } from "@/lib/domain/reputation";
 import { countryName } from "@/lib/domain/countries";
 import {
   PUBLIC_DIRECTORY_PAGE_SIZE, publicDirectoryCountries, publicDirectoryPath, publicSummaryFilterSchema, publicSummaryPath,
@@ -23,6 +26,7 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
   const read = readFilter(publicSummaryFilterSchema, query);
   const filter = country ? { ...read, country } : read;
   const db = getDb();
+  const settings = await getSettings();
   const path = listPath ?? publicDirectoryPath(type);
   const [shared, copy, pages, { rows, total }, countries] = await Promise.all([
     getTranslations("directory.public.shared"),
@@ -31,6 +35,7 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
     searchPublicDirectory(db, type, filter),
     country ? Promise.resolve<string[]>([]) : publicDirectoryCountries(db, type),
   ]);
+  const ratings = await reputationOf(db, type, rows.map((row) => row.id), settings["reputation.minimum_reviews"]);
   const pageCount = Math.max(1, Math.ceil(total / PUBLIC_DIRECTORY_PAGE_SIZE));
   const filtered = Boolean(read.q) || (!country && Boolean(read.country));
   const countryOptions = countries
@@ -88,6 +93,9 @@ export async function PublicDirectoryList({ type, query, country, path: listPath
                   </div>
                   <h2 className="heading mt-2.5 text-[1.05rem] leading-tight decoration-gold underline-offset-4 group-hover:underline sm:mt-4 sm:text-[1.375rem]">{summary.name}</h2>
                   <p className="mt-0.5 text-sm text-soft sm:mt-1 sm:text-base">{countryName(summary.country)}</p>
+                  <div className="mt-1.5">
+                    <RatingSummary average={ratings.get(summary.id)?.average ?? null} count={ratings.get(summary.id)?.count ?? 0} label={`${summary.name}: ${(ratings.get(summary.id)?.average ?? 0).toFixed(1)} out of 5, ${ratings.get(summary.id)?.count ?? 0} reviews`} />
+                  </div>
                 </Link>
               </li>
             );

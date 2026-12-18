@@ -3,6 +3,8 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui/primitives";
+import { RatingSummary } from "@/components/ui/rating-summary";
+import { reputationOf } from "@/lib/domain/reputation";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
 import { BRANDS_PER_PAGE, BRAND_SORTS, brandFilterSchema, listedBrandCountries, searchBrands } from "@/lib/domain/brands";
@@ -38,6 +40,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
     listedBrandCountries(db),
   ]);
   const pageCount = Math.max(1, Math.ceil(total / BRANDS_PER_PAGE));
+  const ratings = await reputationOf(db, "brand", rows.map((row) => row.userId), settings["reputation.minimum_reviews"]);
 
   const facetOptions: Partial<Record<ListedFacetKey, FacetOption[]>> = {
     country: countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)),
@@ -74,6 +77,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
                   <Link className="decoration-gold underline-offset-4 after:absolute after:inset-0 hover:underline" href={`/app/brands/${brand.userId}`}>{brand.companyName}</Link>
                 </h2>
                 <p className="mt-1 text-soft">{countryName(brand.country)}</p>
+                <div className="mt-2"><RatingSummary average={ratings.get(brand.userId)?.average ?? null} count={ratings.get(brand.userId)?.count ?? 0} label={`${brand.companyName}: ${(ratings.get(brand.userId)?.average ?? 0).toFixed(1)} out of 5, ${ratings.get(brand.userId)?.count ?? 0} reviews`} /></div>
               </div>
               {brand.website ? (
                 <p className="relative z-10 text-sm">

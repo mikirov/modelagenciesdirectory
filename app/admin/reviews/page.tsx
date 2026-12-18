@@ -13,7 +13,7 @@ import type { Actor } from "@/lib/permissions/check";
 import { one, oneOf, pageOf, type Query } from "@/lib/ui/query";
 import { toneOf } from "@/lib/ui/tones";
 
-const VIEWS = ["agency", "model", "replies"] as const;
+const VIEWS = ["agency", "model", "photographer", "brand", "replies"] as const;
 
 export default async function ReviewQueuePage({ searchParams }: { searchParams: Promise<Query> }) {
   const actor = await requireStaff("moderation");
@@ -24,7 +24,7 @@ export default async function ReviewQueuePage({ searchParams }: { searchParams: 
     <>
       <PageHeader title={t("title")} intro={t("intro")} />
       <Tabs label={p("tabs")} current={view} items={[
-        { key: "agency", href: "/admin/reviews", label: t("agency") }, { key: "model", href: "/admin/reviews?type=model", label: t("model") }, { key: "replies", href: "/admin/reviews?type=replies", label: t("responses") },
+        { key: "agency", href: "/admin/reviews", label: t("agency") }, { key: "model", href: "/admin/reviews?type=model", label: t("model") }, { key: "photographer", href: "/admin/reviews?type=photographer", label: t("photographer") }, { key: "brand", href: "/admin/reviews?type=brand", label: t("brand") }, { key: "replies", href: "/admin/reviews?type=replies", label: t("responses") },
       ]} />
       {view === "replies" ? <Replies actor={actor} /> : <Queue actor={actor} query={query} type={view} />}
     </>
@@ -61,8 +61,8 @@ async function Replies({ actor }: { actor: Actor }) {
   if (rows.length === 0) return <EmptyState title={t("noResponses")} />;
   const names = await namesOf(db, rows.map((row) => row.authorId));
   const items = await Promise.all(rows.map(async (response) => {
-    const type: ReviewType = response.agencyReviewId ? "agency" : "model";
-    const review = (await getReview(db, type, (response.agencyReviewId ?? response.modelReviewId)!))!;
+    const type: ReviewType = response.agencyReviewId ? "agency" : response.modelReviewId ? "model" : response.photographerReviewId ? "photographer" : "brand";
+    const review = (await getReview(db, type, (response.agencyReviewId ?? response.modelReviewId ?? response.photographerReviewId ?? response.brandReviewId)!))!;
     return { response, review, target: await targetName(db, review), involved: await isInvolvedInReview(db, actor, review) };
   }));
   return (

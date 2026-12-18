@@ -12,7 +12,7 @@ const publicPages = {
     twoWay: {
       title: "Reputation works both ways",
       intro: "Models can share their professional experiences with agencies. Agencies, photographers and brands can, in turn, provide feedback on their collaborations with models. The same standards of transparency and accountability apply to everyone.",
-      left: "What agencies are reviewed on",
+      left: "What industry professionals will be reviewed on:",
       right: "What models are reviewed on",
       and: "and",
       never: "Never appearance, body, age, ethnicity or private life. Reviews that mention them are not published.",
@@ -37,6 +37,7 @@ const publicPages = {
       net: "Net earnings",
       private: "Only you and your reviewer see your reports. Statistics appear only for groups large enough that nobody can be recognised.",
     },
+    roles: { title: "One directory, transparency for all", intro: "Every application is read by a person. You pay only after you are approved.", all: "Compare memberships" },
     promises: {
       title: "Two things that do not change",
       items: [

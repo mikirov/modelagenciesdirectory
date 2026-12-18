@@ -5,6 +5,7 @@ import { JsonLd } from "@/components/site/json-ld";
 import { MoneyExample } from "@/components/site/money-example";
 import { TwoWay } from "@/components/site/two-way";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { MEMBER_ROLES } from "@/lib/domain/constants";
 import { SearchIcon } from "@/components/ui/icons";
 import { guides } from "@/content/guides";
 import { pageMetadata, siteGraph } from "@/lib/seo";
@@ -17,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
 
 export default async function HomePage() {
-  const [t, site] = await Promise.all([getTranslations("public.home"), getTranslations("site")]);
+  const [t, site, labels, apply] = await Promise.all([getTranslations("public.home"), getTranslations("site"), getTranslations("labels.role"), getTranslations("apply.choose")]);
   const steps = t.raw("path.steps") as Array<{ title: string; body: string }>;
   const promises = t.raw("promises.items") as Array<{ title: string; body: string }>;
   return (
@@ -67,6 +68,21 @@ export default async function HomePage() {
           </div>
           <MoneyExample />
         </div>
+      </section>
+
+      <section aria-labelledby="roles" className={`${WRAP} py-16 md:py-32`}>
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <div><h2 id="roles" className="display text-[clamp(2.25rem,7.5vw,3.75rem)]">{t("roles.title")}</h2><p className="mt-4 text-[1.0625rem] text-soft">{t("roles.intro")}</p></div>
+          <ButtonLink variant="secondary" href="/membership">{t("roles.all")}</ButtonLink>
+        </div>
+        <ul className="mt-12 border-t border-ink">
+          {MEMBER_ROLES.map((role) => (
+            <li key={role} className="grid items-baseline gap-x-10 gap-y-1.5 border-b border-line py-6">
+              <h3 className="heading text-[1.5rem]"><Link href={`/apply/${role}`} className="decoration-gold decoration-1 underline-offset-4 hover:underline">{labels(role)}</Link></h3>
+              <p className="max-w-[60ch] text-soft">{apply(role)}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section aria-labelledby="promises" className="bg-sunken">

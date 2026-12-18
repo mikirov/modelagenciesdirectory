@@ -37,9 +37,10 @@ export default async function HomePage() {
             <Button type="submit" className="!min-h-13 px-7"><SearchIcon className="size-[1.125rem]" />{t("search")}</Button>
           </form>
         </div>
-        {/* The sheet's dark tile. Always Obsidian, so it always takes the Ivory artwork. */}
-        <div className="grid place-items-center rounded-card bg-[#0b0b0b] px-8 py-10 ring-1 ring-line lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">
-          <img src="/brand/lockup-ivory.svg" fetchPriority="high" width={480} height={303} alt={site("lockupAlt")} className="h-auto w-full max-w-60 lg:max-w-[26rem]" />
+        {/* Theme-matched tile: light surface with ink artwork on Ivory, dark surface with Ivory artwork in dark mode. */}
+        <div className="order-first grid place-items-center rounded-card bg-surface px-8 py-10 ring-1 ring-line lg:order-none lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">
+          <img src="/brand/lockup-ink.svg" fetchPriority="high" width={480} height={303} alt={site("lockupAlt")} className="for-light h-auto w-full max-w-60 lg:max-w-[26rem]" />
+          <img src="/brand/lockup-ivory.svg" loading="lazy" width={480} height={303} alt={site("lockupAlt")} className="for-dark h-auto w-full max-w-60 lg:max-w-[26rem]" />
         </div>
       </section>
       <div className={`${WRAP} pb-16 md:pb-24`}><p className="broken-rule heading text-center text-[1.125rem] md:text-[1.375rem]">{site("tagline")}</p></div>

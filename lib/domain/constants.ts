@@ -65,19 +65,44 @@ export const DEFAULT_PRICES: Record<Product, number | null> = {
 /** Fixed Stripe lookup keys, created by `bun run stripe:setup`. */
 export const lookupKey = (product: Product) => `mad_${product}_monthly`;
 
+export const REVIEW_TARGET_TYPES = ["agency", "model", "photographer", "brand"] as const;
+export type ReviewTargetType = (typeof REVIEW_TARGET_TYPES)[number];
+
 export const AGENCY_DIMENSIONS = [
   "financial_transparency", "payment_reliability", "booking_opportunities", "management", "communication",
-  "accommodation", "contract_transparency", "overall_experience",
+  "accommodation", "transportation", "contract_transparency", "overall_experience",
 ] as const;
 export type AgencyDimension = (typeof AGENCY_DIMENSIONS)[number];
 
+export const AGENCY_YES_NO_QUESTIONS = [
+  "informed_rate", "commissions_communicated", "deductions_explained", "paid_agreed_amount", "paid_on_time",
+  "unexpected_expenses", "accommodation_charges", "website_charge", "written_confirmations",
+  "cancellations_communicated", "treated_professionally", "respected_terms",
+] as const;
+export type AgencyYesNoQuestion = (typeof AGENCY_YES_NO_QUESTIONS)[number];
+
 /** Professional conduct only. Appearance, body and lifestyle are never rated. */
 export const MODEL_DIMENSIONS = [
-  "professionalism", "punctuality", "communication", "reliability", "work_ethic", "contractual_compliance",
+  "professionalism", "punctuality", "communication", "reliability", "work_ethic", "attitude", "adaptability",
+  "preparation", "contractual_compliance", "overall_experience",
 ] as const;
 export type ModelDimension = (typeof MODEL_DIMENSIONS)[number];
 
-export const ALL_DIMENSIONS = [...new Set([...AGENCY_DIMENSIONS, ...MODEL_DIMENSIONS])] as [string, ...string[]];
+export const PHOTOGRAPHER_DIMENSIONS = [
+  "professionalism", "communication", "punctuality", "respect", "working_environment", "creative_direction",
+  "image_quality", "image_delivery", "contract_transparency", "overall_experience",
+] as const;
+
+export const BRAND_DIMENSIONS = [
+  "professionalism", "communication", "punctuality", "payment_reliability", "financial_transparency",
+  "organisation", "respect", "working_conditions", "contractual_compliance", "overall_experience",
+] as const;
+
+export const DIMENSIONS_BY_TARGET: Record<ReviewTargetType, readonly string[]> = {
+  agency: AGENCY_DIMENSIONS, model: MODEL_DIMENSIONS, photographer: PHOTOGRAPHER_DIMENSIONS, brand: BRAND_DIMENSIONS,
+};
+
+export const ALL_DIMENSIONS = [...new Set(Object.values(DIMENSIONS_BY_TARGET).flat())] as [string, ...string[]];
 
 export const REVIEW_STATUSES = [
   "draft", "awaiting_guardian", "submitted", "right_of_reply", "published", "disputed", "restricted", "rejected", "removed", "withdrawn",

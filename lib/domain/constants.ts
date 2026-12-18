@@ -58,8 +58,8 @@ export const DEFAULT_PRICES: Record<Product, number | null> = {
   freelance_model: 599,
   represented_model: 599,
   mother_agency: 599,
-  photographer: 599,
-  brand_client: 995,
+  photographer: 799,
+  brand_client: 999,
 };
 
 /** Fixed Stripe lookup keys, created by `bun run stripe:setup`. */

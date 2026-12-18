@@ -3,7 +3,7 @@ import { and, count, eq, inArray, isNull, min, ne, type SQL } from "drizzle-orm"
 import type { PgColumn, PgTable } from "drizzle-orm/pg-core";
 import type { Db } from "@/lib/db";
 import {
-  abuseReports, agencyClaims, agencyReviews, applications, campaignRecords, dataRequests, financialReports, guardianRelationships, modelReviews, professionalRelationships, profileClaims, reviewAppeals, reviewDisputes, reviewResponses, supportCases, verificationRecords,
+  abuseReports, agencyClaims, agencyReviews, applications, brandReviews, campaignRecords, dataRequests, financialReports, guardianRelationships, modelReviews, photographerReviews, professionalRelationships, profileClaims, reviewAppeals, reviewDisputes, reviewResponses, supportCases, verificationRecords,
 } from "@/lib/db/schema";
 
 export interface Waiting {
@@ -33,6 +33,7 @@ const QUEUES: Record<Queue, (db: Db) => Array<Promise<Waiting>>> = {
   ],
   reviews: (db) => [
     tally(db, agencyReviews, agencyReviews.submittedAt, eq(agencyReviews.status, "submitted")), tally(db, modelReviews, modelReviews.submittedAt, eq(modelReviews.status, "submitted")),
+    tally(db, photographerReviews, photographerReviews.submittedAt, eq(photographerReviews.status, "submitted")), tally(db, brandReviews, brandReviews.submittedAt, eq(brandReviews.status, "submitted")),
     tally(db, reviewResponses, reviewResponses.createdAt, eq(reviewResponses.status, "in_moderation")),
   ],
   cases: (db) => [tally(db, reviewDisputes, reviewDisputes.createdAt, ne(reviewDisputes.status, "decided")), tally(db, reviewAppeals, reviewAppeals.createdAt, ne(reviewAppeals.status, "decided"))],

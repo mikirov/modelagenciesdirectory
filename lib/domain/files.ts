@@ -79,18 +79,21 @@ async function accessBasis(db: Db, actor: Actor, file: FileRow): Promise<string 
  */
 async function isStaffConflict(db: Db, actor: Actor, fileId: string): Promise<boolean> {
   if (actor.agencyIds.length === 0 && !actor.modelProfileId) return false;
-  const rows = await db.execute<{ agencies: Array<string | null>; model: string | null }>(sql`
-    select array[r.agency_id, r.target_agency_id, ar.agency_id, ar.reviewer_agency_id, mr.reviewer_agency_id]::text[] as agencies, coalesce(r.target_model_id, mr.model_id)::text as model
+  const rows = await db.execute<{ agencies: Array<string | null>; model: string | null; people: Array<string | null> }>(sql`
+    select array[r.agency_id, r.target_agency_id, ar.agency_id, ar.reviewer_agency_id, mr.reviewer_agency_id, pr.reviewer_agency_id, br.reviewer_agency_id]::text[] as agencies,
+      coalesce(r.target_model_id, mr.model_id)::text as model, array[r.target_photographer_id, r.target_brand_id]::text[] as people
     from review_evidence e
     left join review_appeals a on a.id = e.appeal_id
     left join review_disputes d on d.id = coalesce(e.dispute_id, a.dispute_id)
     left join agency_reviews ar on ar.id = coalesce(e.agency_review_id, d.agency_review_id)
     left join model_reviews mr on mr.id = coalesce(e.model_review_id, d.model_review_id)
+    left join photographer_reviews pr on pr.id = coalesce(e.photographer_review_id, d.photographer_review_id)
+    left join brand_reviews br on br.id = coalesce(e.brand_review_id, d.brand_review_id)
     left join professional_relationships r on r.id = e.relationship_id
     where e.file_id = ${fileId}
     union all
-    select array[b.agency_id]::text[], null from financial_evidence f join financial_reports p on p.id = f.report_id join booking_records b on b.id = p.booking_id where f.file_id = ${fileId}`);
-  return rows.some((row) => (actor.modelProfileId !== null && row.model === actor.modelProfileId) || row.agencies.some((id) => id !== null && actor.agencyIds.includes(id)));
+    select array[b.agency_id]::text[], null, array[]::text[] from financial_evidence f join financial_reports p on p.id = f.report_id join booking_records b on b.id = p.booking_id where f.file_id = ${fileId}`);
+  return rows.some((row) => (actor.modelProfileId !== null && row.model === actor.modelProfileId) || row.agencies.some((id) => id !== null && actor.agencyIds.includes(id)) || row.people.some((id) => id === actor.userId));
 }
 
 export async function readFile(db: Db, file: FileRow): Promise<Buffer> {

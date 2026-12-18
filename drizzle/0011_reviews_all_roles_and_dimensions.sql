@@ -1,14 +1,8 @@
-ALTER TYPE "public"."review_dimension" ADD VALUE 'transportation' BEFORE 'contract_transparency';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'attitude' BEFORE 'contractual_compliance';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'adaptability' BEFORE 'contractual_compliance';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'preparation' BEFORE 'contractual_compliance';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'respect';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'working_environment';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'creative_direction';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'image_quality';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'image_delivery';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'organisation';--> statement-breakpoint
-ALTER TYPE "public"."review_dimension" ADD VALUE 'working_conditions';--> statement-breakpoint
+ALTER TABLE "review_scores" DROP CONSTRAINT "review_score_dimension";--> statement-breakpoint
+ALTER TABLE "review_scores" ALTER COLUMN "dimension" TYPE text USING "dimension"::text;--> statement-breakpoint
+DROP TYPE "public"."review_dimension";--> statement-breakpoint
+CREATE TYPE "public"."review_dimension" AS ENUM('financial_transparency', 'payment_reliability', 'booking_opportunities', 'management', 'communication', 'accommodation', 'transportation', 'contract_transparency', 'overall_experience', 'professionalism', 'punctuality', 'reliability', 'work_ethic', 'attitude', 'adaptability', 'preparation', 'contractual_compliance', 'respect', 'working_environment', 'creative_direction', 'image_quality', 'image_delivery', 'organisation', 'working_conditions');--> statement-breakpoint
+ALTER TABLE "review_scores" ALTER COLUMN "dimension" TYPE "public"."review_dimension" USING "dimension"::"public"."review_dimension";--> statement-breakpoint
 CREATE TABLE "agency_review_answers" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"agency_review_id" uuid NOT NULL,
@@ -76,7 +70,6 @@ ALTER TABLE "professional_relationships" DROP CONSTRAINT "relationship_one_targe
 ALTER TABLE "review_disputes" DROP CONSTRAINT "dispute_one_review";--> statement-breakpoint
 ALTER TABLE "review_evidence" DROP CONSTRAINT "evidence_one_subject";--> statement-breakpoint
 ALTER TABLE "review_responses" DROP CONSTRAINT "response_one_review";--> statement-breakpoint
-ALTER TABLE "review_scores" DROP CONSTRAINT "review_score_dimension";--> statement-breakpoint
 ALTER TABLE "applications" ALTER COLUMN "role" SET DATA TYPE text;--> statement-breakpoint
 ALTER TABLE "user_roles" ALTER COLUMN "role" SET DATA TYPE text;--> statement-breakpoint
 ALTER TABLE "agency_reviews" ALTER COLUMN "reviewer_role" SET DATA TYPE text;--> statement-breakpoint

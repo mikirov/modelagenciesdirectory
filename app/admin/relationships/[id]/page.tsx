@@ -23,7 +23,7 @@ export default async function AdminRelationshipPage({ params }: { params: Promis
   const relationship = row.relationship;
   const [t, p, labels, format, options] = await Promise.all([
     getTranslations("admin.relationships"), getTranslations("platform.relationships"), getTranslations("labels"), dateFormat(actor),
-    relationshipFormOptions(db, { agencyId: relationship.agencyId, targetAgencyId: relationship.targetAgencyId, targetModelId: relationship.targetModelId }),
+    relationshipFormOptions(db, { agencyId: relationship.agencyId, targetAgencyId: relationship.targetAgencyId, targetModelId: relationship.targetModelId, targetPhotographerId: relationship.targetPhotographerId, targetBrandId: relationship.targetBrandId }),
   ]);
   const target = row.agencyName ?? row.modelName ?? "";
   const archived = relationship.archivedAt !== null;

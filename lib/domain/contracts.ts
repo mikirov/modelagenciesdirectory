@@ -95,12 +95,13 @@ async function createContract(db: Database, actor: Actor, input: z.output<typeof
 }
 
 async function updateContract(db: Database, actor: Actor, relationshipId: string, input: z.output<typeof detailsInput>) {
-  await db.transaction(async (tx) => {
+  return db.transaction(async (tx) => {
     const [relationship] = await tx.select().from(professionalRelationships).where(and(eq(professionalRelationships.id, relationshipId), eq(professionalRelationships.userId, actor.userId), isNull(professionalRelationships.archivedAt))).limit(1);
     if (!relationship || !relationship.targetAgencyId) throw new DomainError("not_found");
     await tx.insert(relationshipContracts).values({ relationshipId, ...contractValues(input) })
       .onConflictDoUpdate({ target: relationshipContracts.relationshipId, set: contractValues(input) });
     await audit(tx, { actorId: actor.userId, action: "contract.update", entityType: "relationship", entityId: relationshipId });
+    return { id: relationshipId };
   });
 }
 
@@ -110,7 +111,7 @@ export const contractOperations = [
     handler: ({ db, actor, input }) => createContract(db, actor, input),
   }),
   op({
-    method: "POST", path: "/relationships/:id/contract", tag: "Reviews", summary: "Save or update contract details for an agency relationship", auth: "user", output: dto.emptyDto, input: detailsInput,
+    method: "POST", path: "/relationships/:id/contract", tag: "Reviews", summary: "Save or update contract details for an agency relationship", auth: "user", output: dto.createdDto, input: detailsInput,
     handler: ({ db, actor, params, input }) => updateContract(db, actor, params.id!, input),
   }),
 ];

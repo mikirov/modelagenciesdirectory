@@ -107,7 +107,7 @@ const admin = {
     createIntro: "Create a professional relationship for a member. The record is audited with your reason.",
     subjectEmail: "Member account email", subjectEmailHelp: "The member must already have a confirmed account that holds the selected account type.",
     role: "Member account type", agencies: "Representing agency", agencyHelp: "Only when the member acted for an agency.",
-    targetType: "Target type", targetTypeAgency: "Agency", targetTypeModel: "Model", targetAgency: "Target agency", targetModel: "Target model",
+    targetType: "Target type", targetTypeAgency: "Agency", targetTypeModel: "Model", targetTypePhotographer: "Photographer", targetTypeBrand: "Brand or client", targetPhotographer: "Photographer", targetBrand: "Brand or client", targetAgency: "Target agency", targetModel: "Target model",
     startedOn: "Start date", endedOn: "End date", endedOnHelp: "Leave empty if it is still going on.",
     descriptionHelp: "What the member did with the target. Keep to facts.", status: "Status",
     reasonHelp: "Recorded in the audit log. Required for every edit; for information requests and rejections the member also sees it.",

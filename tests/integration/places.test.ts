@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 test("places count listings and examples separately, and country indexability ignores cities", async () => {
-  const add = (slug: string, city: string, values: object = {}) => db.insert(schema.agencyProfiles).values({ slug, name: slug, kind: "local", country: "BR", city, listed: true, ...values });
+  const add = (slug: string, city: string, values: object = {}) => db.insert(schema.agencyProfiles).values({ slug, name: slug, kind: "mother", country: "BR", city, listed: true, ...values });
   await add("one", "São Paulo");
   await add("two", "São Paulo");
   await add("three", "São Paulo");
@@ -54,10 +54,10 @@ test("sitemap lists visible directory tabs and indexable country pages, not city
   delete process.env.VERCEL_ENV;
 
   for (const [index, city] of ["São Paulo", "São Paulo", "São Paulo"].entries()) {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ slug: `sample-br-${index}`, name: `Sample BR ${index}`, country: "BR", city, synthetic: false }).where(eq(schema.agencyProfiles.id, agency.id));
   }
-  const smallCountry = await makeAgency("local");
+  const smallCountry = await makeAgency("mother");
   await db.update(schema.agencyProfiles).set({ slug: "sample-es", name: "Sample ES", country: "ES", city: "Madrid", synthetic: false }).where(eq(schema.agencyProfiles.id, smallCountry.id));
 
   const modelOwner = await makeUser({ roles: ["represented_model"] });

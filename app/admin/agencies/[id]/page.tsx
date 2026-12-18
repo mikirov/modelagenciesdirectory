@@ -54,7 +54,7 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
               sendEmpty={!isNew}
               fields={[
                 { name: "name", label: t("agencies.name"), required: true, maxLength: 120, defaultValue: agency?.name },
-                { name: "kind", label: t("agencies.kind"), type: "select", required: true, half: true, options: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })), defaultValue: agency?.kind },
+                { name: "kind", label: t("agencies.kind"), type: "select", required: true, half: true, options: (["mother", "local"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })), defaultValue: agency?.kind },
                 { name: "country", label: t("agencies.country"), type: "select", required: true, half: true, options: countryOptions(), defaultValue: agency?.country },
                 { name: "city", label: t("agencies.city"), required: true, half: true, maxLength: 80, defaultValue: agency?.city },
                 { name: "website", label: t("agencies.website"), type: "url", half: true, maxLength: 500, defaultValue: agency?.website ?? "" },

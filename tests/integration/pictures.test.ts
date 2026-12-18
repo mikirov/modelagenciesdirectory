@@ -84,7 +84,7 @@ describe("picture on approval", () => {
     const { id: photoId } = await call<{ id: string }>(photographer, "POST", "/applications", {
       role: "photographer", professionalName: "Synthetic Photographer", country: "BG", city: "Sofia", portfolioUrl: "https://photo.example.test",
       experience: "Synthetic experience for an automated test.", profileImage: [photoImage],
-      identityFiles: [await upload(photographer, "identity")], proofFiles: [await upload(photographer, "professional_proof")],
+      proofFiles: [await upload(photographer, "professional_proof")],
     });
     await approve(photoId);
     const [photoProfile] = await db.select().from(schema.photographerProfiles).where(eq(schema.photographerProfiles.userId, photographer));
@@ -107,7 +107,7 @@ describe("picture on approval", () => {
     const first = await makeUser();
     const logo = await uploadImage(first, "agency_logo");
     const { id } = await call<{ id: string }>(first, "POST", "/applications", {
-      role: "local_agency", agencyName: "New Agency", legalName: "New Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://new.example.test",
+      role: "mother_agency", agencyName: "New Agency", legalName: "New Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://new.example.test",
       contactEmail: "office@new.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.",
       businessFiles: [await upload(first, "business")], proofFiles: [await upload(first, "professional_proof")], logo: [logo],
     });
@@ -116,12 +116,12 @@ describe("picture on approval", () => {
     expect(agency!.logoFileId).toBe(logo);
 
     const existingLogo = await uploadImage(await makeUser(), "agency_logo");
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ logoFileId: existingLogo }).where(eq(schema.agencyProfiles.id, listing.id));
     const second = await makeUser();
     const secondLogo = await uploadImage(second, "agency_logo");
     const { id: claimed } = await call<{ id: string }>(second, "POST", "/applications", {
-      role: "local_agency", agencyName: listing.name, legalName: "Claimed Ltd", registrationNumber: "SYN-3", country: "IT", city: "Milan", website: "https://claim.example.test",
+      role: "mother_agency", agencyName: listing.name, legalName: "Claimed Ltd", registrationNumber: "SYN-3", country: "IT", city: "Milan", website: "https://claim.example.test",
       contactEmail: "office@claim.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
       businessFiles: [await upload(second, "business")], proofFiles: [await upload(second, "professional_proof")], logo: [secondLogo],
     });
@@ -243,12 +243,12 @@ describe("public profile images", () => {
   test("listed agency logos are public and unlisted logos are hidden", async () => {
     const settings = await loadSettings(db);
     const owner = await makeUser();
-    const listed = await makeAgency("local");
+    const listed = await makeAgency("mother");
     const listedLogo = await uploadImage(owner, "agency_logo");
     await db.update(schema.agencyProfiles).set({ logoFileId: listedLogo }).where(eq(schema.agencyProfiles.id, listed.id));
     expect((await openImage(db, null, settings, listedLogo))?.isPublic).toBe(true);
 
-    const unlisted = await makeAgency("local");
+    const unlisted = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, unlisted.id));
     const hiddenLogo = await uploadImage(owner, "agency_logo");
     await db.update(schema.agencyProfiles).set({ logoFileId: hiddenLogo }).where(eq(schema.agencyProfiles.id, unlisted.id));
@@ -257,7 +257,7 @@ describe("public profile images", () => {
 
   test("private and suspended model pictures are hidden, and visible minors are member-only", async () => {
     const settings = await loadSettings(db);
-    const member = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const member = await actorFor(await makeUser({ roles: ["mother_agency"] }));
 
     const privateOwner = await makeUser({ roles: ["represented_model"] });
     const privateImage = await uploadImage(privateOwner, "profile_image");
@@ -293,7 +293,7 @@ describe("public profile images", () => {
 
   test("private, suspended, revoked and roleless photographer and brand pictures are hidden", async () => {
     const settings = await loadSettings(db);
-    const member = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const member = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const expectHidden = async (image: string) => {
       expect(await openImage(db, null, settings, image)).toBeNull();
       expect(await openImage(db, member, settings, image)).toBeNull();

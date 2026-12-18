@@ -52,7 +52,7 @@ await db.transaction(async (tx) => {
 
   await person("admin", "Example Administrator", { staff: "super_admin" });
   const mother = await person("mother", "Example Booker", { role: "mother_agency" });
-  const local = await person("local", "Example Agency Owner", { role: "local_agency" });
+
   await person("freelance", "Example Freelancer", { role: "freelance_model" });
   await person("photographer", "Example Photographer", { role: "photographer" });
   await person("brand", "Example Brand Manager", { role: "brand_client" });
@@ -68,10 +68,10 @@ await db.transaction(async (tx) => {
     await tx.insert(schema.modelPrivate).values({ modelProfileId: profile!.id, dateOfBirth: "1999-05-05" });
   }
 
-  const places: Array<[city: string, country: string, kind: "mother" | "local", scores: number[]]> = [
-    ["Milan", "IT", "local", [5, 4, 5, 4]], ["Milan", "IT", "local", [3, 4, 2, 3]], ["Milan", "IT", "mother", []], ["Rome", "IT", "local", [4]],
-    ["Paris", "FR", "local", [4, 5, 4, 4, 5]], ["Paris", "FR", "mother", [5, 5, 4]], ["London", "GB", "local", [4, 3, 4]], ["Sofia", "BG", "mother", [5, 4, 4]],
-    ["Barcelona", "ES", "local", []], ["Hamburg", "DE", "local", [2, 3, 3]], ["Tokyo", "JP", "local", [4, 4, 5]], ["New York", "US", "local", []],
+  const places: Array<[city: string, country: string, kind: "mother", scores: number[]]> = [
+    ["Milan", "IT", "mother", []],
+    ["Paris", "FR", "mother", [4, 5, 4, 4, 5]], ["Paris", "FR", "mother", [5, 5, 4]], ["London", "GB", "mother", [4, 3, 4]], ["Sofia", "BG", "mother", [5, 4, 4]],
+    ["Barcelona", "ES", "mother", []], ["Hamburg", "DE", "mother", [2, 3, 3]], ["Tokyo", "JP", "mother", [4, 4, 5]], ["New York", "US", "mother", []],
   ];
   for (const [index, [city, country, kind, scores]] of places.entries()) {
     const claimed = index % 3 !== 2;
@@ -79,10 +79,9 @@ await db.transaction(async (tx) => {
       slug: `example-agency-${index + 1}`, name: `Example Agency ${index + 1}`, kind, country, city, listed: true, synthetic: true,
       description: `An invented agency in ${city}, here to show how a listing looks. It does not exist.`, markets: index % 2 ? ["fashion", "ecommerce", "commercial"] : ["fashion", "runway", "editorial"],
       claimedAt: claimed ? days(60) : null, businessVerifiedAt: claimed && index % 2 === 0 ? days(50) : null,
-      offersOnStay: kind === "local", offersDirectBooking: true, bookingModelVerifiedAt: claimed ? days(50) : null,
+      offersOnStay: false, offersDirectBooking: true, bookingModelVerifiedAt: claimed ? days(50) : null,
     }).returning();
     if (index === 2) await tx.insert(schema.agencyRepresentatives).values({ agencyId: agency!.id, userId: mother, position: "Booker" });
-    if (index === 0) await tx.insert(schema.agencyRepresentatives).values({ agencyId: agency!.id, userId: local, position: "Director" });
     for (const [position, base] of scores.entries()) {
       const reviewer = models[position]!;
       const [relationship] = await tx.insert(schema.professionalRelationships).values({
@@ -104,7 +103,7 @@ console.log(`
 Done: 12 agencies, 6 models and ${reviews} reviews, all marked as examples.
 
 Sign in with any of these and the password  ${password}
-  model@example.test  freelance@example.test  mother@example.test  local@example.test
+  model@example.test  freelance@example.test  mother@example.test
   photographer@example.test  brand@example.test
   admin@example.test  (turn on two-factor sign-in, then open /admin)
 

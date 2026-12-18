@@ -15,7 +15,6 @@ const facetLabels = {
   country: "country",
   city: "city",
   market: "market",
-  kind: "kind",
   booking: "booking",
   state: "state",
   reviewed: "reviewed",

@@ -47,7 +47,7 @@ export async function loadActor(
   // The youngest recorded age wins, so a second application cannot lift the safeguards.
   const births = [model[0]?.dateOfBirth, ...birth.map((row) => row.dateOfBirth)].filter((value): value is string => Boolean(value));
   const isMinor = births.some((value) => ageOn(value, today()) < ADULT_AGE);
-  const granted = roles.map((row) => row.role);
+  const granted = roles.map((row) => row.role).filter((role): role is Actor["roles"][number] => (Object.keys(ROLE_PRODUCT) as string[]).includes(role));
 
   return {
     userId: user.id,

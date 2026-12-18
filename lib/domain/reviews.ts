@@ -10,7 +10,7 @@ import {
 } from "@/lib/db/schema";
 import { authorizeReview, type Actor, type ReviewTarget } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, REVIEW_STATUSES, type ReviewStatus } from "./constants";
+import { ADULT_AGE, AGENCY_DIMENSIONS, MODEL_DIMENSIONS, REVIEW_STATUSES, type MemberRole, type ReviewStatus } from "./constants";
 import { contentFlags, hasContactDetails, mentionsAppearance, normalise } from "./content-check";
 import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
@@ -162,7 +162,7 @@ async function submitReview(db: Database, actor: Actor, settings: Settings, inpu
     if (row.archivedAt) throw new DomainError("wrong_state");
     target = { type, id: targetId, userId: row.userId };
   }
-  const role = authorizeReview(actor, target, relationship, settings);
+  const role = authorizeReview(actor, target, { ...relationship, role: relationship.role as MemberRole }, settings);
   const scores = scoresFor(type, input.scores);
   const flags = [...checkText(type, input.title, input.body), ...(await abuseFlags(db, actor, type, targetId, input.body))];
   const waits = await needsGuardian(db, actor, "reviews");

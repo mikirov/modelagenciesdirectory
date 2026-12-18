@@ -42,11 +42,11 @@ test("admin creates, edits, archives and restores a relationship with evidence",
   await grantRole(subjectEmail, "represented_model");
   const [subject] = await sql<{ id: string }[]>`select id from users where email = ${subjectEmail}`;
   const [adminUser] = await sql<{ id: string }[]>`select id from users where email = ${adminEmail}`;
-  const agency = await sampleAgency("local", `Relationship Agency ${suffix()}`);
-  const representing = await sampleAgency("local", `Representing Agency ${suffix()}`);
+  const agency = await sampleAgency("mother", `Relationship Agency ${suffix()}`);
+  const representing = await sampleAgency("mother", `Representing Agency ${suffix()}`);
   const archivedAgencyName = `Archived Target Agency ${suffix()}`;
   await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic, archived_at)
-    values (${`archived-${suffix()}`}, ${archivedAgencyName}, 'local', 'IT', 'Milan', true, true, now())`;
+    values (${`archived-${suffix()}`}, ${archivedAgencyName}, 'mother', 'IT', 'Milan', true, true, now())`;
 
   await admin.goto("/admin/relationships");
   await expect(admin.getByRole("heading", { level: 1, name: "Relationships and campaigns" })).toBeVisible();
@@ -238,10 +238,10 @@ test("existing relationship queue decisions verify, ask and reject while guardia
   test.setTimeout(180_000);
   const { page: admin } = await staffPage(browser);
   const subject = await person("queue-subject", "represented_model");
-  const askAgency = await sampleAgency("local", `Ask Evidence Agency ${suffix()}`);
-  const rejectAgency = await sampleAgency("local", `Reject Agency ${suffix()}`);
-  const verifyAgency = await sampleAgency("local", `Verify Agency ${suffix()}`);
-  const guardianAgency = await sampleAgency("local", `Guardian Agency ${suffix()}`);
+  const askAgency = await sampleAgency("mother", `Ask Evidence Agency ${suffix()}`);
+  const rejectAgency = await sampleAgency("mother", `Reject Agency ${suffix()}`);
+  const verifyAgency = await sampleAgency("mother", `Verify Agency ${suffix()}`);
+  const guardianAgency = await sampleAgency("mother", `Guardian Agency ${suffix()}`);
   const askId = await seedRelationship(subject.id, askAgency.id);
   const rejectId = await seedRelationship(subject.id, rejectAgency.id);
   const verifyId = await seedRelationship(subject.id, verifyAgency.id);
@@ -295,7 +295,7 @@ test("relationships staff cannot manage a relationship they are part of", async 
   test.setTimeout(120_000);
   const { page: admin, email: adminEmail } = await staffPage(browser);
   await grantRole(adminEmail, "represented_model");
-  const agency = await sampleAgency("local", `Conflict Agency ${suffix()}`);
+  const agency = await sampleAgency("mother", `Conflict Agency ${suffix()}`);
   const [adminUser] = await sql<{ id: string }[]>`select id from users where email = ${adminEmail}`;
 
   await admin.goto(`/admin/relationships/new?subjectId=${adminUser!.id}`);
@@ -331,7 +331,7 @@ test("admin relationship pages are accessible and fit a phone", async ({ browser
   test.setTimeout(180_000);
   const { page: staff } = await staffPage(browser);
   const subject = await person("phone-relationship-subject", "represented_model");
-  const agency = await sampleAgency("local", `Phone Relationship Agency ${suffix()}`);
+  const agency = await sampleAgency("mother", `Phone Relationship Agency ${suffix()}`);
   const activeId = await seedRelationship(subject.id, agency.id, { status: "verified" });
   const archivedId = await seedRelationship(subject.id, agency.id, { status: "pending", archived: true });
 

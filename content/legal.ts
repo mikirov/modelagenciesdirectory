@@ -386,9 +386,8 @@ Reviews on MAD. can affect someone’s work. These rules decide who may write on
 ## Who may review whom
 
 | Account | May review |
-| Represented model | Mother agencies and local agencies |
-| Mother agency | Local agencies and models |
-| Local agency | Models |
+| Represented model | Mother agencies |
+| Mother agency | Models |
 | Photographer, brand or client | Models |
 | Freelance model | Nobody |
 

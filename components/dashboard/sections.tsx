@@ -212,7 +212,7 @@ export const SECTIONS: Record<Exclude<Section, "steps">, (props: Props) => Promi
 export async function Progress({ actor }: { actor: Actor }) {
   const rows = await getDb().select().from(schema.applications).where(eq(schema.applications.userId, actor.userId)).orderBy(desc(schema.applications.updatedAt));
   const [t, labels, format] = await Promise.all([getTranslations("member.home.progress"), getTranslations("labels"), dateFormat(actor)]);
-  return rows.filter((row) => !actor.roles.includes(row.role)).map((row) => {
+  return rows.filter((row) => !(actor.roles as readonly string[]).includes(row.role)).map((row) => {
     const edit = row.status === "draft" ? t("continue") : row.status === "info_requested" ? t("respond") : ["rejected", "withdrawn"].includes(row.status) ? t("reapply") : null;
     return (
       <Panel key={row.id} title={labels(`role.${row.role}`)} actions={<Badge tone={toneOf(row.status)}>{labels(`application.${row.status}`)}</Badge>}>

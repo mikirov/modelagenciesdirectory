@@ -33,8 +33,8 @@ const input = z.object({
 
 type TargetType = "agency" | "model";
 const RELATIONSHIP_DIRECTIONS: Record<TargetType, readonly MemberRole[]> = {
-  agency: ["represented_model", "mother_agency"],
-  model: ["mother_agency", "local_agency", "photographer", "brand_client"],
+  agency: ["represented_model"],
+  model: ["mother_agency", "photographer", "brand_client"],
 };
 const ADMIN_RELATIONSHIP_STATUSES = ["pending", "info_requested", "verified", "rejected"] as const;
 const OPEN_RELATIONSHIP_STATUSES = ["awaiting_guardian", "pending", "info_requested"] as const;
@@ -187,7 +187,7 @@ async function createRelationship(db: Database, actor: Actor, settings: Settings
     await lockUser(tx, actor.userId);
     if (await duplicateExists(tx, actor.userId, values.agencyId ?? null, values.modelId ?? null)) throw new DomainError("already_exists");
     const [row] = await tx.insert(professionalRelationships).values({
-      userId: actor.userId, role, agencyId: role === "mother_agency" || role === "local_agency" ? (actor.agencyIds[0] ?? null) : null,
+      userId: actor.userId, role, agencyId: role === "mother_agency" ? (actor.agencyIds[0] ?? null) : null,
       targetAgencyId: values.agencyId ?? null, targetModelId: values.modelId ?? null, kind: values.kind, startedOn: values.startedOn, endedOn: values.endedOn, description: values.description,
       status: waits ? "awaiting_guardian" : "pending",
     }).returning();
@@ -253,7 +253,7 @@ export async function updateAdminRelationship(db: Database, actor: Actor, id: st
       nextUserId = resolved.user.id;
       subjectField = resolved.field;
     }
-    const nextRole = values.role ?? current.role;
+    const nextRole = values.role ?? (current.role as MemberRole);
     if (hasSubject || values.role !== undefined) await assertSubjectRole(tx, nextUserId, nextRole, subjectField ?? "role");
 
     const targetProvided = values.targetAgencyId !== undefined || values.targetModelId !== undefined;

@@ -30,7 +30,7 @@ async function rememberSetting(key: string) {
   writeFileSync(SETTINGS_BACKUP, JSON.stringify({ ...backup, [key]: row ? { value: row.value } : null }));
 }
 
-export async function sampleAgency(kind: "local" | "mother" = "local", name = `${onStaging ? "Staging E2E Agency" : "Sample Agency"} ${randomUUID().slice(0, 6)}`) {
+export async function sampleAgency(kind: "mother" = "mother", name = `${onStaging ? "Staging E2E Agency" : "Sample Agency"} ${randomUUID().slice(0, 6)}`) {
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
   const [row] = await sql`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic)
     values (${slug}, ${name}, ${kind}, 'IT', 'Milan', 'Synthetic listing used by automated tests.', '{runway,editorial}', true, true) returning id, slug, name`;

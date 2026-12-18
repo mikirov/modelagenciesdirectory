@@ -43,7 +43,7 @@ beforeEach(reset);
 describe("agency directory", () => {
   test("public API returns only summary fields, supports name, country and page, and hides unlisted agencies", async () => {
     const logo = await uploadImage(await makeUser(), "agency_logo");
-    const listed = await makeAgency("local");
+    const listed = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({
       name: "Public Agency", kind: "mother", country: "IT", city: "SECRET-CITY", description: "SECRET-DESCRIPTION", markets: ["runway"],
       website: "https://secret.example.test", instagram: "https://instagram.example.test/secret", logoFileId: logo,
@@ -51,9 +51,9 @@ describe("agency directory", () => {
       offersOnStay: true, offersDirectBooking: true, bookingModelVerifiedAt: new Date(),
     }).where(eq(schema.agencyProfiles.id, listed.id));
     await db.insert(schema.agencyPrivate).values({ agencyId: listed.id, legalName: "SECRET-LEGAL", registrationNumber: "SECRET-REG", contactEmail: "secret@example.test" });
-    const other = await makeAgency("local");
+    const other = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ name: "Other Agency", country: "FR" }).where(eq(schema.agencyProfiles.id, other.id));
-    const hidden = await makeAgency("local");
+    const hidden = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, hidden.id));
 
     const all = await search();
@@ -82,7 +82,7 @@ describe("agency directory", () => {
   });
 
   test("only published and disputed reviews count", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     await addReviews(agency.id, [4, 4]);
     await addReviews(agency.id, [4], "disputed");
     for (const status of ["submitted", "rejected", "removed", "restricted"] as const) await addReviews(agency.id, [1], status);
@@ -91,21 +91,21 @@ describe("agency directory", () => {
   });
 
   test("sorting by reputation puts agencies without enough reviews last, and paying changes nothing", async () => {
-    const [low, few, high] = [await makeAgency("local"), await makeAgency("local"), await makeAgency("local")];
+    const [low, few, high] = [await makeAgency("mother"), await makeAgency("mother"), await makeAgency("mother")];
     await addReviews(low.id, [2, 2, 2]);
     await addReviews(few.id, [5]);
     await addReviews(high.id, [5, 4, 5]);
     const order = async (sort: string) => (await richSearch({ sort })).rows.map((row) => row.id);
     const before = [await order("reputation"), await order("name")];
     expect(before[0]).toEqual([high.id, low.id, few.id]);
-    const owner = await makeUser({ roles: ["local_agency"], paid: true });
+    const owner = await makeUser({ roles: ["mother_agency"], paid: true });
     await db.insert(schema.agencyRepresentatives).values({ agencyId: low.id, userId: owner });
     expect([await order("reputation"), await order("name")]).toEqual(before);
   });
 
   test("booking arrangements are hidden until checked, and changing them starts a new check", async () => {
-    const owner = await makeUser({ roles: ["local_agency"] });
-    const agency = await makeAgency("local", owner);
+    const owner = await makeUser({ roles: ["mother_agency"] });
+    const agency = await makeAgency("mother", owner);
     const update = (overrides = {}) => call(owner, "PATCH", `/agencies/${agency.id}`, { description: "Synthetic agency description.", markets: ["runway"], website: "https://agency.example.test", offersOnStay: true, ...overrides });
     const settings = await loadSettings(db);
     await update();
@@ -122,15 +122,15 @@ describe("agency directory", () => {
   });
 
   test("only a verified representative can change a profile", async () => {
-    const agency = await makeAgency("local", await makeUser({ roles: ["local_agency"] }));
+    const agency = await makeAgency("mother", await makeUser({ roles: ["mother_agency"] }));
     const body = { description: "Synthetic agency description.", markets: ["runway"], website: "https://agency.example.test" };
-    expect(await outcome(call(await makeUser({ roles: ["local_agency"] }), "PATCH", `/agencies/${agency.id}`, body))).toBe("not_found");
+    expect(await outcome(call(await makeUser({ roles: ["mother_agency"] }), "PATCH", `/agencies/${agency.id}`, body))).toBe("not_found");
     expect(await outcome(call(await makeUser({ roles: ["represented_model"] }), "PATCH", `/agencies/${agency.id}`, body))).toBe("role_not_allowed");
   });
 
   test("claiming needs approval but no payment, and is decided once by claims staff", async () => {
-    const owner = await makeUser({ roles: ["local_agency"], paid: false });
-    const agency = await makeAgency("local");
+    const owner = await makeUser({ roles: ["mother_agency"], paid: false });
+    const agency = await makeAgency("mother");
     const claim = { position: "Director", statement: "I am the registered director of this agency.", files: [await upload(owner, "claim")] };
     const { id } = await call<{ id: string }>(owner, "POST", `/agencies/${agency.id}/claims`, claim);
     expect(await outcome(call(owner, "POST", `/agencies/${agency.id}/claims`, claim))).toBe("already_exists");
@@ -139,13 +139,11 @@ describe("agency directory", () => {
     expect(await outcome(call(staff, "POST", `/admin/claims/${id}/decide`, { approve: false }))).toBe("invalid:reason=required");
     await call(staff, "POST", `/admin/claims/${id}/decide`, { approve: true });
     expect(await outcome(call(staff, "POST", `/admin/claims/${id}/decide`, { approve: true }))).toBe("wrong_state");
-    const mother = await makeUser({ roles: ["mother_agency"] });
-    expect(await outcome(call(mother, "POST", `/agencies/${(await makeAgency("local")).id}/claims`, { ...claim, files: [await upload(mother, "claim")] }))).toBe("role_not_allowed");
   });
 
   test("a pending claim cannot be approved for an archived listing", async () => {
-    const owner = await makeUser({ roles: ["local_agency"], paid: false });
-    const agency = await makeAgency("local");
+    const owner = await makeUser({ roles: ["mother_agency"], paid: false });
+    const agency = await makeAgency("mother");
     const claim = { position: "Director", statement: "I am the registered director of this agency.", files: [await upload(owner, "claim")] };
     const { id } = await call<{ id: string }>(owner, "POST", `/agencies/${agency.id}/claims`, claim);
     const staff = await makeUser({ staff: ["verification_reviewer"] });
@@ -160,7 +158,7 @@ describe("agency directory", () => {
   });
 
   test("search text with wildcards is treated as plain text", async () => {
-    await makeAgency("local");
+    await makeAgency("mother");
     expect((await search({ q: "%" })).total).toBe(0);
     expect((await search({ q: "sample" })).total).toBe(1);
   });
@@ -175,7 +173,7 @@ describe("model profiles", () => {
     const visible = await makeModel(await makeUser({ roles: ["represented_model"] }), "1999-09-09");
     const hidden = await makeModel(await makeUser({ roles: ["represented_model"] }));
     await db.update(schema.modelProfiles).set({ visibility: "private" }).where(eq(schema.modelProfiles.id, hidden.id));
-    const agency = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const agency = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const result = await searchModels(db, agency, settings, { page: 1 });
     expect(result.rows.map((row) => row.id)).toEqual([visible.id]);
     expect(result.rows[0]!.city).toBeNull();
@@ -188,7 +186,7 @@ describe("model profiles", () => {
 
   test("the city filter never matches a model who hides their city", async () => {
     const settings = await loadSettings(db);
-    const viewer = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const viewer = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const hidden = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const shown = await makeModel(await makeUser({ roles: ["represented_model"] }));
     await db.update(schema.modelProfiles).set({ showCity: true }).where(eq(schema.modelProfiles.id, shown.id));
@@ -199,7 +197,7 @@ describe("model profiles", () => {
 
   test("verified work ignores pending campaigns", async () => {
     const settings = await loadSettings(db);
-    const viewer = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const viewer = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const verified = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const pending = await makeModel(await makeUser({ roles: ["represented_model"] }));
     await addCampaign(verified.id, "verified");
@@ -213,7 +211,7 @@ describe("model profiles", () => {
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const _other = await makeModel(await makeUser({ roles: ["represented_model"] }));
     await addModelReviews(model.id, [5, 5, 5]);
-    const viewer = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const viewer = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     await setSetting("visibility.model_reviews", "subject_only");
     const closed = await loadSettings(db);
     expect(modelReviewsVisible(closed)).toBe(false);

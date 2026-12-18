@@ -40,7 +40,7 @@ async function fillRepresentedForm(page: Page, options: {
   source: "existing" | "new";
   agencyId?: string;
   agencyName?: string;
-  agencyKind?: "local" | "mother";
+  agencyKind?: "mother";
   agencyCountry?: string;
   agencyCity?: string;
   website?: string;
@@ -60,7 +60,6 @@ async function fillRepresentedForm(page: Page, options: {
   } else {
     await page.getByRole("radio", { name: "My agency is not listed yet" }).check();
     await page.getByLabel("Agency name").fill(options.agencyName!);
-    await page.getByLabel("Agency type").selectOption(options.agencyKind ?? "local");
     await page.getByLabel("Country of your agency").selectOption(options.agencyCountry ?? "IT");
     await page.getByLabel("City of your agency").fill(options.agencyCity ?? "Milan");
     if (options.website) await page.getByLabel("Agency website").fill(options.website);
@@ -71,8 +70,6 @@ async function fillRepresentedForm(page: Page, options: {
     }
   }
   await page.getByLabel("Represented since").fill("2024-01-15");
-  await page.getByLabel("Proof of identity").setInputFiles(pdf("identity.pdf"));
-  await expect(page.getByText("identity.pdf").first()).toBeVisible();
   await page.getByLabel("Proof of representation").setInputFiles(pdf("contract.pdf"));
   await expect(page.getByText("contract.pdf").first()).toBeVisible();
 }
@@ -102,14 +99,14 @@ async function seedInviteFixture(state: "valid" | "expired" | "used" | "archived
   await sql`insert into users (id, name, email, email_verified) values (${ownerId}, 'Synthetic Invite Owner', ${`${ownerId}@example.test`}, true)`;
   const name = `Invite Fixture Agency ${suffix()}`;
   const [agency] = await sql<{ id: string; slug: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, claimable, claimed_at, archived_at)
-    values (${`invite-fixture-${suffix()}`}, ${name}, 'local', 'IT', 'Milan', 'Synthetic invite fixture agency.', '{runway,editorial}', true, true, true,
+    values (${`invite-fixture-${suffix()}`}, ${name}, 'mother', 'IT', 'Milan', 'Synthetic invite fixture agency.', '{runway,editorial}', true, true, true,
       ${state === "claimed" ? new Date() : null}, ${state === "archived" ? new Date() : null})
     returning id, slug`;
   const token = `${randomUUID().replace(/-/g, "")}${randomUUID().replace(/-/g, "")}`;
   const [application] = await sql<{ id: string }[]>`insert into applications (user_id, role, status, answers)
     values (${ownerId}, 'represented_model', 'submitted', ${sql.json({
       motherAgencySource: "new", createdAgencyId: agency!.id, motherAgencyName: name, newAgencyName: name,
-      newAgencyKind: "local", newAgencyCountry: "IT", newAgencyCity: "Milan",
+      newAgencyKind: "mother", newAgencyCountry: "IT", newAgencyCity: "Milan",
     })})
     returning id`;
   await sql`insert into agency_invites (application_id, agency_id, token_hash, expires_at, used_at, used_by)
@@ -166,7 +163,7 @@ test("represented model creating a new agency can generate, copy and replace the
   const agencyName = `New Listed Agency ${suffix()}`;
   await register(page, email, name, "/app/apply/represented_model");
   await fillRepresentedForm(page, {
-    source: "new", agencyName, agencyKind: "local", agencyCity: "Rome",
+    source: "new", agencyName, agencyKind: "mother", agencyCity: "Rome",
     website: "https://new-agency.example.test", instagram: "https://instagram.example.test/new-agency", logo: true,
   });
   await page.getByRole("button", { name: "Submit application" }).click();
@@ -181,7 +178,7 @@ test("represented model creating a new agency can generate, copy and replace the
   }[]>`select id, slug, kind, listed, claimed_at, archived_at, claimable, logo_file_id, website, instagram, city
     from agency_profiles where id = ${application!.answers.createdAgencyId as string}`;
   expect(agency).toMatchObject({
-    kind: "local", listed: true, claimed_at: null, archived_at: null, claimable: true, city: "Rome",
+    kind: "mother", listed: true, claimed_at: null, archived_at: null, claimable: true, city: "Rome",
     website: "https://new-agency.example.test", instagram: "https://instagram.example.test/new-agency",
   });
   expect(agency!.logo_file_id).not.toBeNull();
@@ -238,7 +235,7 @@ test("represented model editing an info-requested application is not offered the
   const name = `Represented Own ${suffix()}`;
   const agencyName = `Own Choice Agency ${suffix()}`;
   await register(page, email, name, "/app/apply/represented_model");
-  await fillRepresentedForm(page, { source: "new", agencyName, agencyKind: "local", agencyCity: "Rome" });
+  await fillRepresentedForm(page, { source: "new", agencyName, agencyKind: "mother", agencyCity: "Rome" });
   await page.getByRole("button", { name: "Submit application" }).click();
   await expect(page).toHaveURL(/\/app\/application/);
 
@@ -271,7 +268,7 @@ test("agency invite: signed-out handoff, claim with position and evidence, admin
   const applicant = await (await newVisitor(browser)).newPage();
   const agencyName = `Invite Claim Agency ${suffix()}`;
   await register(applicant, applicantEmail, `Invite Applicant ${suffix()}`, "/app/apply/represented_model");
-  await fillRepresentedForm(applicant, { source: "new", agencyName, agencyKind: "local", agencyCity: "Florence" });
+  await fillRepresentedForm(applicant, { source: "new", agencyName, agencyKind: "mother", agencyCity: "Florence" });
   await applicant.getByRole("button", { name: "Submit application" }).click();
   await expect(applicant).toHaveURL(/\/app\/application/);
   await applicant.getByRole("button", { name: "Generate invite link" }).click();
@@ -296,7 +293,7 @@ test("agency invite: signed-out handoff, claim with position and evidence, admin
   const visitor = await (await newVisitor(browser)).newPage();
   await visitor.goto(invitePath);
   await expect(visitor.getByRole("heading", { level: 1, name: `Claim ${agencyName}` })).toBeVisible();
-  await expect(visitor.getByText("Local agency", { exact: true })).toBeVisible();
+  await expect(visitor.getByText("Mother agency", { exact: true })).toBeVisible();
   await expect(visitor.getByText("Florence, Italy", { exact: true })).toBeVisible();
   const signInLink = visitor.getByRole("link", { name: "Sign in", exact: true });
   await expect(signInLink).toHaveAttribute("href", `/auth?next=${encodeURIComponent(invitePath)}`);
@@ -311,6 +308,7 @@ test("agency invite: signed-out handoff, claim with position and evidence, admin
   await signInLink.click();
   await expect(visitor).toHaveURL((url) => url.pathname === "/auth" && url.searchParams.get("next") === invitePath);
   await visitor.getByLabel("Email address").fill(claimantEmail);
+  await visitor.getByRole("button", { name: "Continue", exact: true }).click();
   await visitor.getByLabel("Password").fill(PASSWORD);
   await visitor.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(visitor).toHaveURL((url) => url.pathname === invitePath);
@@ -364,7 +362,7 @@ test("agency invite: signed-out handoff, claim with position and evidence, admin
 
   const [claimant] = await sql<{ id: string }[]>`select id from users where email = ${claimantEmail}`;
   const roles = await sql<{ role: string }[]>`select role from user_roles where user_id = ${claimant!.id} and revoked_at is null`;
-  expect(roles.map((row) => row.role)).toContain("local_agency");
+  expect(roles.map((row) => row.role)).toContain("mother_agency");
   const [representative] = await sql<{ position: string | null; revoked_at: Date | null }[]>`
     select position, revoked_at from agency_representatives where agency_id = ${agency!.id} and user_id = ${claimant!.id}`;
   expect(representative).toMatchObject({ position: "Director", revoked_at: null });
@@ -423,11 +421,8 @@ test("legacy represented-model drafts stay editable and legacy-only payloads sti
   await expect(page.getByLabel("Agency name")).toHaveValue(agencyName);
   await expect(page.getByLabel("Country of your agency")).toHaveValue("BG");
   await expect(page.getByLabel("Professional name")).toHaveValue("Legacy Draft Model");
-  await page.getByLabel("Agency type").selectOption("mother");
   await page.getByLabel("City of your agency").fill("Sofia");
   await page.getByLabel("Represented since").fill("2024-01-15");
-  await page.getByLabel("Proof of identity").setInputFiles(pdf("identity.pdf"));
-  await expect(page.getByText("identity.pdf").first()).toBeVisible();
   await page.getByLabel("Proof of representation").setInputFiles(pdf("contract.pdf"));
   await expect(page.getByText("contract.pdf").first()).toBeVisible();
   await page.getByRole("button", { name: "Submit application" }).click();
@@ -446,7 +441,7 @@ test("legacy represented-model drafts stay editable and legacy-only payloads sti
       const response = await fetch("/api/v1/files", { method: "POST", body: form });
       return (await response.json()).data.id as string;
     };
-    return { identity: await make("identity", "identity.pdf"), proof: await make("professional_proof", "contract.pdf") };
+    return { proof: await make("professional_proof", "contract.pdf") };
   });
   const submit = await legacyPage.evaluate(async ({ files }) => {
     const response = await fetch("/api/v1/applications", {
@@ -455,7 +450,7 @@ test("legacy represented-model drafts stay editable and legacy-only payloads sti
         role: "represented_model", professionalName: "Legacy API Model", dateOfBirth: "1999-05-05", country: "BG", city: "Sofia",
         portfolioUrl: "https://portfolio.example.test", experience: "Synthetic legacy API experience.",
         motherAgencyName: "Legacy API Agency", motherAgencyCountry: "BG", representedSince: "2024-01-15",
-        identityFiles: [files.identity], proofFiles: [files.proof],
+        proofFiles: [files.proof],
       }),
     });
     return { status: response.status, payload: await response.json() };
@@ -485,11 +480,11 @@ test("represented-model form, invite panel and public invite page are accessible
   const [user] = await sql<{ id: string }[]>`select id from users where email = ${email}`;
   const agencyName = `Phone Invite Agency ${suffix()}`;
   const [agency] = await sql<{ id: string; slug: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, claimable)
-    values (${`phone-invite-${suffix()}`}, ${agencyName}, 'local', 'IT', 'Milan', '', '{runway}', true, true, true) returning id, slug`;
+    values (${`phone-invite-${suffix()}`}, ${agencyName}, 'mother', 'IT', 'Milan', '', '{runway}', true, true, true) returning id, slug`;
   const [application] = await sql<{ id: string }[]>`insert into applications (user_id, role, status, submitted_at, answers)
     values (${user!.id}, 'represented_model', 'submitted', now(), ${sql.json({
       motherAgencySource: "new", createdAgencyId: agency!.id, motherAgencyName: agencyName, newAgencyName: agencyName,
-      newAgencyKind: "local", newAgencyCountry: "IT", newAgencyCity: "Milan",
+      newAgencyKind: "mother", newAgencyCountry: "IT", newAgencyCity: "Milan",
     })}) returning id`;
   const token = `${randomUUID().replace(/-/g, "")}${randomUUID().replace(/-/g, "")}`;
   await sql`insert into agency_invites (application_id, agency_id, token_hash, expires_at)

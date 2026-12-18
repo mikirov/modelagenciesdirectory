@@ -35,7 +35,6 @@ export async function MembershipCard({
           <p className="figures heading text-[1.75rem]">{price === null ? "" : price === 0 ? t("free") : t("price", { price: formatPrice(price) })}</p>
           <p className="mt-5 font-semibold">{t("includes")}</p>
           <ul className="mt-2 space-y-1.5">{features.map((feature) => <li key={feature} className="border-l-2 border-gold pl-3">{feature}</li>)}</ul>
-          {role === "local_agency" ? <p className="mt-5 text-sm text-soft">{t("agencyFree")}</p> : null}
         </div>
         <div className="space-y-5">
           {price === null ? <Notice>{t("unconfirmed")}</Notice> : null}

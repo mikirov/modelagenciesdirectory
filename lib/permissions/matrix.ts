@@ -21,40 +21,40 @@ export type Rule = "yes" | "no" | "relationship" | "approved" | { setting: Setti
 
 export const MATRIX: Record<Capability, Record<MemberRole, Rule>> = {
   browse_directory: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   read_agency_reviews: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   save_and_compare: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes",
     photographer: { setting: "entitlements.photographer.browse" }, brand_client: { setting: "entitlements.brand_client.browse" },
   },
   browse_models: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   browse_photographers: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   browse_brands: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes", photographer: "yes", brand_client: "yes",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "yes", brand_client: "yes",
   },
   review_agency: {
-    freelance_model: "no", represented_model: "relationship", mother_agency: "relationship", local_agency: "no", photographer: "no", brand_client: "no",
+    freelance_model: "no", represented_model: "relationship", mother_agency: "no", photographer: "no", brand_client: "no",
   },
   review_model: {
-    freelance_model: "no", represented_model: "no", mother_agency: "relationship", local_agency: "relationship", photographer: "relationship", brand_client: "relationship",
+    freelance_model: "no", represented_model: "no", mother_agency: "relationship", photographer: "relationship", brand_client: "relationship",
   },
   submit_report: {
     freelance_model: "no", represented_model: "yes",
-    mother_agency: { setting: "entitlements.mother_agency.reports" }, local_agency: { setting: "entitlements.local_agency.reports" },
+    mother_agency: { setting: "entitlements.mother_agency.reports" },
     photographer: "no", brand_client: "no",
   },
   view_insights: {
-    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", local_agency: "yes", photographer: "no", brand_client: "no",
+    freelance_model: "yes", represented_model: "yes", mother_agency: "yes", photographer: "no", brand_client: "no",
   },
   // Claiming is free: payment must never be needed to correct a basic listing.
   claim_agency: {
-    freelance_model: "no", represented_model: "no", mother_agency: "approved", local_agency: "approved", photographer: "no", brand_client: "no",
+    freelance_model: "no", represented_model: "no", mother_agency: "approved", photographer: "no", brand_client: "no",
   },
 };

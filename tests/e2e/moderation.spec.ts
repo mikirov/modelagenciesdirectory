@@ -4,7 +4,7 @@ import { grantStaff, pdf, sampleAgency, setSetting, sql } from "./fixtures";
 import { newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 
 /** Approval and payment have their own tests, so these members start with both. */
-async function makeMember(page: Page, email: string, role: "represented_model" | "local_agency") {
+async function makeMember(page: Page, email: string, role: "represented_model" | "mother_agency") {
   await register(page, email, "Synthetic Member");
   await sql`insert into user_roles (user_id, role, granted_by) select id, ${role}, 'browser test' from users where email = ${email}`;
   if (role === "represented_model") await sql`insert into memberships (user_id, product, status) select id, 'represented_model', 'active' from users where email = ${email}`;
@@ -21,14 +21,14 @@ async function decide(page: Page, button: string, fill?: (dialog: ReturnType<Pag
 
 test("a review goes from evidence to publication, then through a dispute", async ({ browser }) => {
   test.setTimeout(180_000);
-  const agency = await sampleAgency("local");
+  const agency = await sampleAgency("mother");
   const title = `Synthetic review ${randomUUID().slice(0, 6)}`;
   await setSetting("visibility.public_agency_reviews", "full");
 
   const [model, owner, staff, visitor] = await Promise.all([1, 2, 3, 4].map(async () => (await newVisitor(browser)).newPage())) as [Page, Page, Page, Page];
   await makeMember(model, newEmail("model"), "represented_model");
   const ownerEmail = newEmail("owner");
-  await makeMember(owner, ownerEmail, "local_agency");
+  await makeMember(owner, ownerEmail, "mother_agency");
   await sql`insert into agency_representatives (agency_id, user_id) select ${agency.id}, id from users where email = ${ownerEmail}`;
   const staffEmail = newEmail("staff");
   await register(staff, staffEmail, "Synthetic Reviewer");

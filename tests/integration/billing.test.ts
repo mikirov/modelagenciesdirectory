@@ -77,8 +77,8 @@ describe("checkout", () => {
     expect(await outcome(call(await makeUser({ roles: ["freelance_model"], paid: false }), "POST", "/billing/checkout", { product: "freelance_model" }))).toBe("price_unconfirmed");
   });
   test("opening checkout, or coming back from it, gives no access", async () => {
-    const user = await makeUser({ roles: ["local_agency"], paid: false });
-    const { url } = await call<{ url: string }>(user, "POST", "/billing/checkout", { product: "verified_agency" });
+    const user = await makeUser({ roles: ["mother_agency"], paid: false });
+    const { url } = await call<{ url: string }>(user, "POST", "/billing/checkout", { product: "mother_agency" });
     expect(url).toContain("/pay/");
     expect(await statusOf(user)).toBe("pending");
     expect((await actorFor(user)).activeRoles).toEqual([]);

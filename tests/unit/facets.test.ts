@@ -5,7 +5,7 @@ import { activeFacets, agencyFacetKeys, facetSpec, facetValue, modelFacetKeys, p
 import { readFilter } from "@/lib/ui/filter";
 
 const model = "represented_model" as const;
-const agency = "local_agency" as const;
+const agency = "mother_agency" as const;
 const photographer = "photographer" as const;
 const brand = "brand_client" as const;
 

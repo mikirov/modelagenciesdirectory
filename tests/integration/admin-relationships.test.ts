@@ -43,7 +43,7 @@ async function addAgencyReview(relationshipId: string, reviewerId: string, agenc
 describe("creating relationships as an administrator", () => {
   test("creates agency and model target relationships for members holding the role, with optional evidence, audit and notification", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const fileId = await upload(verifier, "relationship");
     const { id } = await createAs(verifier, relationBody({
       subjectEmail: await emailOf(subject), targetAgencyId: agency.id, status: "verified", files: [fileId],
@@ -64,7 +64,7 @@ describe("creating relationships as an administrator", () => {
     const modelOwner = await makeUser({ roles: ["represented_model"] });
     const model = await makeModel(modelOwner);
     const photographer = await makeUser({ roles: ["photographer"] });
-    const representing = await makeAgency("local");
+    const representing = await makeAgency("mother");
     const second = await createAs(verifier, relationBody({
       subjectId: photographer, role: "photographer", agencyId: representing.id, targetModelId: model.id, kind: "photoshoot", status: "pending",
     }));
@@ -76,22 +76,21 @@ describe("creating relationships as an administrator", () => {
     expect(await notifications(photographer)).toEqual([]);
 
     const mother = await makeUser({ roles: ["mother_agency"] });
-    const motherTarget = await makeAgency("local");
-    const third = await createAs(verifier, relationBody({ subjectEmail: await emailOf(mother), role: "mother_agency", targetAgencyId: motherTarget.id }));
+    const third = await createAs(verifier, relationBody({ subjectEmail: await emailOf(mother), role: "mother_agency", targetModelId: model.id }));
     expect((await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, third.id)))[0]).toMatchObject({
-      userId: mother, role: "mother_agency", targetAgencyId: motherTarget.id, targetModelId: null,
+      userId: mother, role: "mother_agency", targetAgencyId: null, targetModelId: model.id,
     });
   });
 
   test("rejects invalid subjects, targets, directions, dates, agency choices and missing evidence ownership", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
     const email = await emailOf(subject);
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const roleless = await makeUser();
     const unverified = await makeUser({ roles: ["represented_model"] });
     await db.update(schema.users).set({ emailVerified: false }).where(eq(schema.users.id, unverified));
-    const archivedAgency = await makeAgency("local");
+    const archivedAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, archivedAgency.id));
     const archivedModel = await makeModel(await makeUser({ roles: ["represented_model"] }));
     await db.update(schema.modelProfiles).set({ archivedAt: new Date() }).where(eq(schema.modelProfiles.id, archivedModel.id));
@@ -133,7 +132,7 @@ describe("creating relationships as an administrator", () => {
   });
 
   test("status and reason rules control audit and subject notifications", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const first = await makeUser({ roles: ["represented_model"] });
     const { id: pendingId } = await createAs(verifier, relationBody({ subjectEmail: await emailOf(first), targetAgencyId: agency.id }));
     const [pending] = await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, pendingId));
@@ -164,7 +163,7 @@ describe("creating relationships as an administrator", () => {
 
   test("duplicate active relationships are rejected while archived duplicates are ignored", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const body = relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: agency.id });
     const { id } = await createAs(verifier, body);
     expect(await outcome(createAs(verifier, body))).toBe("already_exists");
@@ -176,11 +175,11 @@ describe("creating relationships as an administrator", () => {
 
   test("staff involved in the relationship are refused on create, edit, archive and unarchive", async () => {
     const asSubject = await makeUser({ roles: ["represented_model"], staff: ["verification_reviewer"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     expect(await outcome(createAs(asSubject, relationBody({ subjectEmail: await emailOf(asSubject), targetAgencyId: agency.id })))).toBe("conflict_of_interest");
 
     const asAgency = await makeUser({ staff: ["verification_reviewer"] });
-    const ownAgency = await makeAgency("local", asAgency);
+    const ownAgency = await makeAgency("mother", asAgency);
     const subject = await makeUser({ roles: ["represented_model"] });
     expect(await outcome(createAs(asAgency, relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: ownAgency.id })))).toBe("conflict_of_interest");
 
@@ -195,8 +194,8 @@ describe("creating relationships as an administrator", () => {
     expect(await outcome(createAs(asGuardian, relationBody({ subjectEmail: await emailOf(minor), targetAgencyId: agency.id })))).toBe("conflict_of_interest");
 
     const asRepresenting = await makeUser({ staff: ["verification_reviewer"] });
-    const representing = await makeAgency("local", asRepresenting);
-    const target = await makeAgency("local");
+    const representing = await makeAgency("mother", asRepresenting);
+    const target = await makeAgency("mother");
     expect(await outcome(createAs(asRepresenting, relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: target.id, agencyId: representing.id })))).toBe("conflict_of_interest");
 
     const { id } = await createAs(superAdmin, relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: ownAgency.id }));
@@ -209,7 +208,7 @@ describe("creating relationships as an administrator", () => {
 
   test("evidence files are optional and appended on edit", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const base = relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: agency.id });
     const { id } = await createAs(verifier, base);
     expect(await db.select().from(schema.reviewEvidence).where(eq(schema.reviewEvidence.relationshipId, id))).toHaveLength(0);
@@ -230,8 +229,8 @@ describe("editing relationships as an administrator", () => {
     const subject = await makeUser({ roles: ["represented_model"] });
     const photographerSubject = await makeUser({ roles: ["photographer"] });
     const email = await emailOf(subject);
-    const agency = await makeAgency("local");
-    const otherAgency = await makeAgency("local");
+    const agency = await makeAgency("mother");
+    const otherAgency = await makeAgency("mother");
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const { id } = await createAs(verifier, relationBody({ subjectEmail: email, targetAgencyId: agency.id }));
 
@@ -265,7 +264,7 @@ describe("editing relationships as an administrator", () => {
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: otherAgency.id, targetModelId: model.id, reason }))).toBe("invalid");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: null, targetModelId: null, reason }))).toBe("invalid");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: unknownId, reason }))).toBe("not_found");
-    const archivedAgency = await makeAgency("local");
+    const archivedAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, archivedAgency.id));
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: archivedAgency.id, reason }))).toBe("not_found");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: await emailOf(photographerSubject), role: "photographer", reason }))).toBe("relationship_direction");
@@ -282,7 +281,7 @@ describe("editing relationships as an administrator", () => {
     expect(switched).toMatchObject({ userId: photographerSubject, role: "photographer", targetAgencyId: null, targetModelId: model.id, description: newDescription, status: "verified" });
 
     const awaitingUser = await makeUser({ roles: ["represented_model"] });
-    const awaitingAgency = await makeAgency("local");
+    const awaitingAgency = await makeAgency("mother");
     const [awaiting] = await db.insert(schema.professionalRelationships).values({
       userId: awaitingUser, role: "represented_model", targetAgencyId: awaitingAgency.id, kind: "booking",
       startedOn: "2026-01-01", description, status: "awaiting_guardian",
@@ -298,7 +297,7 @@ describe("editing relationships as an administrator", () => {
 
   test("member-facing decision reason is preserved across edits and status resets while audit reasons stay internal", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const createReason = "Internal audit reason used while creating the verified relationship.";
     const { id } = await createAs(verifier, relationBody({
       subjectEmail: await emailOf(subject), targetAgencyId: agency.id, status: "verified", reason: createReason,
@@ -335,7 +334,7 @@ describe("archiving and restoring relationships", () => {
   test("archive hides from member lists, queues and new reviews while shared history stays visible, and restore returns it", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
     const subjectEmail = await emailOf(subject);
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const { id } = await createAs(verifier, relationBody({ subjectEmail, targetAgencyId: agency.id, status: "verified" }));
     const review = await addAgencyReview(id, subject, agency.id);
 
@@ -384,7 +383,7 @@ describe("archiving and restoring relationships", () => {
 
   test("restoring an open relationship is refused while another open relationship exists for the same target", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const body = relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: agency.id });
     const first = await createAs(verifier, body);
     await call(verifier, "POST", `/admin/relationships/${first.id}/archive`, { reason });
@@ -403,11 +402,11 @@ describe("archiving and restoring relationships", () => {
   test("filters the admin queue by status, kind, search and archive", async () => {
     const first = await makeUser({ roles: ["represented_model"], name: "Alpha Relationship Subject" });
     const second = await makeUser({ roles: ["photographer"], name: "Beta Relationship Subject" });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const one = await createAs(verifier, relationBody({ subjectEmail: await emailOf(first), targetAgencyId: agency.id, kind: "placement", status: "pending" }));
     const two = await createAs(verifier, relationBody({ subjectEmail: await emailOf(second), role: "photographer", targetModelId: model.id, kind: "photoshoot", status: "rejected", reason }));
-    const archived = await createAs(verifier, relationBody({ subjectEmail: await emailOf(first), targetAgencyId: (await makeAgency("local")).id, kind: "booking", status: "verified" }));
+    const archived = await createAs(verifier, relationBody({ subjectEmail: await emailOf(first), targetAgencyId: (await makeAgency("mother")).id, kind: "booking", status: "verified" }));
     await call(verifier, "POST", `/admin/relationships/${archived.id}/archive`, { reason });
 
     expect((await relationshipQueue(db, { status: "rejected", page: 1 })).rows.map((row) => row.relationship.id)).toEqual([two.id]);
@@ -421,7 +420,7 @@ describe("archiving and restoring relationships", () => {
 
   test("decisions still work for pending relationships, keep awaiting_guardian hidden and refuse archived rows", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const { id } = await createAs(verifier, relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: agency.id }));
     expect(await outcome(call(verifier, "POST", `/admin/relationships/${id}/decide`, { status: "rejected" }))).toBe("invalid:reason=required");
     await call(verifier, "POST", `/admin/relationships/${id}/decide`, { status: "info_requested", reason });
@@ -446,7 +445,7 @@ describe("archiving and restoring relationships", () => {
   });
 
   test("archived targets stay out of new target selection", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
     expect(await reviewTarget(db, "agency", agency.id)).not.toBeNull();
     expect(await reviewTarget(db, "model", model.id)).not.toBeNull();
@@ -482,7 +481,7 @@ describe("relationship data integrity", () => {
   test("a verified relationship created by an administrator supports the member's review flow", async () => {
     await setSetting("reviews.reply_window_days", 0);
     const subject = await makeUser({ roles: ["represented_model"] });
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const { id } = await createAs(verifier, relationBody({ subjectEmail: await emailOf(subject), targetAgencyId: agency.id, status: "verified" }));
     expect(await reviewTarget(db, "agency", agency.id)).not.toBeNull();
     const scores = Object.fromEntries(AGENCY_DIMENSIONS.map((dimension) => [dimension, 4]));

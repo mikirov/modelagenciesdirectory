@@ -41,7 +41,7 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   const userId = await holderFor(db, actor, forUserId);
   const roles = await db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, userId), sql`${userRoles.revokedAt} is null`));
   // Approval first, always. The price follows from the approved role, never from the request.
-  if (!roles.some(({ role }) => ROLE_PRODUCT[role] === product)) throw new DomainError("not_approved");
+  if (!roles.some(({ role }) => (PRODUCTS as readonly string[]).includes(role) && ROLE_PRODUCT[role as keyof typeof ROLE_PRODUCT] === product)) throw new DomainError("not_approved");
   const [current] = await db.select().from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.product, product))).limit(1);
   if (current && (current.status === "active" || current.status === "past_due")) throw new DomainError("already_active");
 

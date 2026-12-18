@@ -132,7 +132,7 @@ const labels = {
     transport: "Taxi and driver costs",
     other: "Other deductions",
   },
-  agencyKind: { mother: "Mother agency", local: "Local agency" },
+  agencyKind: { mother: "Mother agency", local: "Booking agency" },
   case: { open: "Open", in_review: "In review", decided: "Decided" },
   disputeOutcome: { upheld: "Review stays as it is", amended: "Review has to be amended", removed: "Review removed" },
   appealOutcome: { confirmed: "Decision confirmed", overturned: "Decision overturned" },

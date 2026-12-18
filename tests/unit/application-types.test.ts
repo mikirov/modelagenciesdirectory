@@ -7,7 +7,7 @@ test("every member role has exactly one application type", () => {
 });
 
 test("application paths cover the chooser and every role", () => {
-  expect(APPLICATION_PATHS).toHaveLength(7);
+  expect(APPLICATION_PATHS).toHaveLength(6);
   expect(APPLICATION_PATHS[0]).toBe("/apply");
   expect(APPLICATION_PATHS).toContain("/apply/photographer");
   expect(APPLICATION_PATHS).toContain("/apply/brand_client");

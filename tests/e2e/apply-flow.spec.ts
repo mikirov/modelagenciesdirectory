@@ -9,7 +9,6 @@ const ROLE_LINKS: Array<[role: string, name: string]> = [
   ["freelance_model", "Apply as a freelance model"],
   ["represented_model", "Apply as a represented model"],
   ["mother_agency", "Apply as a mother agency"],
-  ["local_agency", "Apply as a local agency"],
   ["photographer", "Apply as a photographer"],
   ["brand_client", "Apply as a brand or client"],
 ];
@@ -178,12 +177,7 @@ test("the mobile apply wizard is accessible and fits a phone on every step", asy
   await expect(page.getByRole("heading", { level: 2, name: "Agency" })).toBeVisible();
   await accessible(page);
   await fitsWidth(page);
-  await page.getByRole("button", { name: "Continue as Agency" }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "Select your role" })).toBeVisible();
-  await accessible(page);
-  await fitsWidth(page);
-  await page.getByRole("button", { name: "Local agency", exact: true }).click();
-  await expect(page.getByRole("link", { name: "Start application: Local agency" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Start application: Mother agency" })).toBeVisible();
 });
 
 

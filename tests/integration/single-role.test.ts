@@ -37,7 +37,7 @@ describe("single member role per account", () => {
     const first = await call<{ id: string }>(applicant, "POST", "/applications", modelInput());
     const photographerInput = async () => modelInput({
       role: "photographer", portfolioUrl: "https://photo.example.test", experience: "Synthetic photography experience.",
-      identityFiles: [await upload(applicant, "identity")], proofFiles: [await upload(applicant, "professional_proof")],
+      proofFiles: [await upload(applicant, "professional_proof")],
     });
     expect(await outcome(call(applicant, "POST", "/applications", await photographerInput()))).toBe("application_exists");
     await call(applicant, "POST", `/applications/${first.id}/withdraw`, {});

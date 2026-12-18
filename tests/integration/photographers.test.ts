@@ -47,7 +47,7 @@ describe("member search", () => {
     await makePhotographer({ suspended: true });
     await makePhotographer({ revoked: true });
     const settings = await loadSettings(db);
-    const { rows } = await searchPhotographers(db, await actorFor(await makeUser({ roles: ["local_agency"] })), settings, { page: 1 });
+    const { rows } = await searchPhotographers(db, await actorFor(await makeUser({ roles: ["mother_agency"] })), settings, { page: 1 });
     expect(rows.map((row) => row.userId)).toEqual([visible.userId]);
   });
 
@@ -56,7 +56,7 @@ describe("member search", () => {
     await relate(verified.userId, "verified");
     await relate(pending.userId, "pending");
     const settings = await loadSettings(db);
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const withVerified = (await searchPhotographers(db, actor, settings, { relationship: "verified", page: 1 })).rows;
     const withoutVerified = (await searchPhotographers(db, actor, settings, { relationship: "none", page: 1 })).rows;
     expect(withVerified.map((row) => row.userId)).toEqual([verified.userId]);
@@ -103,7 +103,7 @@ describe("member detail", () => {
     const suspended = await makePhotographer({ suspended: true });
     const revoked = await makePhotographer({ revoked: true });
     const settings = await loadSettings(db);
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     expect(await photographerByUserId(db, actor, settings, hidden.userId)).toBeNull();
     expect(await photographerByUserId(db, actor, settings, suspended.userId)).toBeNull();
     expect(await photographerByUserId(db, actor, settings, revoked.userId)).toBeNull();

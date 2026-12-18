@@ -58,7 +58,7 @@ describe("brand member directory", () => {
       .where(and(eq(schema.userRoles.userId, revokedOwner), eq(schema.userRoles.role, "brand_client")));
 
     const settings = await loadSettings(db);
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const result = await searchBrands(db, actor, settings, { page: 1 });
 
     expect(result.total).toBe(1);
@@ -158,7 +158,7 @@ describe("symmetric member browsing", () => {
     await makeBrand(brandOwner);
     await makePhotographer(await makeUser({ roles: ["photographer"] }));
     await makeModel(await makeUser({ roles: ["represented_model"] }));
-    await makeAgency("local");
+    await makeAgency("mother");
     const settings = await loadSettings(db);
 
     for (const role of MEMBER_ROLES) {

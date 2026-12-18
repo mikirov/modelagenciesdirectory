@@ -10,8 +10,7 @@ const membership = {
   features: {
     freelance_model: ["Search and compare agencies", "Read published reviews and category scores", "Keep a private shortlist"],
     represented_model: ["Everything in research: search, reviews, comparison and shortlist", "Review agencies you have a verified relationship with", "Report your own bookings, payments and deductions"],
-    mother_agency: ["Research local agencies and models", "Review local agencies and models you have a verified relationship with", "See industry insights where enough data exists"],
-    local_agency: ["Verified business status on your profile", "Profile views and industry insights", "Research agencies and models", "Review the conduct of models you have worked with"],
+    mother_agency: ["Research agencies and models", "Review models you have a verified relationship with", "See industry insights where enough data exists"],
     photographer: ["Review the conduct of models you have worked with"],
     brand_client: ["Review the conduct of models you have worked with"],
   },

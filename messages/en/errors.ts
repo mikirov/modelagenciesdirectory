@@ -69,7 +69,6 @@ const errors = {
   // Relationships and reviews
   relationship_required: "A verified professional relationship is needed before you can review.",
   relationship_direction: "Your account type cannot review this kind of profile.",
-  local_agencies_only: "Mother agencies can review local agencies only.",
   own_organisation: "You cannot review yourself or your own organisation.",
   own_profile: "You cannot claim your own profile.",
   review_exists: "You have already reviewed this relationship.",

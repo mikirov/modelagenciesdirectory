@@ -136,7 +136,7 @@ const finance = {
     deductionCategory: "What for",
     deductionAmount: "Amount",
     deductionParty: "Who took it off",
-    deductionPartyHelp: "For example your mother agency or the local agency.",
+    deductionPartyHelp: "For example your mother agency or a partner agency.",
     deductionNote: "Note",
     addDeduction: "Add deduction",
     removeDeduction: "Remove",

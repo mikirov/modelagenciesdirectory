@@ -348,7 +348,7 @@ test("agency records: verified business toggle updates the badge and audit, arch
   const viewer = await (await newVisitor(browser)).newPage();
   const viewerEmail = newEmail("agency-viewer");
   await register(viewer, viewerEmail, "Synthetic Agency Viewer");
-  await grantRole(viewerEmail, "local_agency");
+  await grantRole(viewerEmail, "mother_agency");
 
   const name = `Synthetic Records Agency ${suffix()}`;
   await admin.goto("/admin/agencies");
@@ -359,7 +359,7 @@ test("agency records: verified business toggle updates the badge and audit, arch
   await expect(admin).toHaveURL(/\/admin\/agencies\/new$/);
   await expect(admin.getByText("Add a listing with its public, status and private details.")).toBeVisible();
   await admin.getByLabel("Name", { exact: true }).fill(name);
-  await admin.getByLabel("Type").selectOption("local");
+  await admin.getByLabel("Type").selectOption("mother");
   await admin.getByLabel("Country").selectOption("IT");
   await admin.getByRole("textbox", { name: "City" }).fill("Milan");
   await admin.getByLabel("Website").fill("https://agency.example.test");
@@ -490,8 +490,8 @@ test("agency records: verified business toggle updates the badge and audit, arch
 
 test("claims staff see agency representatives without a users-area link", async ({ browser }) => {
   test.setTimeout(120_000);
-  const agency = await sampleAgency("local", `Claims Only Agency ${suffix()}`);
-  const representative = await person("claims-rep", "local_agency");
+  const agency = await sampleAgency("mother", `Claims Only Agency ${suffix()}`);
+  const representative = await person("claims-rep", "mother_agency");
   await sql`insert into agency_representatives (agency_id, user_id, position) values (${agency.id}, ${representative.id}, 'Director')`;
   const staff = await staffPage(browser, "verification_reviewer");
   const response = await staff.goto(`/admin/agencies/${agency.id}`);
@@ -519,7 +519,7 @@ test("admin record pages are accessible and fit a phone", async ({ browser }) =>
   await sql`insert into photographer_profiles (user_id, professional_name, country, city, portfolio_url, visibility)
     values (${photographerOwner.id}, ${`Phone Photographer ${suffix()}`}, 'FR', 'Paris', 'https://portfolio.example.test', 'members')`;
 
-  const agency = await sampleAgency("local", `Phone Agency ${suffix()}`);
+  const agency = await sampleAgency("mother", `Phone Agency ${suffix()}`);
 
   await staff.setViewportSize(phone.viewport);
   const paths = [

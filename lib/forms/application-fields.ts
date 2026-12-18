@@ -13,9 +13,6 @@ export async function applicationFields(
   const [t, labels, locale] = await Promise.all([getTranslations("apply.form"), getTranslations("labels"), getLocale()]);
   const countries = countryOptions(locale);
   const files = (purpose: string) => attached.filter((file) => file.purpose === purpose).map(({ id, name, size }) => ({ id, name, size }));
-  const identity = (required: boolean): FieldSpec => ({
-    name: "identityFiles", label: t("identityFiles"), help: required ? t("identityFilesHelp") : t("identityFilesOptional"), type: "files", purpose: "identity", required, defaultValue: files("identity"),
-  });
   const business: FieldSpec = { name: "businessFiles", label: t("businessFiles"), help: t("businessFilesHelp"), type: "files", purpose: "business", required: true, defaultValue: files("business") };
   const proof = (label: string, help: string): FieldSpec => ({ name: "proofFiles", label, help, type: "files", purpose: "professional_proof", required: true, defaultValue: files("professional_proof") });
   const evidence = { title: t("evidence"), intro: t("evidenceIntro") };
@@ -48,8 +45,7 @@ export async function applicationFields(
     const savedAgencyId = answered("motherAgencyId");
     const savedNewName = answered("newAgencyName") || (source === "new" ? legacyName : "");
     const savedNewCountry = answered("newAgencyCountry") || (source === "new" ? legacyCountry : "");
-    const savedNewKind = answers.newAgencyKind === "local" || answers.newAgencyKind === "mother" ? answers.newAgencyKind : "mother";
-    const savedLogo = answers.newAgencyLogo;
+        const savedLogo = answers.newAgencyLogo;
     const logoIds = Array.isArray(savedLogo) ? savedLogo.filter((item): item is string => typeof item === "string")
       : typeof savedLogo === "string" ? [savedLogo] : [];
     fields = [
@@ -86,11 +82,6 @@ export async function applicationFields(
               showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: savedNewName,
             },
             {
-              name: "newAgencyKind", label: t("newAgencyKind"), type: "select", required: true, half: true,
-              showWhen: { field: "motherAgencySource", in: ["new"] }, options: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })),
-              defaultValue: savedNewKind,
-            },
-            {
               name: "newAgencyCountry", label: t("newAgencyCountry"), type: "select", options: countries, required: true, half: true,
               showWhen: { field: "motherAgencySource", in: ["new"] }, defaultValue: savedNewCountry,
             },
@@ -112,10 +103,9 @@ export async function applicationFields(
               defaultValue: logoIds.map((id) => ({ id, name: t("newAgencyLogo"), size: 0 })),
             },
             { name: "representedSince", label: t("representedSince"), type: "date", required: true, half: true },
-            { ...identity(true), section: evidence },
-            proof(t("motherProof"), t("motherProofHelp")),
+            { ...proof(t("motherProof"), t("motherProofHelp")), section: evidence },
           ] satisfies FieldSpec[])
-        : [{ ...identity(false), section: evidence }]),
+        : []),
     ];
   } else if (role === "photographer") {
     fields = [
@@ -126,8 +116,7 @@ export async function applicationFields(
       { ...url("portfolioUrl", true, t("portfolioHelp")), section: { title: t("work") } },
       url("instagramUrl", false),
       { name: "experience", label: t("experiencePhotographer"), type: "textarea", required: true, maxLength: 2000 },
-      { ...identity(true), section: evidence },
-      proof(t("photographerProof"), t("photographerProofHelp")),
+      { ...proof(t("photographerProof"), t("photographerProofHelp")), section: evidence },
     ];
   } else if (role === "brand_client") {
     fields = [

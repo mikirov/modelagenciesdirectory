@@ -18,7 +18,7 @@ import { cleanupUnclaimedCreatedAgency, createUnclaimedAgencyFromApplication } f
 import { moveApplication } from "./application-state";
 import { isUnder18 } from "./age";
 import { audit } from "./audit";
-import { CONSENT_TYPES, REQUIRED_CONSENTS, type ConsentType } from "./constants";
+import { MEMBER_ROLES, CONSENT_TYPES, REQUIRED_CONSENTS, type ConsentType, type MemberRole } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { notify } from "./notify";
@@ -127,7 +127,7 @@ export async function wardsOf(db: Db, guardianUserId: string) {
     consents: await currentConsents(db, row.relationship.id),
     history: await db.select().from(guardianConsents).where(eq(guardianConsents.guardianRelationshipId, row.relationship.id)).orderBy(desc(guardianConsents.createdAt)).limit(50),
     approvals: await db.select().from(guardianApprovals).where(eq(guardianApprovals.guardianRelationshipId, row.relationship.id)).orderBy(desc(guardianApprovals.createdAt)).limit(50),
-    roles: (await db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, row.relationship.minorUserId), isNull(userRoles.revokedAt)))).map((item) => item.role),
+    roles: (await db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, row.relationship.minorUserId), isNull(userRoles.revokedAt)))).map((item) => item.role).filter((role): role is MemberRole => (MEMBER_ROLES as readonly string[]).includes(role)),
     memberships: await db.select().from(memberships).where(eq(memberships.userId, row.relationship.minorUserId)),
     applications: await db.select({ id: applications.id, role: applications.role, status: applications.status }).from(applications).where(eq(applications.userId, row.relationship.minorUserId)),
   })));

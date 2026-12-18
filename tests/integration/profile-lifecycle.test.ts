@@ -61,7 +61,7 @@ describe("profile lifecycle schema", () => {
     }).returning();
     expect(photographer).toMatchObject({ archivedAt, claimable: true });
 
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const [storedAgency] = await db.update(schema.agencyProfiles)
       .set({ archivedAt, claimable: true }).where(eq(schema.agencyProfiles.id, agency.id)).returning();
     expect(storedAgency).toMatchObject({ archivedAt, claimable: true });
@@ -72,7 +72,7 @@ describe("profile lifecycle schema", () => {
     const model = await db.insert(schema.modelProfiles).values({
       userId: modelUser, slug: "relationship-model", professionalName: "Relationship Model", country: "FR",
     }).returning().then(([row]) => row!);
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const base = {
       userId: modelUser, role: "represented_model" as const, targetAgencyId: agency.id, kind: "representation" as const,
       startedOn: "2026-01-01", description: "Synthetic relationship",
@@ -156,7 +156,7 @@ describe("model approval visibility", () => {
     const { id } = await call<{ id: string }>(user, "POST", "/applications", modelInput({
       role: "represented_model", dateOfBirth: bornYearsAgo(16), guardianName: "Synthetic Guardian", guardianEmail,
       guardianRelationship: "Mother", motherAgencyName: "Sample", motherAgencyCountry: "BG", representedSince: "2025-01-01",
-      identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")],
+      proofFiles: [await upload(user, "professional_proof")],
     }));
     await db.update(schema.guardianRelationships).set({ inviteTokenHash: hashToken("known-token") })
       .where(eq(schema.guardianRelationships.minorUserId, user));
@@ -239,7 +239,7 @@ describe("profile archive and visibility semantics", () => {
   test("archived profiles leave public and member listings, counts and countries while direct lookups keep archive state", async () => {
     const settings = await loadSettings(db);
     const archivedAt = new Date("2026-06-01T10:00:00.000Z");
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ archivedAt, country: "IT" }).where(eq(schema.agencyProfiles.id, agency.id));
     const modelOwner = await makeUser({ roles: ["represented_model"] });
     const model = await makeModel(modelOwner, "1990-01-01");
@@ -248,7 +248,7 @@ describe("profile archive and visibility semantics", () => {
     await makePhotographerProfile(photographerOwner, { archivedAt, country: "PT" });
     const brandOwner = await makeUser({ roles: ["brand_client"] });
     await makeBrandProfile(brandOwner, { archivedAt, country: "NL" });
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
 
     for (const type of ["agency", "model", "photographer", "brand"] as const) {
       expect((await searchPublicDirectory(db, type, { page: 1 })).total, type).toBe(0);
@@ -288,7 +288,7 @@ describe("profile archive and visibility semantics", () => {
     const archivedAt = new Date("2026-06-01T10:00:00.000Z");
     const agencyFileOwner = await makeUser();
     const agencyLogo = await uploadImage(agencyFileOwner, "agency_logo");
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ archivedAt, logoFileId: agencyLogo }).where(eq(schema.agencyProfiles.id, agency.id));
     await addAgencyReview(agency.id, 5, "Archived agency review");
 
@@ -308,7 +308,7 @@ describe("profile archive and visibility semantics", () => {
 
     expect((await agencyBySlug(db, agency.slug, settings))?.reputation.count).toBe(1);
     expect(await publishedReviews(db, "agency", agency.id)).toMatchObject([{ title: "Archived agency review", status: "published" }]);
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     const archivedModel = await modelBySlug(db, actor, settings, model.slug);
     expect(archivedModel?.archived).toBe(true);
     expect(archivedModel?.reputation?.count).toBe(1);
@@ -332,8 +332,8 @@ describe("profile archive and visibility semantics", () => {
     expect((await searchPublicDirectory(db, "brand", { page: 1 })).total).toBe(0);
     expect(await publicSummary(db, "brand", owner)).toBeNull();
     expect(await publicDirectoryCountries(db, "brand")).toEqual([]);
-    expect(await brandByUserId(db, await actorFor(await makeUser({ roles: ["local_agency"] })), settings, owner)).toBeNull();
-    expect((await searchBrands(db, await actorFor(await makeUser({ roles: ["local_agency"] })), settings, { page: 1 })).total).toBe(0);
+    expect(await brandByUserId(db, await actorFor(await makeUser({ roles: ["mother_agency"] })), settings, owner)).toBeNull();
+    expect((await searchBrands(db, await actorFor(await makeUser({ roles: ["mother_agency"] })), settings, { page: 1 })).total).toBe(0);
     expect(await listedBrandCountries(db)).toEqual([]);
     expect(await openImage(db, null, settings, image)).toBeNull();
     const staffActor = await actorFor(await makeUser({ staff: ["membership_reviewer"] }));
@@ -377,7 +377,7 @@ describe("profile archive and visibility semantics", () => {
   });
 
   test("archived relationships leave member lists, queues and target selection while archives stay readable", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const archivedAt = new Date();
     const reviewer = await makeUser({ roles: ["represented_model"] });
     const [archivedRelationship] = await db.insert(schema.professionalRelationships).values({
@@ -403,7 +403,7 @@ describe("profile archive and visibility semantics", () => {
 
   test("reviews and reputation ignore relationship archive and archived targets", async () => {
     const settings = await loadSettings(db);
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const agencyReview = await addAgencyReview(agency.id, 5, "Retained agency review");
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
     const modelReview = await addModelReview(model.id, 5, "Retained model review");
@@ -424,7 +424,7 @@ describe("profile archive and visibility semantics", () => {
     expect((await reputationOf(db, "agency", [agency.id], 1)).get(agency.id)?.count).toBe(1);
     expect((await reputationOf(db, "model", [model.id], 1)).get(model.id)?.count).toBe(1);
     expect((await agencyBySlug(db, agency.slug, settings))?.reputation.count).toBe(1);
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     expect((await modelBySlug(db, actor, settings, model.slug))?.reputation?.count).toBe(1);
   });
 
@@ -441,8 +441,8 @@ describe("profile archive and visibility semantics", () => {
     expect(await outcome(call(modelOwner, "PATCH", "/models/me", modelUpdate))).toBe("wrong_state");
     expect(await outcome(call(modelOwner, "POST", "/models/me/visibility", { visibility: "private" }))).toBe("wrong_state");
 
-    const agencyOwner = await makeUser({ roles: ["local_agency"] });
-    const agency = await makeAgency("local", agencyOwner);
+    const agencyOwner = await makeUser({ roles: ["mother_agency"] });
+    const agency = await makeAgency("mother", agencyOwner);
     await db.update(schema.agencyProfiles).set({ archivedAt }).where(eq(schema.agencyProfiles.id, agency.id));
     const agencyUpdate = {
       description: "Synthetic agency description.", markets: ["runway"], website: "https://agency.example.test",
@@ -452,7 +452,7 @@ describe("profile archive and visibility semantics", () => {
 
     await db.update(schema.modelProfiles).set({ archivedAt: null }).where(eq(schema.modelProfiles.id, model.id));
     await db.update(schema.agencyProfiles).set({ archivedAt: null }).where(eq(schema.agencyProfiles.id, agency.id));
-    const actor = await actorFor(await makeUser({ roles: ["local_agency"] }));
+    const actor = await actorFor(await makeUser({ roles: ["mother_agency"] }));
     expect((await searchModels(db, actor, settings, { page: 1 })).rows.map((row) => row.id)).toEqual([model.id]);
     expect((await searchPublicDirectory(db, "agency", { page: 1 })).rows.map((row) => row.id)).toEqual([agency.id]);
     expect(await outcome(call(modelOwner, "POST", "/models/me/visibility", { visibility: "private" }))).toBe("ok");
@@ -460,7 +460,7 @@ describe("profile archive and visibility semantics", () => {
 
   test("new reviews are refused for archived targets and archived relationships while existing reviews remain", async () => {
     const archivedAt = new Date();
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const agencyReviewer = await makeUser({ roles: ["represented_model"] });
     const [agencyRelationship] = await db.insert(schema.professionalRelationships).values({
       userId: agencyReviewer, role: "represented_model", targetAgencyId: agency.id, kind: "placement",
@@ -491,7 +491,7 @@ describe("profile archive and visibility semantics", () => {
     expect(await outcome(call(modelReviewer, "POST", "/reviews", modelPayload))).toBe("wrong_state");
     expect(await publishedReviews(db, "model", model.id)).toEqual([]);
 
-    const archivedRelationshipAgency = await makeAgency("local");
+    const archivedRelationshipAgency = await makeAgency("mother");
     const archivedRelationshipReviewer = await makeUser({ roles: ["represented_model"] });
     const [archivedRelationship] = await db.insert(schema.professionalRelationships).values({
       userId: archivedRelationshipReviewer, role: "represented_model", targetAgencyId: archivedRelationshipAgency.id, kind: "placement",

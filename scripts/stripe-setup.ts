@@ -17,7 +17,6 @@ const NAMES: Record<Product, { name: string; description: string }> = {
   freelance_model: { name: "MAD. Freelance Model membership", description: "Read-only research access to the Model Agencies Directory." },
   represented_model: { name: "MAD. Represented Model membership", description: "Research, agency reviews and financial reports." },
   mother_agency: { name: "MAD. Mother Agency membership", description: "Research, local agency reviews and model conduct reviews." },
-  verified_agency: { name: "MAD. Verified Agency membership", description: "Verified profile, insights and model conduct reviews for local agencies." },
   photographer: { name: "MAD. Photographer membership", description: "Model conduct reviews." },
   brand_client: { name: "MAD. Brand and Client membership", description: "Model conduct reviews." },
 };

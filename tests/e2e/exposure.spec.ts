@@ -54,7 +54,7 @@ test("private details of others never travel with a page", async ({ browser, req
   // One member with a published review, a profile and a guardian record, and an agency with private contacts.
   await sql`insert into users (id, name, email, email_verified) values (${writer}, ${secret.reviewer}, ${`${writer}@example.test`}, true)`;
   const [agency] = await sql`insert into agency_profiles (slug, name, kind, country, city, description, markets, website, instagram, listed, synthetic, claimed_at, founder_affiliated, offers_on_stay, offers_direct_booking, booking_model_verified_at)
-    values (${slug}, ${`Sample ${slug}`}, 'local', 'IT', ${gated.city}, ${gated.description}, ${`{${gated.market}}`}::text[], ${gated.website}, ${gated.instagram}, true, true, now(), true, true, true, now()) returning id`;
+    values (${slug}, ${`Sample ${slug}`}, 'mother', 'IT', ${gated.city}, ${gated.description}, ${`{${gated.market}}`}::text[], ${gated.website}, ${gated.instagram}, true, true, now(), true, true, true, now()) returning id`;
   await sql`insert into agency_private (agency_id, legal_name, contact_email) values (${agency!.id}, ${secret.agencyName}, ${secret.agencyEmail})`;
   await sql`insert into agency_representatives (agency_id, user_id, position) values (${agency!.id}, ${writer}, ${secret.note})`;
   const [model] = await sql`insert into model_profiles (user_id, slug, professional_name, country, visibility, synthetic) values (${writer}, ${`model-${slug}`}, ${`Sample Model ${slug}`}, 'FR', 'members', true) returning id`;

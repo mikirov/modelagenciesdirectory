@@ -34,7 +34,7 @@ describe("agency invites schema", () => {
   beforeEach(async () => {
     await reset();
     applicant = await makeUser();
-    agencyId = (await makeAgency("local")).id;
+    agencyId = (await makeAgency("mother")).id;
     const [application] = await db.insert(schema.applications).values({ userId: applicant, role: "represented_model" }).returning();
     applicationId = application!.id;
   });
@@ -208,8 +208,8 @@ describe("application agency cleanup and invites", () => {
     role: "represented_model", professionalName: "Synthetic Model", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
     portfolioUrl: "https://portfolio.example.test", experience: "Synthetic experience for an automated test.",
     representedSince: "2025-01-01", motherAgencySource: "new", newAgencyName: "Invited Sample Agency",
-    newAgencyKind: "local", newAgencyCountry: "IT", newAgencyCity: "Milan",
-    identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")],
+    newAgencyKind: "mother", newAgencyCountry: "IT", newAgencyCity: "Milan",
+    proofFiles: [await upload(user, "professional_proof")],
   });
 
   async function submitNewApplication(user: string) {
@@ -286,7 +286,7 @@ describe("application agency cleanup and invites", () => {
     });
     await call(reviewer, "POST", `/admin/applications/${id}/start`);
     await call(reviewer, "POST", `/admin/applications/${id}/request-information`, { message: "Please use your listed agency." });
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     const result = await call<{ id: string; status: string }>(user, "POST", "/applications", {
       ...(await newAgencyPayload(user)), motherAgencySource: "existing", motherAgencyId: listing.id,
     });
@@ -307,7 +307,7 @@ describe("application agency cleanup and invites", () => {
     });
     await call(reviewer, "POST", `/admin/applications/${id}/start`);
     await call(reviewer, "POST", `/admin/applications/${id}/request-information`, { message: "Please use a listed agency." });
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     const payload = { ...(await newAgencyPayload(user)), motherAgencySource: "existing", motherAgencyId: listing.id };
     const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
     const submissions: Array<Promise<{ id: string; status: string }>> = [];
@@ -365,18 +365,18 @@ describe("agency invite generation and claim submission", () => {
     claimsStaff = await makeUser({ staff: ["verification_reviewer"] });
   });
 
-  async function representedPayload(user: string, kind: "local" | "mother" = "local") {
+  async function representedPayload(user: string) {
     return {
       role: "represented_model", professionalName: "Represented Model", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
       portfolioUrl: "https://portfolio.example.test", experience: "Synthetic experience for an automated test.",
       representedSince: "2025-01-01", motherAgencySource: "new", newAgencyName: "Invite Claim Agency",
-      newAgencyKind: kind, newAgencyCountry: "IT", newAgencyCity: "Milan",
-      identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")],
+      newAgencyCountry: "IT", newAgencyCity: "Milan",
+      proofFiles: [await upload(user, "professional_proof")],
     };
   }
 
-  async function submitNewAgency(user: string, kind: "local" | "mother" = "local") {
-    const { id } = await call<{ id: string; status: string }>(user, "POST", "/applications", await representedPayload(user, kind));
+  async function submitNewAgency(user: string) {
+    const { id } = await call<{ id: string; status: string }>(user, "POST", "/applications", await representedPayload(user));
     const [application] = await db.select().from(schema.applications).where(eq(schema.applications.id, id));
     return { applicationId: id, agencyId: application!.answers.createdAgencyId as string };
   }
@@ -444,7 +444,7 @@ describe("agency invite generation and claim submission", () => {
 
     const otherOwner = await makeUser();
     const [otherApplication] = await db.insert(schema.applications).values({
-      userId: otherOwner, role: "local_agency", status: "submitted", answers: { createdAgencyId: agencyId },
+      userId: otherOwner, role: "mother_agency", status: "submitted", answers: { createdAgencyId: agencyId },
     }).returning();
     expect(await outcome(issueInvite(otherApplication!.id, otherOwner))).toBe("wrong_state");
     expect(await db.$count(schema.agencyInvites)).toBe(1);
@@ -537,7 +537,7 @@ describe("agency invite generation and claim submission", () => {
     const valid = await lookupAgencyInvite(db, token);
     expect(valid).toMatchObject({
       state: "valid", application: { id: applicationId, userId: owner },
-      agency: { id: agencyId, name: "Invite Claim Agency", kind: "local", country: "IT", city: "Milan", claimable: true },
+      agency: { id: agencyId, name: "Invite Claim Agency", kind: "mother", country: "IT", city: "Milan", claimable: true },
     });
     expect(valid!.invite.tokenHash).toBe(hashAgencyInviteToken(token));
 
@@ -740,14 +740,14 @@ describe("agency invite generation and claim submission", () => {
     expect(await outcome(call(claimant, "POST", "/claims", {
       targetType: "agency", targetId: agencyId, statement: claimStatement, files: [await upload(claimant, "claim")],
     }))).toBe("wrong_state");
-    const legacyClaimant = await makeUser({ roles: ["local_agency"], paid: false });
+    const legacyClaimant = await makeUser({ roles: ["mother_agency"], paid: false });
     expect(await outcome(call(legacyClaimant, "POST", `/agencies/${agencyId}/claims`, {
       position: claimPosition, statement: claimStatement, files: [await upload(legacyClaimant, "claim")],
     }))).toBe("wrong_state");
     expect(await db.$count(schema.profileClaims)).toBe(0);
     expect(await db.$count(schema.agencyClaims)).toBe(0);
 
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ claimable: true }).where(eq(schema.agencyProfiles.id, listing.id));
     const generic = await resolveClaimTarget(db, "agency", listing.id);
     expect(generic).toMatchObject({ inviteOnly: false, claimable: true });
@@ -774,7 +774,7 @@ describe("agency invite generation and claim submission", () => {
     expect(await outcome(call(owner, "POST", "/claims", {
       targetType: "agency", targetId: agencyId, statement: claimStatement, files: [await upload(owner, "claim")],
     }))).toBe("own_profile");
-    await db.insert(schema.userRoles).values({ userId: owner, role: "local_agency", grantedBy: "test" });
+    await db.insert(schema.userRoles).values({ userId: owner, role: "mother_agency", grantedBy: "test" });
     expect(await outcome(call(owner, "POST", `/agencies/${agencyId}/claims`, {
       position: claimPosition, statement: claimStatement, files: [await upload(owner, "claim")],
     }))).toBe("own_profile");
@@ -790,16 +790,16 @@ describe("agency invite generation and claim submission", () => {
   });
 
   test("approves an invite claim with position, role, claimed and verified business state", async () => {
-    for (const [kind, role] of [["local", "local_agency"], ["mother", "mother_agency"]] as const) {
+    for (const [kind, role] of [["mother", "mother_agency"]] as const) {
       const loopOwner = await makeUser({ name: `Invite Owner ${kind}` });
       const loopClaimant = await makeUser({ name: `Invite Claimant ${kind}` });
-      const { applicationId, agencyId } = await submitNewAgency(loopOwner, kind);
+      const { applicationId, agencyId } = await submitNewAgency(loopOwner);
       const { token } = await issueInvite(applicationId, loopOwner);
       const { id } = await claimWithInvite(token, loopClaimant, {
-        position: kind === "local" ? "Agency Director" : "Head of Mother Agency",
+        position: "Head of Mother Agency",
         files: [await upload(loopClaimant, "claim")],
       });
-      const position = kind === "local" ? "Agency Director" : "Head of Mother Agency";
+      const position = "Head of Mother Agency";
 
       const queue = await adminProfileClaims(db, { status: "pending", targetType: "agency" });
       expect(queue.rows.find((row) => row.id === id)).toMatchObject({ position, target: { inviteOnly: true } });

@@ -89,7 +89,6 @@ export function checkDirection(actor: Actor, role: MemberRole, target: ReviewTar
   if (MATRIX[capability][role] !== "relationship") throw new DomainError("relationship_direction");
   if (target.type === "agency") {
     if (actor.agencyIds.includes(target.id)) throw new DomainError("own_organisation");
-    if (role === "mother_agency" && target.kind !== "local") throw new DomainError("local_agencies_only");
   } else if (target.userId === actor.userId || target.id === actor.modelProfileId) {
     throw new DomainError("own_organisation");
   }

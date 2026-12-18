@@ -77,7 +77,7 @@ async function claimableAgency(options: {
   const name = options.name ?? `Synthetic Claimable Agency ${suffix()}`;
   const slug = `claim-agency-${suffix()}`;
   const [row] = await sql<{ id: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, claimable, archived_at)
-    values (${slug}, ${name}, 'local', 'IT', 'Milan', 'Synthetic claimable agency listing.', '{runway,editorial}', ${options.listed ?? true}, true, ${options.claimable ?? true}, ${options.archived ? new Date() : null})
+    values (${slug}, ${name}, 'mother', 'IT', 'Milan', 'Synthetic claimable agency listing.', '{runway,editorial}', ${options.listed ?? true}, true, ${options.claimable ?? true}, ${options.archived ? new Date() : null})
     returning id`;
   return { id: row!.id, slug, name };
 }
@@ -220,7 +220,7 @@ test("agency members see only the profile claim CTA on claimable agencies and ke
   const email = newEmail("agency-claim-viewer");
   const page = await (await newVisitor(browser)).newPage();
   await register(page, email, "Synthetic Agency Claim Viewer");
-  await grantRole(email, "local_agency");
+  await grantRole(email, "mother_agency");
   const claimable = await claimableAgency();
   const legacy = await claimableAgency({ claimable: false, name: `Legacy Claim Agency ${suffix()}` });
 
@@ -306,7 +306,7 @@ test("admin reviews profile claims with evidence, approve and reject decisions, 
   const model = await claimableModel();
   const archivedTarget = await claimableModel();
   const brand = await claimableBrand();
-  const agency = await sampleAgency("local", `Synthetic Agency Claim ${suffix()}`);
+  const agency = await sampleAgency("mother", `Synthetic Agency Claim ${suffix()}`);
   const agencyClaimant = await person("agency-claimant");
   await sql`insert into agency_claims (agency_id, user_id, position, statement)
     values (${agency.id}, ${agencyClaimant.id}, 'Director', 'Synthetic agency claim for the preserved agency queue.')`;

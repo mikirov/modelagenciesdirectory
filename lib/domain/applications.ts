@@ -14,7 +14,7 @@ import { siteUrl } from "@/lib/env";
 import { adminText, labelText, mailText } from "@/lib/i18n/translate";
 import { isUndeliverable, sendMail } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
-import { cleanupUnclaimedCreatedAgency, createUnclaimedAgencyFromApplication, createdAgencyIdFromAnswers, NEW_AGENCY_KINDS, MOTHER_AGENCY_SOURCES, representedAgencyIdFromAnswers } from "./application-agencies";
+import { cleanupUnclaimedCreatedAgency, createUnclaimedAgencyFromApplication, createdAgencyIdFromAnswers, MOTHER_AGENCY_SOURCES, representedAgencyIdFromAnswers } from "./application-agencies";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
 import { ADULT_AGE, AGENCY_ROLES, MARKETS, MEMBER_ROLES, MODEL_ROLES, type ApplicationStatus, type FilePurpose, type MemberRole } from "./constants";
@@ -52,7 +52,7 @@ const optionalUrl = z.preprocess((value) => (value === null ? undefined : value)
 const representedLegacyFields = z.object({ motherAgencyName: f.text(120), motherAgencyCountry: f.country });
 const representedExistingFields = z.object({ motherAgencyId: z.uuid(f.code("bad_choice")) });
 const representedNewFields = z.object({
-  newAgencyName: f.text(120), newAgencyKind: f.choice(NEW_AGENCY_KINDS), newAgencyCountry: f.country, newAgencyCity: f.text(80),
+  newAgencyName: f.text(120), newAgencyCountry: f.country, newAgencyCity: f.text(80),
 });
 const representedModel = z.object({
   ...model,
@@ -68,7 +68,7 @@ const representedModel = z.object({
   newAgencyInstagram: optionalUrl,
   newAgencyLogo: f.singleFile,
   representedSince: f.pastDate,
-  identityFiles: f.requiredFiles, proofFiles: f.requiredFiles,
+  proofFiles: f.requiredFiles,
 }).superRefine((value, ctx) => {
   if (!value.motherAgencySource && !value.motherAgencyName && !value.motherAgencyCountry) {
     ctx.addIssue({ code: "custom", path: ["motherAgencySource"], message: f.code("required") });
@@ -84,13 +84,12 @@ const representedModel = z.object({
 
 /** What each account type is asked. Only what its review needs. */
 export const APPLICATION_SCHEMAS = {
-  freelance_model: z.object({ ...model, identityFiles: f.files.default([]) }),
+  freelance_model: z.object({ ...model }),
   represented_model: representedModel,
   mother_agency: z.object(agency),
-  local_agency: z.object(agency),
   photographer: z.object({
     professionalName: f.text(120), country: f.country, city: f.text(80), portfolioUrl: f.url, instagramUrl: f.optionalUrl,
-    experience: f.text(2000, 20), identityFiles: f.requiredFiles, proofFiles: f.requiredFiles, profileImage: f.singleFile,
+    experience: f.text(2000, 20), proofFiles: f.requiredFiles, profileImage: f.singleFile,
   }),
   brand_client: z.object({
     companyName: f.text(120), legalName: f.text(160), registrationNumber: f.text(60), country: f.country, website: f.url,
@@ -102,14 +101,13 @@ export const APPLICATION_SCHEMAS = {
 /** Checks a reviewer has to complete before approval. */
 export const REQUIRED_CHECKS: Record<MemberRole, VerificationKind[]> = {
   freelance_model: ["role"],
-  represented_model: ["identity", "role"],
+  represented_model: ["role"],
   mother_agency: ["business", "role"],
-  local_agency: ["business", "role"],
-  photographer: ["identity", "role"],
+  photographer: ["role"],
   brand_client: ["business", "role"],
 };
 
-const FILE_FIELDS: Record<string, FilePurpose> = { identityFiles: "identity", businessFiles: "business", proofFiles: "professional_proof" };
+const FILE_FIELDS: Record<string, FilePurpose> = { businessFiles: "business", proofFiles: "professional_proof" };
 const EDITABLE: ApplicationStatus[] = ["draft", "info_requested", "rejected", "withdrawn"];
 const BLOCKING: ApplicationStatus[] = ["draft", "awaiting_guardian", "submitted", "under_review", "info_requested", "approved"];
 
@@ -202,7 +200,7 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
   const {
     dateOfBirth: _birth, existingAgencyId, guardianName: _n, guardianEmail: _e, guardianRelationship: _r, profileImage: _picture, logo: _logo,
     motherAgencySource: _source, motherAgencyId: _motherAgencyId, motherAgencyName, motherAgencyCountry,
-    newAgencyName, newAgencyKind, newAgencyCountry, newAgencyCity, newAgencyWebsite, newAgencyInstagram, newAgencyLogo: _newAgencyLogo,
+    newAgencyName, newAgencyKind: _newAgencyKind, newAgencyCountry, newAgencyCity, newAgencyWebsite, newAgencyInstagram, newAgencyLogo: _newAgencyLogo,
     ...baseAnswers
   } = input;
   let answers: Record<string, unknown> = { ...baseAnswers };
@@ -215,7 +213,7 @@ async function saveApplication(db: Database, actor: Actor, settings: Settings, b
     } else if (represented.source === "new") {
       answers = {
         ...answers, motherAgencySource: "new",
-        newAgencyName: String(newAgencyName), newAgencyKind: String(newAgencyKind), newAgencyCountry: String(newAgencyCountry),
+        newAgencyName: String(newAgencyName), newAgencyKind: "mother", newAgencyCountry: String(newAgencyCountry),
         newAgencyCity: String(newAgencyCity),
         newAgencyWebsite: typeof newAgencyWebsite === "string" ? newAgencyWebsite : null,
         newAgencyInstagram: typeof newAgencyInstagram === "string" ? newAgencyInstagram : null,
@@ -312,22 +310,24 @@ async function lockApplication(db: Db, id: string) {
 async function approveApplication(db: Database, staff: Actor, id: string, agencyId: string | null, internalNote: string | null) {
   const application = await db.transaction(async (tx) => {
     const row = await lockApplication(tx, id);
+    if (!(MEMBER_ROLES as readonly string[]).includes(row.role)) throw new DomainError("not_found");
     if (ownReviewConflict(staff, row.userId)) throw new DomainError("conflict_of_interest");
     if (row.status !== "under_review") throw new DomainError("wrong_state");
 
     const activeRoles = await tx.select({ role: userRoles.role }).from(userRoles)
       .where(and(eq(userRoles.userId, row.userId), isNull(userRoles.revokedAt))).for("update");
     if (activeRoles.some((item) => item.role !== row.role)) throw new DomainError("role_exists");
+    const rowRole = row.role as MemberRole;
 
     const checks = await tx.select().from(verificationRecords).where(eq(verificationRecords.applicationId, id));
-    if (!REQUIRED_CHECKS[row.role].every((kind) => checks.some((check) => check.kind === kind && check.status === "verified"))) throw new DomainError("checks_incomplete");
+    if (!REQUIRED_CHECKS[rowRole].every((kind) => checks.some((check) => check.kind === kind && check.status === "verified"))) throw new DomainError("checks_incomplete");
     if (row.dateOfBirth && ageOn(row.dateOfBirth, today()) < ADULT_AGE) {
       const [guardian] = await tx.select({ id: guardianRelationships.id }).from(guardianRelationships)
         .where(and(eq(guardianRelationships.minorUserId, row.userId), eq(guardianRelationships.status, "verified"))).limit(1);
       if (!guardian) throw new DomainError("guardian_unverified");
     }
 
-    const createsAgency = AGENCY_ROLES.includes(row.role);
+    const createsAgency = AGENCY_ROLES.includes(rowRole);
     if (agencyId && !createsAgency) throw invalidField("agencyId", "bad_choice");
     const targetAgencyId = createsAgency ? (agencyId ?? row.existingAgencyId) : null;
     if (targetAgencyId) {
@@ -343,7 +343,7 @@ async function approveApplication(db: Database, staff: Actor, id: string, agency
     }
 
     let motherAgencyId: string | null = null;
-    if (row.role === "represented_model") {
+    if (rowRole === "represented_model") {
       const resolved = representedAgencyIdFromAnswers(row.answers);
       if (resolved) {
         const parsed = z.uuid().safeParse(resolved);
@@ -358,7 +358,7 @@ async function approveApplication(db: Database, staff: Actor, id: string, agency
 
     const now = new Date();
     await moveApplication(tx, row, "approved", { actorId: staff.userId, asStaff: true, internalNote }, { decidedAt: now, decidedBy: staff.userId });
-    await tx.insert(userRoles).values({ userId: row.userId, role: row.role, grantedBy: staff.userId })
+    await tx.insert(userRoles).values({ userId: row.userId, role: rowRole, grantedBy: staff.userId })
       .onConflictDoUpdate({ target: [userRoles.userId, userRoles.role], set: { revokedAt: null, grantedBy: staff.userId, grantedAt: now } });
     await createProfile(tx, row, targetAgencyId, motherAgencyId);
     if (motherAgencyId) await ensureRepresentedRelationship(tx, row, staff, motherAgencyId);
@@ -405,7 +405,8 @@ async function ensureRepresentedRelationship(
 /** Copies approved answers into the profile. Private answers go to the private tables. */
 async function createProfile(db: Db, application: typeof applications.$inferSelect, existingAgencyId: string | null, motherAgencyId: string | null) {
   const a = application.answers as Record<string, string & string[]>;
-  const { userId, role } = application;
+  const { userId } = application;
+  const role = application.role as MemberRole;
 
   if (MODEL_ROLES.includes(role)) {
     const [profile] = await db.insert(modelProfiles).values({
@@ -449,7 +450,7 @@ async function createProfile(db: Db, application: typeof applications.$inferSele
     if (!claimed) throw new DomainError("conflict");
   } else {
     const [created] = await db.insert(agencyProfiles).values({
-      slug: uniqueSlug(a.agencyName!), name: a.agencyName!, kind: role === "mother_agency" ? "mother" : "local", country: a.country!, city: a.city!,
+      slug: uniqueSlug(a.agencyName!), name: a.agencyName!, kind: "mother", country: a.country!, city: a.city!,
       description: a.description ?? "", markets: a.markets ?? [], website: a.website ?? null, listed: true, claimedAt: now, businessVerifiedAt: now,
       logoFileId: application.profileImageFileId,
     }).returning({ id: agencyProfiles.id });
@@ -558,6 +559,7 @@ export const applicationOperations = [
     handler: async ({ db, actor, params, input }) => {
       const row = await db.transaction(async (tx) => {
         const current = await lockApplication(tx, params.id!);
+        if (!(MEMBER_ROLES as readonly string[]).includes(current.role)) throw new DomainError("not_found");
         if (ownReviewConflict(actor, current.userId)) throw new DomainError("conflict_of_interest");
         if (current.status !== "under_review") throw new DomainError("wrong_state");
         const rejected = await moveApplication(tx, current, "rejected", { actorId: actor.userId, asStaff: true, ...input }, { decidedAt: new Date(), decidedBy: actor.userId, decisionReason: input.message });

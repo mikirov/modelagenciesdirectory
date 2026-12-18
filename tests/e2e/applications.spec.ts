@@ -18,10 +18,10 @@ async function latestLetter(to: string) {
   throw new Error(`No decision email to ${to}`);
 }
 
-async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Page> {
+async function staffPage(browser: Parameters<typeof newVisitor>[0], name = "Synthetic Reviewer"): Promise<Page> {
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("staff");
-  await register(page, email, "Synthetic Reviewer");
+  await register(page, email, name);
   await page.goto("/admin");
   await expect(page.getByText("This page is not here")).toBeVisible();
   await grantStaff(email, "super_admin");
@@ -109,7 +109,8 @@ test("a rejected application sends a decision email", async ({ browser }) => {
   await admin.goto(`/admin/applications?q=${encodeURIComponent(name)}`);
   await admin.getByRole("link", { name }).click();
   await admin.getByRole("button", { name: "Start review" }).click();
-  await admin.getByRole("button", { name: "Reject" }).click();
+  await expect(admin.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
+  await admin.getByRole("button", { name: "Reject", exact: true }).first().click();
   await admin.getByRole("dialog").getByLabel("Message to the member").fill("The experience section is incomplete.");
   await admin.getByRole("dialog").getByRole("button", { name: "Reject", exact: true }).click();
   await expect(admin.getByText("Rejected").first()).toBeVisible();
@@ -151,12 +152,12 @@ test("a user can have only one application in progress and one role", async ({ b
   });
   expect(blocked.status).toBe(409);
   expect(blocked.payload.error.code).toBe("application_exists");
-  expect(await sql`select id from applications a join users u on u.id = a.user_id where u.email = ${email}`).toHaveLength(1);
+  expect(await sql`select a.id from applications a join users u on u.id = a.user_id where u.email = ${email}`).toHaveLength(1);
 
   await page.goto("/app/application");
   await page.getByRole("button", { name: "Discard draft" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Discard draft" }).click();
-  await expect(page.getByText("Withdrawn", { exact: true })).toBeVisible();
+  await expect(page.getByText("Withdrawn", { exact: true }).first()).toBeVisible();
   await page.getByRole("link", { name: "Apply for another account type" }).click();
   await expect(page).toHaveURL(/\/app\/apply$/);
   await page.getByRole("link", { name: "Start application: Photographer" }).click();
@@ -184,8 +185,8 @@ test("a user with a role cannot start another application", async ({ browser }) 
 });
 
 test("a super administrator can review and approve their own application", async ({ browser }) => {
-  const page = await staffPage(browser);
   const name = `Super Own ${randomUUID().slice(0, 8)}`;
+  const page = await staffPage(browser, name);
   await page.goto("/app/apply/freelance_model");
   await page.getByLabel("Professional name").fill(name);
   await page.getByLabel("Date of birth").fill("1999-05-05");
@@ -228,12 +229,9 @@ test("under 18: blocked when closed, then the guardian decides", async ({ browse
     await page.getByLabel("Your professional experience").fill("Synthetic experience used by an automated test.");
     await page.getByRole("radio", { name: "My agency is not listed yet" }).check();
     await page.getByLabel("Agency name").fill("Sample Mother Agency");
-    await page.getByLabel("Agency type").selectOption("mother");
-    await page.getByLabel("Country of your agency").selectOption("BG");
+      await page.getByLabel("Country of your agency").selectOption("BG");
     await page.getByLabel("City of your agency").fill("Sofia");
     await page.getByLabel("Represented since").fill(`${year - 1}-01-01`);
-    await page.getByLabel("Proof of identity").setInputFiles(pdf("identity.pdf"));
-    await expect(page.getByText("identity.pdf").first()).toBeVisible();
     await page.getByLabel("Proof of representation").setInputFiles(pdf("contract.pdf"));
     await expect(page.getByText("contract.pdf").first()).toBeVisible();
     await page.getByRole("button", { name: "Submit application" }).click();

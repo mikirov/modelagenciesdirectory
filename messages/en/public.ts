@@ -81,7 +81,6 @@ const publicPages = {
           "Your portfolio website, and optionally your Instagram or other professional profile.",
           "A summary of your professional experience and where you have worked.",
           "If you are under 18, your parent or guardian’s name, email address and relationship to you.",
-          "Proof of identity, if a reviewer asks for it.",
         ],
       },
       represented_model: {
@@ -101,7 +100,7 @@ const publicPages = {
           "Your portfolio website, and optionally your Instagram or other professional profile.",
           "A summary of your professional experience and where you have worked.",
           "If you are under 18, your parent or guardian’s name, email address and relationship to you.",
-          "Proof of identity and proof of representation, such as a contract page or a confirmation from your mother agency.",
+          "Proof of representation, such as a contract page or a confirmation from your mother agency.",
         ],
       },
       mother_agency: {
@@ -112,7 +111,7 @@ const publicPages = {
         lead: "A mother agency account lets you check the partner agencies you place models with, and document how those models work.",
         who: [
           "You run or represent a mother agency that places models with partner agencies.",
-          "Your account lets you research local agencies and models, review those you have a verified relationship with, and see industry insights where enough data exists.",
+          "Your account lets you research agencies and models, review those you have a verified relationship with, and see industry insights where enough data exists.",
           "Reviewers check that your agency exists and that you may act for it.",
         ],
         need: [
@@ -124,26 +123,7 @@ const publicPages = {
           "Proof that you may represent the agency, such as a register entry with your name or a signed authorisation.",
         ],
       },
-      local_agency: {
-        metaTitle: "Apply as a local agency",
-        metaDescription: "Apply as a local agency on MAD. Claim an existing listing or create one, show your business details, and join the directory.",
-        title: "Apply as a local agency",
-        cta: "Apply as a local agency",
-        lead: "A local agency account starts with your listing. Claim it or create one, then reply to reviews and record how models worked with you.",
-        who: [
-          "You run or represent an agency that books models in your market.",
-          "You can claim an existing directory listing or create one, then reply to reviews and review the conduct of models you have worked with.",
-          "Payment never changes your listing, your scores or your search order.",
-        ],
-        need: [
-          "Your agency name, registered company name and registration number in all cases, plus the existing listing if you want to claim one.",
-          "Your agency’s country, city, markets and a description for its profile.",
-          "Your website, business email address and optional business phone number.",
-          "Your position at the agency that books models in your market.",
-          "Proof of business, such as a recent company registration extract.",
-          "Proof that you may represent the agency, such as a register entry with your name or a signed authorisation.",
-        ],
-      },
+
       photographer: {
         metaTitle: "Apply as a photographer",
         metaDescription: "Apply as a photographer on MAD. Share your portfolio, experience with models and proof of professional work for review.",
@@ -159,7 +139,6 @@ const publicPages = {
           "Your professional name, country and city.",
           "Your portfolio website, and optionally your Instagram or other professional profile.",
           "A summary of your work with models.",
-          "Proof of identity, such as a passport or identity card with the number covered.",
           "Proof of professional work, such as an invoice, call sheet or published credit.",
         ],
       },
@@ -256,7 +235,7 @@ const publicPages = {
     title: "Trust and safety",
     intro: "Reviews can affect someone’s work. These are the rules that decide what is published, and what happens when someone disagrees.",
     sections: [
-      { id: "who", title: "Who may review whom", body: ["Represented models may review agencies. Mother agencies may review local agencies and models. Local agencies, photographers and brands may review models. Nobody else can review anyone, and nobody can review themselves or their own organisation.", "Every review needs a relationship that we have verified. One relationship, one review."] },
+      { id: "who", title: "Who may review whom", body: ["Represented models may review mother agencies. Mother agencies, photographers and brands may review models. Nobody else can review anyone, and nobody can review themselves or their own organisation.", "Every review needs a relationship that we have verified. One relationship, one review."] },
       { id: "evidence", title: "Evidence", body: ["We ask for the least that proves the point: a contract page, booking confirmation, placement record or invoice. You can cover amounts and other people’s details.", "Files are encrypted. Only you and the reviewers handling the case can open them, and every opening is logged. The other side is never shown your evidence automatically."] },
       { id: "never", title: "Never allowed", body: ["Comments on appearance, body, weight, age, ethnicity, private relationships or lifestyle. Threats, harassment or discrimination. Phone numbers, addresses or other private details. Serious accusations without evidence. Reviews written for money or favours."] },
       { id: "reply", title: "Right of reply", body: ["The reviewed party sees a review after moderation and before publication, and can reply. Replies are checked by the same rules and appear below the review. Replying is free."] },

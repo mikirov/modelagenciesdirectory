@@ -98,7 +98,6 @@ export const LAYOUTS: Record<MemberRole, Section[]> = {
   freelance_model: ["steps", "saved", "recent", "notices", "membership", "privacy"],
   represented_model: ["steps", "totals", "reviews", "notices", "saved", "recent", "membership"],
   mother_agency: ["steps", "saved", "reviews", "agency", "notices", "recent", "membership"],
-  local_agency: ["steps", "agency", "reviews", "notices", "saved", "membership"],
   photographer: ["steps", "reviews", "relationships", "notices", "membership"],
   brand_client: ["steps", "reviews", "relationships", "notices", "membership"],
 };

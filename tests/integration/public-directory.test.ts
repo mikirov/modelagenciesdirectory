@@ -36,12 +36,12 @@ describe("public summary directory", () => {
   test("agency search lists only listed agencies with summary fields", async () => {
     const logoOwner = await makeUser();
     const logo = await uploadImage(logoOwner, "agency_logo");
-    const listed = await makeAgency("local");
+    const listed = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({
       name: "Public Agency", country: "IT", city: "SECRET-AGENCY-CITY", description: "SECRET-AGENCY-DESCRIPTION", logoFileId: logo,
     }).where(eq(schema.agencyProfiles.id, listed.id));
     await db.insert(schema.agencyPrivate).values({ agencyId: listed.id, legalName: "SECRET-LEGAL-NAME", contactEmail: "secret@example.test" });
-    const unlisted = await makeAgency("local");
+    const unlisted = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, unlisted.id));
 
     const result = await searchPublicDirectory(db, "agency", { page: 1 });
@@ -128,9 +128,9 @@ describe("public summary directory", () => {
   });
 
   test("search filters by name and country for every type", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ name: "Alpha Agency", country: "IT" }).where(eq(schema.agencyProfiles.id, agency.id));
-    const otherAgency = await makeAgency("local");
+    const otherAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ name: "Beta Agency", country: "FR" }).where(eq(schema.agencyProfiles.id, otherAgency.id));
 
     const modelOwner = await makeUser({ roles: ["represented_model"] });
@@ -165,7 +165,7 @@ describe("public summary directory", () => {
   });
 
   test("pagination uses the public page size and reports the full total", async () => {
-    for (let index = 0; index < PUBLIC_DIRECTORY_PAGE_SIZE + 1; index += 1) await makeAgency("local");
+    for (let index = 0; index < PUBLIC_DIRECTORY_PAGE_SIZE + 1; index += 1) await makeAgency("mother");
     const first = await searchPublicDirectory(db, "agency", { page: 1 });
     const second = await searchPublicDirectory(db, "agency", { page: 2 });
     expect(PUBLIC_DIRECTORY_PAGE_SIZE).toBe(24);
@@ -189,8 +189,8 @@ describe("public summary directory", () => {
 
 describe("public summary lookup", () => {
   test("returns visible summaries by slug or user id and null for hidden keys", async () => {
-    const listed = await makeAgency("local");
-    const unlisted = await makeAgency("local");
+    const listed = await makeAgency("mother");
+    const unlisted = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, unlisted.id));
     const adult = await makeModel(await makeUser({ roles: ["represented_model"] }), "1990-01-01");
     const minor = await makeModel(await makeUser({ roles: ["freelance_model"] }), minorBirth());
@@ -222,9 +222,9 @@ describe("public summary lookup", () => {
   });
 
   test("countries include only visible profiles", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ country: "IT" }).where(eq(schema.agencyProfiles.id, agency.id));
-    const hiddenAgency = await makeAgency("local");
+    const hiddenAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ country: "ES", listed: false }).where(eq(schema.agencyProfiles.id, hiddenAgency.id));
 
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));

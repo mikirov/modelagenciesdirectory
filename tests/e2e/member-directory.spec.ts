@@ -69,9 +69,9 @@ test("archived profiles are omitted from member lists, while direct pages show a
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("archived-viewer");
   await register(page, email, "Synthetic Archived Viewer");
-  await grantRole(email, "local_agency");
+  await grantRole(email, "mother_agency");
 
-  const agency = await sampleAgency("local", `Archived Agency ${randomUUID().slice(0, 6)}`);
+  const agency = await sampleAgency("mother", `Archived Agency ${randomUUID().slice(0, 6)}`);
   await sql`update agency_profiles set archived_at = now() where id = ${agency.id}`;
   await addPublishedReviews({ kind: "agency", agencyId: agency.id }, ["Archived agency review one", "Archived agency review two", "Archived agency review three"]);
 
@@ -153,11 +153,11 @@ test("archived own profile, organisation and photo settings pages show the archi
   const organisationPage = await (await newVisitor(browser)).newPage();
   const agencyEmail = newEmail("archived-owner-agency");
   await register(organisationPage, agencyEmail, "Synthetic Archived Agency");
-  await grantRole(agencyEmail, "local_agency");
+  await grantRole(agencyEmail, "mother_agency");
   const [agencyOwner] = await sql<{ id: string }[]>`select id from users where email = ${agencyEmail}`;
   const agencySlug = `archived-own-agency-${randomUUID().slice(0, 6)}`;
   const [agency] = await sql<{ id: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, archived_at)
-    values (${agencySlug}, 'Archived Own Agency', 'local', 'IT', 'Milan', '', '{}', true, true, now()) returning id`;
+    values (${agencySlug}, 'Archived Own Agency', 'mother', 'IT', 'Milan', '', '{}', true, true, now()) returning id`;
   await sql`insert into agency_representatives (agency_id, user_id, position) values (${agency!.id}, ${agencyOwner!.id}, 'Director')`;
   await organisationPage.goto("/app/organisation");
   await expect(organisationPage.getByRole("heading", { level: 1 })).toHaveText("My agency");
@@ -178,7 +178,7 @@ test("archived own profile, organisation and photo settings pages show the archi
 
 test("a member of every role can open every member list and detail page and sees the brands menu item", async ({ browser }) => {
   test.setTimeout(300_000);
-  const agency = await sampleAgency("local", `Synthetic Agency ${randomUUID().slice(0, 6)}`);
+  const agency = await sampleAgency("mother", `Synthetic Agency ${randomUUID().slice(0, 6)}`);
   const model = await sampleModelProfile((await person("model")).email);
   const photographerOwner = await person("photographer");
   const photographer = await samplePhotographerProfile(photographerOwner.email);
@@ -242,7 +242,7 @@ test("member detail pages show gated fields, link back to lists and are linked f
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("detail-viewer");
   await register(page, email, "Synthetic Detail Viewer");
-  await grantRole(email, "local_agency");
+  await grantRole(email, "mother_agency");
 
   const model = await sampleModelProfile((await person("relationship-model")).email);
 

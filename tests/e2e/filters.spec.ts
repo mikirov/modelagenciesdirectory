@@ -18,7 +18,7 @@ test("agency filters models by verified work, city and review visibility", async
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("agency");
   await register(page, email, "Synthetic Agency Member");
-  await grantRole(email, "local_agency");
+  await grantRole(email, "mother_agency");
 
   const withVerifiedWork = await sampleModelProfile(await person("verified-model"));
   await sampleCampaign(withVerifiedWork.id, "verified");
@@ -111,7 +111,7 @@ test("the photographers list respects visibility, role and relationship", async 
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("agency");
   await register(page, email, "Synthetic Agency Member");
-  await grantRole(email, "local_agency");
+  await grantRole(email, "mother_agency");
 
   const target = await sampleModelProfile(await person("photoshoot-model"));
 

@@ -30,7 +30,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
   const canReview = actor.roles.some((role) => role !== "freelance_model");
   // Freelance models write no reviews, but always keep their right to reply to one.
   const reviewsItem = canReview ? { href: "/app/reviews", label: t("reviews") } : { href: "/app/reviews?view=about", label: m("tabs.aboutMe") };
-  const isAgency = actor.roles.some((role) => role === "mother_agency" || role === "local_agency");
+  const isAgency = actor.roles.includes("mother_agency");
 
   const item = (href: string, label: string, show = true): NavItem[] => (show ? [{ href, label }] : []);
   const groups: Array<{ title?: string; items: NavItem[] }> = [

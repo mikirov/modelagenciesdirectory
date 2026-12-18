@@ -26,8 +26,8 @@ async function relate(userId: string, target: { agencyId?: string; modelId?: str
   return id;
 }
 async function setup() {
-  const owner = await makeUser({ roles: ["local_agency"], paid: false });
-  const agency = await makeAgency("local", owner);
+  const owner = await makeUser({ roles: ["mother_agency"], paid: false });
+  const agency = await makeAgency("mother", owner);
   const model = await makeUser({ roles: ["represented_model"] });
   const { id } = await call<{ id: string }>(model, "POST", "/reviews", { relationshipId: await relate(model, { agencyId: agency.id }), ...agencyReview });
   return { owner, agency, model, id };
@@ -38,9 +38,9 @@ const visible = (agencyId: string) => publishedReviews(db, "agency", agencyId);
 
 describe("who can document and review what", () => {
   test("every role, through the real API", async () => {
-    const local = await makeAgency("local"), mother = await makeAgency("mother");
+    const local = await makeAgency("mother"), mother = await makeAgency("mother");
     const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
-    const attempt = async (role: Parameters<typeof makeUser>[0] extends infer _ ? "freelance_model" | "represented_model" | "mother_agency" | "local_agency" | "photographer" | "brand_client" : never, target: { agencyId?: string; modelId?: string }) => {
+    const attempt = async (role: Parameters<typeof makeUser>[0] extends infer _ ? "freelance_model" | "represented_model" | "mother_agency" | "mother_agency" | "photographer" | "brand_client" : never, target: { agencyId?: string; modelId?: string }) => {
       const user = await makeUser({ roles: [role] });
       return outcome(relate(user, target, false));
     };
@@ -49,17 +49,17 @@ describe("who can document and review what", () => {
     expect(await attempt("represented_model", { agencyId: local.id })).toBe("ok");
     expect(await attempt("represented_model", { agencyId: mother.id })).toBe("ok");
     expect(await attempt("represented_model", { modelId: model.id })).toBe("role_not_allowed");
-    expect(await attempt("mother_agency", { agencyId: local.id })).toBe("ok");
-    expect(await attempt("mother_agency", { agencyId: mother.id })).toBe("local_agencies_only");
+    expect(await attempt("mother_agency", { agencyId: local.id })).toBe("role_not_allowed");
+    expect(await attempt("mother_agency", { agencyId: mother.id })).toBe("role_not_allowed");
     expect(await attempt("mother_agency", { modelId: model.id })).toBe("ok");
-    for (const role of ["local_agency", "photographer", "brand_client"] as const) {
+    for (const role of ["photographer", "brand_client"] as const) {
       expect(await attempt(role, { agencyId: local.id })).toBe("role_not_allowed");
       expect(await attempt(role, { modelId: model.id })).toBe("ok");
     }
   });
 
   test("a review needs the member's own, verified relationship, and only one per relationship", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const [model, other] = [await makeUser({ roles: ["represented_model"] }), await makeUser({ roles: ["represented_model"] })];
     const pending = await relate(model, { agencyId: agency.id }, false);
     expect(await outcome(call(model, "POST", "/reviews", { relationshipId: pending, ...agencyReview }))).toBe("relationship_required");
@@ -111,7 +111,7 @@ describe("moderation and right of reply", () => {
     expect(await publishDue(db)).toBe(0);
     await db.update(schema.agencyReviews).set({ replyDeadline: new Date(Date.now() - 1000) });
     expect(await publishDue(db)).toBe(1);
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const model = await makeUser({ roles: ["represented_model"] });
     const { id } = await call<{ id: string }>(model, "POST", "/reviews", { relationshipId: await relate(model, { agencyId: agency.id }), ...agencyReview });
     await moderate(id, "approve");
@@ -129,7 +129,7 @@ describe("moderation and right of reply", () => {
 
   test("copied reviews and bursts are marked for the moderator", async () => {
     await setSetting("reviews.reply_window_days", 0);
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     let last = "";
     for (let index = 0; index < 4; index += 1) {
       const model = await makeUser({ roles: ["represented_model"] });
@@ -241,7 +241,7 @@ describe("members under 18", () => {
   }
 
   test("relationships and reviews wait for the guardian, and need that consent", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const without = await minor([]);
     expect(await outcome(relate(without.user, { agencyId: agency.id }, false))).toBe("guardian_required");
     const { user, guardian } = await minor(["reviews"]);

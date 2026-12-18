@@ -24,7 +24,7 @@ test("every public page has its title, description, address, share picture and s
   await grantRole(brandOwner.email, "brand_client");
   const brand = await sampleBrandProfile(brandOwner.email);
   const PAGES = [
-    "/", "/apply", "/apply/freelance_model", "/apply/represented_model", "/apply/mother_agency", "/apply/local_agency", "/apply/photographer", "/apply/brand_client",
+    "/", "/apply", "/apply/freelance_model", "/apply/represented_model", "/apply/mother_agency", "/apply/photographer", "/apply/brand_client",
     "/agencies", "/models", "/photographers", "/brands", "/how-it-works", "/membership", "/trust", "/about", "/guides", "/guides/how-to-check-a-modelling-agency",
     `/agencies/${agency.slug}`, `/models/${model.slug}`, `/photographers/${photographer.userId}`, `/brands/${brand.userId}`, "/agencies/in/italy",
     ...POLICY_SLUGS.map((slug) => `/legal/${slug}`),
@@ -95,7 +95,7 @@ test("share pictures exist only for real pages, and addresses that do not exist 
 
 test("page two of a place is its own address", async ({ request, baseURL }) => {
   const city = `Testville ${Math.random().toString(36).slice(2, 8)}`;
-  await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic) select 'page-' || ${city.slice(-6)} || '-' || n, 'Sample ' || n, 'local', 'PT', ${city}, true, true from generate_series(1, 25) n`;
+  await sql`insert into agency_profiles (slug, name, kind, country, city, listed, synthetic) select 'page-' || ${city.slice(-6)} || '-' || n, 'Sample ' || n, 'mother', 'PT', ${city}, true, true from generate_series(1, 25) n`;
   expect((await request.get(`/agencies/in/portugal/${city.toLowerCase().replace(" ", "-")}`)).status(), "city place page").toBe(404);
   const html = await (await request.get("/agencies/in/portugal?page=2")).text();
   expect(html).toContain(`<link rel="canonical" href="${baseURL}/agencies/in/portugal?page=2"`);

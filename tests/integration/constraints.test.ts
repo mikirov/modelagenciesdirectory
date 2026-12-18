@@ -21,7 +21,7 @@ describe("the database refuses what the application should never attempt", () =>
   beforeAll(async () => {
     await reset();
     memberId = await makeUser({ roles: ["represented_model"] });
-    agencyId = (await makeAgency("local")).id;
+    agencyId = (await makeAgency("mother")).id;
     modelId = (await makeModel(await makeUser({ roles: ["represented_model"] }))).id;
     const [relationship] = await db.insert(schema.professionalRelationships).values({
       userId: memberId, role: "represented_model", targetAgencyId: agencyId, kind: "placement", startedOn: "2026-01-01", description: "Synthetic", status: "verified",

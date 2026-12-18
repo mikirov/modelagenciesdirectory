@@ -570,7 +570,8 @@ async function approveAgencyClaim(tx: Db, claim: ClaimSubject, staffId: string, 
   if (agency.archivedAt || !agency.claimable || placeholderChecks.some((ok) => !ok)) throw new DomainError("wrong_state");
   if (representativeUsers.some((row) => row.id === claim.claimantId)) throw new DomainError("wrong_state");
   await lockClaimant(tx, claim.claimantId);
-  const role: MemberRole = agency.kind === "mother" ? "mother_agency" : "local_agency";
+  if (agency.kind !== "mother") throw new DomainError("wrong_state");
+  const role: MemberRole = "mother_agency";
   const placeholderIds = representativeUsers.map((row) => row.id);
   if (placeholderIds.length > 0) {
     await tx.update(agencyRepresentatives).set({ revokedAt: now })

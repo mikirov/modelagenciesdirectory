@@ -113,7 +113,6 @@ const platform = {
         freelance_model: { title: "Freelance model membership", about: "How an approved freelance model pays.", empty: "Not decided, not sold", options: { stripe: "Price from Stripe", free: "Free after approval", closed: "Not sold" } },
         represented_model: { title: "Represented model membership", about: "How an approved represented model pays.", empty: "Not decided, not sold", options: { stripe: "Price from Stripe", free: "Free after approval", closed: "Not sold" } },
         mother_agency: { title: "Mother agency membership", about: "How an approved mother agency pays.", empty: "Not decided, not sold", options: { stripe: "Price from Stripe", free: "Free after approval", closed: "Not sold" } },
-        verified_agency: { title: "Verified Agency membership", about: "How an approved local agency pays.", empty: "Not decided, not sold", options: { stripe: "Price from Stripe", free: "Free after approval", closed: "Not sold" } },
         photographer: { title: "Photographer membership", about: "How an approved photographer pays. They cannot activate a membership until this is decided.", empty: "Not decided, not sold", options: { stripe: "Price from Stripe", free: "Free after approval", closed: "Not sold" } },
         brand_client: { title: "Brand and client membership", about: "How an approved brand or client pays. They cannot activate a membership until this is decided.", empty: "Not decided, not sold", options: { stripe: "Price from Stripe", free: "Free after approval", closed: "Not sold" } },
       },
@@ -125,7 +124,6 @@ const platform = {
         photographer: { browse: { title: "Photographers can use the agency directory", about: "Opens agency profiles, agency reviews, saved lists and comparison to photographers with an active membership.", empty: "" } },
         brand_client: { browse: { title: "Brands and clients can use the agency directory", about: "Opens agency profiles, agency reviews, saved lists and comparison to brands and clients with an active membership.", empty: "" } },
         mother_agency: { reports: { title: "Mother agencies can send financial reports", about: "Represented models always can. This opens the same form to mother agencies.", empty: "" } },
-        local_agency: { reports: { title: "Local agencies can send financial reports", about: "Represented models always can. This opens the same form to local agencies.", empty: "" } },
       },
       visibility: {
         model_reviews: { title: "Who can read reviews about models", about: "Decides whether agencies, photographers and brands see scores and reviews on model profiles.", empty: "", options: { subject_only: "Only the model", eligible_members: "Members who may browse models" } },

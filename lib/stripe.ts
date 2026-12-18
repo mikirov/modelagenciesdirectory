@@ -31,7 +31,6 @@ const OVERRIDES: Record<Product, string> = {
   freelance_model: "STRIPE_PRICE_FREELANCE_MODEL",
   represented_model: "STRIPE_PRICE_REPRESENTED_MODEL",
   mother_agency: "STRIPE_PRICE_MOTHER_AGENCY",
-  verified_agency: "STRIPE_PRICE_VERIFIED_AGENCY",
   photographer: "STRIPE_PRICE_PHOTOGRAPHER",
   brand_client: "STRIPE_PRICE_BRAND_CLIENT",
 };

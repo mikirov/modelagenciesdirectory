@@ -9,15 +9,15 @@ import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, up
 beforeEach(reset);
 
 test("staff who represent the reviewed agency cannot open the evidence about it", async () => {
-  const insider = await makeUser({ roles: ["local_agency"], staff: ["verification_reviewer"] });
-  const agency = await makeAgency("local", insider);
+  const insider = await makeUser({ roles: ["mother_agency"], staff: ["verification_reviewer"] });
+  const agency = await makeAgency("mother", insider);
   const model = await makeUser({ roles: ["represented_model"] });
   const file = await upload(model, "relationship");
   await call(model, "POST", "/relationships", { agencyId: agency.id, kind: "booking", startedOn: "2026-01-10", endedOn: "2026-02-10", description: "Synthetic booking for an automated test.", files: [file] });
   expect(await outcome(openFile(db, await actorFor(insider), file))).toBe("not_found");
   expect(await outcome(openFile(db, await actorFor(await makeUser({ staff: ["verification_reviewer"] })), file))).toBe("ok");
   // Their work on other agencies is not affected.
-  const other = await makeAgency("local");
+  const other = await makeAgency("mother");
   const second = await upload(model, "relationship");
   await call(model, "POST", "/relationships", { agencyId: other.id, kind: "booking", startedOn: "2026-03-10", endedOn: "2026-04-10", description: "Another synthetic booking for a test.", files: [second] });
   expect(await outcome(openFile(db, await actorFor(insider), second))).toBe("ok");
@@ -25,8 +25,8 @@ test("staff who represent the reviewed agency cannot open the evidence about it"
 
 test("whoever decided one appeal cannot take the next one in the same case", async () => {
   const [first, second, third] = [await makeUser({ staff: ["case_reviewer"] }), await makeUser({ staff: ["case_reviewer"] }), await makeUser({ staff: ["case_reviewer"] })];
-  const owner = await makeUser({ roles: ["local_agency"] });
-  const agency = await makeAgency("local", owner);
+  const owner = await makeUser({ roles: ["mother_agency"] });
+  const agency = await makeAgency("mother", owner);
   const model = await makeUser({ roles: ["represented_model"] });
   const [relationship] = await db.insert(schema.professionalRelationships).values({ userId: model, role: "represented_model", targetAgencyId: agency.id, kind: "booking", startedOn: "2026-01-10", description: "Synthetic", status: "verified" }).returning();
   const [review] = await db.insert(schema.agencyReviews).values({ reviewerId: model, reviewerRole: "represented_model", agencyId: agency.id, relationshipId: relationship!.id, title: "Synthetic", body: "Synthetic", status: "published" }).returning();
@@ -54,7 +54,7 @@ test("when a guardian withdraws, nothing stays waiting for them", async () => {
   await makeModel(minor, `${new Date().getFullYear() - 16}-01-01`);
   const guardian = await makeUser();
   const [link] = await db.insert(schema.guardianRelationships).values({ minorUserId: minor, guardianUserId: guardian, guardianName: "Synthetic", guardianEmail: "g@example.test", relationship: "Mother", status: "verified" }).returning();
-  const agency = await makeAgency("local");
+  const agency = await makeAgency("mother");
   const [relationship] = await db.insert(schema.professionalRelationships).values({ userId: minor, role: "represented_model", targetAgencyId: agency.id, kind: "booking", startedOn: "2026-01-10", description: "Synthetic", status: "awaiting_guardian" }).returning();
   const [review] = await db.insert(schema.agencyReviews).values({ reviewerId: minor, reviewerRole: "represented_model", agencyId: agency.id, relationshipId: relationship!.id, title: "Synthetic", body: "Synthetic", status: "awaiting_guardian" }).returning();
   await call(guardian, "POST", `/guardian/relationships/${link!.id}/withdraw`, {});
@@ -72,7 +72,7 @@ test("at 18 a guardian's control ends by itself", async () => {
   const guardian = await makeUser();
   const profile = await makeModel(member, `${year - 16}-01-01`);
   const [link] = await db.insert(schema.guardianRelationships).values({ minorUserId: member, guardianUserId: guardian, guardianName: "Synthetic", guardianEmail: "g@example.test", relationship: "Mother", status: "verified" }).returning();
-  const agency = await makeAgency("local");
+  const agency = await makeAgency("mother");
   const [relationship] = await db.insert(schema.professionalRelationships).values({ userId: member, role: "represented_model", targetAgencyId: agency.id, kind: "booking", startedOn: "2026-01-10", description: "Synthetic", status: "verified" }).returning();
   const [review] = await db.insert(schema.agencyReviews).values({ reviewerId: member, reviewerRole: "represented_model", agencyId: agency.id, relationshipId: relationship!.id, title: "Synthetic", body: "Synthetic", status: "awaiting_guardian" }).returning();
   const [approval] = await db.insert(schema.guardianApprovals).values({ guardianRelationshipId: link!.id, subject: "agency_review", subjectId: review!.id }).returning();
@@ -98,7 +98,7 @@ test("at 18 a guardian's control ends by itself", async () => {
 test("reports about the safety of someone under 18 come first", async () => {
   const { abuseQueue } = await import("@/lib/domain/cases");
   const reporter = await makeUser();
-  const agency = await makeAgency("local");
+  const agency = await makeAgency("mother");
   for (const [category, minutes] of [["fake", 30], ["minor_safety", 5], ["other", 60]] as const) await db.insert(schema.abuseReports).values({ reporterId: reporter, subjectType: "agency", subjectId: agency.id, category, body: "Synthetic report text.", createdAt: new Date(Date.now() - minutes * 60_000) });
   expect((await abuseQueue(db, { status: "open", page: 1 })).rows.map((row) => row.report.category)).toEqual(["minor_safety", "other", "fake"]);
 });

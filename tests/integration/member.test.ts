@@ -101,8 +101,8 @@ describe("home", () => {
   });
 
   test("what others wait for comes first", async () => {
-    const owner = await makeUser({ roles: ["local_agency"], paid: false });
-    const agency = await makeAgency("local", owner);
+    const owner = await makeUser({ roles: ["mother_agency"], paid: false });
+    const agency = await makeAgency("mother", owner);
     const model = await makeUser({ roles: ["represented_model"] });
     const { id } = await call<{ id: string }>(model, "POST", "/reviews", { relationshipId: await relate(model, { agencyId: agency.id }), ...review(AGENCY_DIMENSIONS, "A") });
     await call(moderator, "POST", `/admin/reviews/agency/${id}/moderate`, { action: "approve" });
@@ -113,7 +113,7 @@ describe("home", () => {
   });
 
   test("each role has its own layout", () => {
-    const roles: MemberRole[] = ["freelance_model", "represented_model", "mother_agency", "local_agency", "photographer", "brand_client"];
+    const roles: MemberRole[] = ["freelance_model", "represented_model", "mother_agency", "mother_agency", "photographer", "brand_client"];
     for (const role of roles) expect(layoutFor([role])[0]).toBe("steps");
     expect(layoutFor(["represented_model", "freelance_model"]).filter((name) => name === "saved")).toHaveLength(1);
   });
@@ -150,8 +150,8 @@ describe("a copy of my data", () => {
   test("has what the person wrote, and nothing internal or about others", async () => {
     const user = await makeUser({ roles: ["represented_model"], name: "Synthetic Exporter" });
     const model = await makeModel(user);
-    const owner = await makeUser({ roles: ["local_agency"], name: "Other Person Owner" });
-    const agency = await makeAgency("local", owner);
+    const owner = await makeUser({ roles: ["mother_agency"], name: "Other Person Owner" });
+    const agency = await makeAgency("mother", owner);
     const photographer = await makeUser({ roles: ["photographer"], name: "Other Person Photographer" });
     await db.insert(schema.accounts).values({ id: "synthetic-account", accountId: "google-subject", providerId: "google", userId: user, idToken: "SECRET-TOKEN" });
     await db.insert(schema.sessions).values({ id: "s1", token: "SECRET-SESSION", userId: user, expiresAt: new Date(Date.now() + 1e6) });
@@ -244,7 +244,7 @@ describe("deleting an account", () => {
     const { email } = await userOf(user);
     const model = await makeModel(user);
     await db.update(schema.modelProfiles).set({ professionalName: "Erasable Stage Name", bio: "Erasable bio", portfolioUrl: "https://erasable.example.test" }).where(eq(schema.modelProfiles.id, model.id));
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const photographer = await makeUser({ roles: ["photographer"] });
     await db.insert(schema.accounts).values({ id: "a1", accountId: email, providerId: "credential", userId: user, password: "hash" });
     await db.insert(schema.sessions).values({ id: "s3", token: "t3", userId: user, expiresAt: new Date(Date.now() + 1e6) });
@@ -265,7 +265,7 @@ describe("deleting an account", () => {
     await setSetting("reviews.reply_window_days", 0);
     const mine = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, { agencyId: agency.id }), ...review(AGENCY_DIMENSIONS, "KEPT") });
     await call(moderator, "POST", `/admin/reviews/agency/${mine.id}/moderate`, { action: "approve" });
-    const waiting = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, { agencyId: (await makeAgency("local")).id }), ...review(AGENCY_DIMENSIONS, "WAITING") });
+    const waiting = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, { agencyId: (await makeAgency("mother")).id }), ...review(AGENCY_DIMENSIONS, "WAITING") });
     const about = await call<{ id: string }>(photographer, "POST", "/reviews", { relationshipId: await relate(photographer, { modelId: model.id }), ...review(MODEL_DIMENSIONS, "ABOUT") });
     const verifiedReport = await report(user, "EUR", "10", "0");
     await report(user, "EUR", "10", "0", "draft");
@@ -377,8 +377,8 @@ describe("deleting an account", () => {
 
   test("a dispute on the person's review, or about their profile, has to be decided first", async () => {
     await setSetting("reviews.reply_window_days", 0);
-    const owner = await makeUser({ roles: ["local_agency"], paid: false });
-    const agency = await makeAgency("local", owner);
+    const owner = await makeUser({ roles: ["mother_agency"], paid: false });
+    const agency = await makeAgency("mother", owner);
     const user = await makeUser({ roles: ["represented_model"] });
     const { id } = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, { agencyId: agency.id }), ...review(AGENCY_DIMENSIONS, "B") });
     await call(moderator, "POST", `/admin/reviews/agency/${id}/moderate`, { action: "approve" });
@@ -390,10 +390,10 @@ describe("deleting an account", () => {
 
   test("evidence in an open abuse case stays until it is closed, and an agency without a representative can be claimed again", async () => {
     await setSetting("reviews.reply_window_days", 0);
-    const user = await makeUser({ roles: ["mother_agency"] });
+    const user = await makeUser({ roles: ["represented_model"] });
     const own = await makeAgency("mother", user);
     await db.update(schema.agencyProfiles).set({ claimedAt: new Date(), businessVerifiedAt: new Date() }).where(eq(schema.agencyProfiles.id, own.id));
-    const { id } = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, { agencyId: (await makeAgency("local")).id }), ...review(AGENCY_DIMENSIONS, "C") });
+    const { id } = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, { agencyId: (await makeAgency("mother")).id }), ...review(AGENCY_DIMENSIONS, "C") });
     await upload(user, "identity");
     const abuse = await call<{ id: string }>(await makeUser(), "POST", "/abuse-reports", { subjectType: "agency_review", subjectId: id, category: "fake", body: "Synthetic abuse report." });
     await db.update(schema.memberships).set({ status: "expired" });
@@ -410,8 +410,8 @@ describe("deleting an account", () => {
     const { id: applicationId } = await call<{ id: string }>(user, "POST", "/applications", {
       role: "represented_model", professionalName: "Synthetic Erasable Applicant", dateOfBirth: "1998-04-04", country: "BG", city: "Sofia",
       portfolioUrl: "https://portfolio.example.test", experience: "Synthetic experience for an automated test.", representedSince: "2025-01-01",
-      motherAgencySource: "new", newAgencyName: "Erasable Application Agency", newAgencyKind: "local", newAgencyCountry: "IT", newAgencyCity: "Milan",
-      identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")], newAgencyLogo: [logo],
+      motherAgencySource: "new", newAgencyName: "Erasable Application Agency", newAgencyKind: "mother", newAgencyCountry: "IT", newAgencyCity: "Milan",
+      proofFiles: [await upload(user, "professional_proof")], newAgencyLogo: [logo],
     });
     const [application] = await db.select().from(schema.applications).where(eq(schema.applications.id, applicationId));
     const agencyId = application!.answers.createdAgencyId as string;

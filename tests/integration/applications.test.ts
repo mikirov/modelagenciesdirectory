@@ -69,11 +69,10 @@ describe("applications", () => {
   test("files have to be the applicant's own and of the right kind", async () => {
     const [user, stranger] = [await makeUser(), await makeUser()];
     const represented = { role: "represented_model", motherAgencyName: "Sample Agency", motherAgencyCountry: "BG", representedSince: "2025-01-01" };
-    const identityFiles = [await upload(user, "identity")];
-    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, identityFiles, proofFiles: [] })))).toBe("invalid:proofFiles=files_required");
-    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, identityFiles, proofFiles: [await upload(stranger, "professional_proof")] })))).toBe("invalid:proofFiles=bad_file");
-    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, identityFiles, proofFiles: [await upload(user, "identity")] })))).toBe("invalid:proofFiles=bad_file");
-    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, identityFiles, proofFiles: [await upload(user, "professional_proof")] })))).toBe("ok");
+    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, proofFiles: [] })))).toBe("invalid:proofFiles=files_required");
+    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, proofFiles: [await upload(stranger, "professional_proof")] })))).toBe("invalid:proofFiles=bad_file");
+    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, proofFiles: [await upload(user, "identity")] })))).toBe("invalid:proofFiles=bad_file");
+    expect(await outcome(call(user, "POST", "/applications", model({ ...represented, proofFiles: [await upload(user, "professional_proof")] })))).toBe("ok");
   });
 
   test("roles are separated: members, other staff and the applicant cannot decide", async () => {
@@ -88,11 +87,11 @@ describe("applications", () => {
     expect(await outcome(call(applicant, "POST", `/admin/verifications/${check!.id}/decide`, { status: "verified" }))).toBe("conflict_of_interest");
   });
 
-  test("a local agency claims its existing listing through the application", async () => {
+  test("a mother agency claims its existing listing through the application", async () => {
     const user = await makeUser();
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     const { id } = await call<{ id: string }>(user, "POST", "/applications", {
-      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      role: "mother_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
       contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
       businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
     });
@@ -107,9 +106,9 @@ describe("applications", () => {
 
   test("approval is refused when the selected or existing listing is archived or invalid", async () => {
     const user = await makeUser();
-    const listing = await makeAgency("local", undefined);
+    const listing = await makeAgency("mother", undefined);
     const { id } = await call<{ id: string }>(user, "POST", "/applications", {
-      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      role: "mother_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
       contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
       businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
     });
@@ -125,9 +124,9 @@ describe("applications", () => {
     expect(await db.select().from(schema.agencyRepresentatives).where(eq(schema.agencyRepresentatives.agencyId, listing.id))).toEqual([]);
 
     const secondUser = await makeUser();
-    const secondListing = await makeAgency("local");
+    const secondListing = await makeAgency("mother");
     const second = await call<{ id: string }>(secondUser, "POST", "/applications", {
-      role: "local_agency", agencyName: "Sample Second Agency", legalName: "Second Sample Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://second.example.test",
+      role: "mother_agency", agencyName: "Sample Second Agency", legalName: "Second Sample Agency Ltd", registrationNumber: "SYN-2", country: "IT", city: "Milan", website: "https://second.example.test",
       contactEmail: "office@second.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.",
       businessFiles: [await upload(secondUser, "business")], proofFiles: [await upload(secondUser, "professional_proof")],
     });
@@ -151,10 +150,10 @@ describe("applications", () => {
 
   test("an archived agency listing cannot be selected for an application", async () => {
     const user = await makeUser();
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
     const result = await outcome(call(user, "POST", "/applications", {
-      role: "local_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
+      role: "mother_agency", agencyName: "Sample Agency", legalName: "Sample Agency Ltd", registrationNumber: "SYN-1", country: "IT", city: "Milan", website: "https://agency.example.test",
       contactEmail: "office@agency.example.test", position: "Director", markets: ["runway"], description: "Synthetic agency for an automated test.", existingAgencyId: listing.id,
       businessFiles: [await upload(user, "business")], proofFiles: [await upload(user, "professional_proof")],
     }));
@@ -167,7 +166,7 @@ describe("applicants under 18", () => {
   const minor = (overrides = {}) => model({ role: "represented_model", dateOfBirth: bornYearsAgo(16), guardianName: "Synthetic Guardian", guardianEmail, guardianRelationship: "Mother", motherAgencyName: "Sample", motherAgencyCountry: "BG", representedSince: "2025-01-01", ...overrides });
 
   async function apply(user: string) {
-    return call<{ id: string; status: string }>(user, "POST", "/applications", minor({ identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")] }));
+    return call<{ id: string; status: string }>(user, "POST", "/applications", minor({ proofFiles: [await upload(user, "professional_proof")] }));
   }
   /** Only a hash is stored, so tests set a token they know. */
   async function knownToken(minorId: string) {
@@ -200,7 +199,7 @@ describe("applicants under 18", () => {
 
     test("guardian details are required and cannot be the applicant's own address", async () => {
       const user = await makeUser();
-      const files = { identityFiles: [await upload(user, "identity")], proofFiles: [await upload(user, "professional_proof")] };
+      const files = { proofFiles: [await upload(user, "professional_proof")] };
       expect(await outcome(call(user, "POST", "/applications", minor({ ...files, guardianEmail: undefined })))).toContain("guardianEmail=required");
       const [row] = await db.select().from(schema.users).where(eq(schema.users.id, user));
       expect(await outcome(call(user, "POST", "/applications", minor({ ...files, guardianEmail: row!.email })))).toBe("invalid:guardianEmail=guardian_same_email");
@@ -305,7 +304,6 @@ describe("represented model applications", () => {
   async function representedPayload(user: string, overrides: Record<string, unknown> = {}) {
     return {
       ...model({ role: "represented_model", representedSince: "2025-01-01" }),
-      identityFiles: [await upload(user, "identity")],
       proofFiles: [await upload(user, "professional_proof")],
       ...overrides,
     };
@@ -335,7 +333,7 @@ describe("represented model applications", () => {
 
   test("selects any listed non-archived existing agency and stores a snapshot", async () => {
     const user = await makeUser();
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ claimedAt: new Date(), businessVerifiedAt: new Date() }).where(eq(schema.agencyProfiles.id, listing.id));
     const result = await submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: listing.id });
     expect(result.status).toBe("submitted");
@@ -352,7 +350,7 @@ describe("represented model applications", () => {
 
   test("rejects a missing, malformed, unlisted or archived existing agency", async () => {
     const user = await makeUser();
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     expect(await outcome(submitRepresented(user, { motherAgencySource: "existing" }))).toBe("invalid:motherAgencyId=bad_choice");
     expect(await outcome(submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: randomUUID() }))).toBe("invalid:motherAgencyId=bad_choice");
     expect(await outcome(submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: "not-a-uuid" }))).toBe("invalid:motherAgencyId=bad_choice");
@@ -374,11 +372,9 @@ describe("represented model applications", () => {
     const [user, stranger] = [await makeUser(), await makeUser()];
     const missing = await outcome(submitRepresented(user, { motherAgencySource: "new" }));
     expect(missing).toContain("newAgencyName=required");
-    expect(missing).toContain("newAgencyKind=bad_choice");
     expect(missing).toContain("newAgencyCountry=required");
     expect(missing).toContain("newAgencyCity=required");
 
-    expect(await outcome(submitRepresented(user, { ...NEW_AGENCY, newAgencyKind: "other" }))).toBe("invalid:newAgencyKind=bad_choice");
     expect(await outcome(submitRepresented(user, { ...NEW_AGENCY, newAgencyCountry: "ZZ" }))).toBe("invalid:newAgencyCountry=bad_country");
     expect(await outcome(submitRepresented(user, { ...NEW_AGENCY, newAgencyWebsite: "http://insecure.test" }))).toBe("invalid:newAgencyWebsite=bad_url");
     expect(await outcome(submitRepresented(user, { ...NEW_AGENCY, newAgencyInstagram: "not-a-url" }))).toBe("invalid:newAgencyInstagram=bad_url");
@@ -519,20 +515,20 @@ describe("represented model applications", () => {
 
     await startAndRequestInfo(first.id);
     const updated = await submitRepresented(user, {
-      ...NEW_AGENCY, newAgencyName: "Renamed Sample Agency", newAgencyKind: "local", newAgencyCountry: "FR",
+      ...NEW_AGENCY, newAgencyName: "Renamed Sample Agency", newAgencyCountry: "FR",
       newAgencyCity: "Paris", newAgencyWebsite: "https://renamed.example.test", newAgencyInstagram: null,
     });
     expect(updated.status).toBe("submitted");
     expect(await db.$count(schema.agencyProfiles)).toBe(1);
     const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));
     expect(agency).toMatchObject({
-      id: agencyId, slug: original!.slug, name: "Renamed Sample Agency", kind: "local", country: "FR", city: "Paris",
+      id: agencyId, slug: original!.slug, name: "Renamed Sample Agency", kind: "mother", country: "FR", city: "Paris",
       website: "https://renamed.example.test", instagram: null, logoFileId: firstLogo, listed: true, claimable: true,
       claimedAt: null, archivedAt: null,
     });
     const app = await applicationOf(user);
     expect(app.answers).toMatchObject({
-      createdAgencyId: agencyId, newAgencyName: "Renamed Sample Agency", newAgencyKind: "local",
+      createdAgencyId: agencyId, newAgencyName: "Renamed Sample Agency", newAgencyKind: "mother",
       newAgencyCountry: "FR", newAgencyCity: "Paris", motherAgencyName: "Renamed Sample Agency", newAgencyLogo: [firstLogo],
     });
     const [log] = await db.select().from(schema.auditLogs).where(and(eq(schema.auditLogs.action, "agency.update"), eq(schema.auditLogs.entityId, agencyId)));
@@ -545,7 +541,7 @@ describe("represented model applications", () => {
     const oldAgencyId = (await applicationOf(user)).answers.createdAgencyId as string;
     await inviteFor(first.id, oldAgencyId);
     await startAndRequestInfo(first.id);
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     const result = await submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: listing.id });
     expect(result.status).toBe("submitted");
     const [old] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, oldAgencyId));
@@ -742,7 +738,7 @@ describe("represented model applications", () => {
   test("approval transitions an active pending, info_requested or awaiting_guardian representation", async () => {
     for (const status of ["pending", "info_requested", "awaiting_guardian"] as const) {
       const user = await makeUser();
-      const listing = await makeAgency("local");
+      const listing = await makeAgency("mother");
       const { id } = await submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: listing.id, representedSince: "2024-01-02" });
       const [existing] = await db.insert(schema.professionalRelationships).values({
         userId: user, role: "represented_model", targetAgencyId: listing.id, kind: "placement",
@@ -764,7 +760,7 @@ describe("represented model applications", () => {
 
   test("approval keeps an existing verified representation without creating a duplicate", async () => {
     const user = await makeUser();
-    const listing = await makeAgency("local");
+    const listing = await makeAgency("mother");
     const { id } = await submitRepresented(user, { motherAgencySource: "existing", motherAgencyId: listing.id, representedSince: "2024-05-06" });
     const [existing] = await db.insert(schema.professionalRelationships).values({
       userId: user, role: "represented_model", targetAgencyId: listing.id, kind: "representation",
@@ -783,7 +779,7 @@ describe("represented model applications", () => {
   test("approval fails when the selected or created agency is missing, unlisted or archived", async () => {
     async function preparedApplication(kind: "existing" | "new") {
       const user = await makeUser();
-      const listing = await makeAgency("local");
+      const listing = await makeAgency("mother");
       const { id } = await submitRepresented(user, kind === "existing"
         ? { motherAgencySource: "existing", motherAgencyId: listing.id }
         : NEW_AGENCY);

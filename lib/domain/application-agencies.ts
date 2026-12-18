@@ -9,7 +9,7 @@ import { uniqueSlug } from "./slug";
 
 export const MOTHER_AGENCY_SOURCES = ["existing", "new"] as const;
 export type MotherAgencySource = (typeof MOTHER_AGENCY_SOURCES)[number];
-export const NEW_AGENCY_KINDS = ["local", "mother"] as const;
+export const NEW_AGENCY_KINDS = ["mother"] as const;
 export type NewAgencyKind = (typeof NEW_AGENCY_KINDS)[number];
 
 const ACTIVE_CLAIM_STATUSES = ["awaiting_guardian", "pending", "info_requested"] as const;
@@ -82,7 +82,7 @@ export function newAgencyFieldsFromAnswers(answers: Record<string, unknown>): Ap
   const name = text(answers.newAgencyName);
   if (!name) throw invalidField("newAgencyName", "required");
   const kind = answers.newAgencyKind;
-  if (kind !== "local" && kind !== "mother") throw invalidField("newAgencyKind", "bad_choice");
+  if (kind !== "mother") throw invalidField("newAgencyKind", "bad_choice");
   const country = text(answers.newAgencyCountry);
   if (!country) throw invalidField("newAgencyCountry", "required");
   const city = text(answers.newAgencyCity);

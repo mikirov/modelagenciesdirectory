@@ -39,7 +39,7 @@ const brandBody = (overrides: Record<string, unknown> = {}) => ({
   companyName: "Admin Brand", country: "DE", website: "https://brand.example.test", representativeName: "Synthetic Representative", position: "Director", reason, ...overrides,
 });
 const agencyBody = (overrides: Record<string, unknown> = {}) => ({
-  name: "Admin Agency", kind: "local", country: "IT", city: "Milan", description: "Synthetic agency description.", website: "https://agency.example.test",
+  name: "Admin Agency", kind: "mother", country: "IT", city: "Milan", description: "Synthetic agency description.", website: "https://agency.example.test",
   markets: ["runway"], listed: true, reason, ...overrides,
 });
 
@@ -275,7 +275,7 @@ describe("archive and unarchive controls", () => {
     await call(usersAdmin, "POST", "/admin/photographers", photographerBody({ ownerEmail: await emailOf(photographerOwner) }));
     const brandOwner = await makeUser({ roles: ["brand_client"] });
     await call(usersAdmin, "POST", "/admin/brands", brandBody({ ownerEmail: await emailOf(brandOwner) }));
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
 
     expect(await outcome(call(usersAdmin, "POST", `/admin/models/${model.id}/archive`, {}))).toBe("invalid:reason=required");
     await call(usersAdmin, "POST", `/admin/models/${model.id}/archive`, { reason });
@@ -319,7 +319,7 @@ describe("archive and unarchive controls", () => {
   });
 
   test("archive operations require the right staff area and a reason", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     expect(await outcome(call(usersAdmin, "POST", `/admin/agencies/${agency.id}/archive`, { reason }))).toBe("staff_only");
     expect(await outcome(call(claimsAdmin, "POST", `/admin/agencies/${agency.id}/archive`, { reason: "short" }))).toBe("invalid:reason=too_short");
     const model = await makeModel(member);
@@ -361,25 +361,25 @@ describe("agency administration", () => {
     const verifiedAt = initial!.bookingModelVerifiedAt!;
 
     await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
-      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", offersOnStay: true, offersDirectBooking: true, bookingVerified: true,
+      name: "Booking Agency", kind: "mother", country: "IT", city: "Milan", offersOnStay: true, offersDirectBooking: true, bookingVerified: true,
     }));
     expect((await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id)))[0]!.bookingModelVerifiedAt).toEqual(verifiedAt);
 
     await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
-      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", offersOnStay: false, offersDirectBooking: true,
+      name: "Booking Agency", kind: "mother", country: "IT", city: "Milan", offersOnStay: false, offersDirectBooking: true,
     }));
     const [preserved] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
     expect(preserved).toMatchObject({ offersOnStay: false, offersDirectBooking: true });
     expect(preserved!.bookingModelVerifiedAt).toEqual(verifiedAt);
 
     await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
-      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", bookingVerified: false,
+      name: "Booking Agency", kind: "mother", country: "IT", city: "Milan", bookingVerified: false,
     }));
     const [cleared] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
     expect(cleared).toMatchObject({ offersOnStay: false, offersDirectBooking: true, bookingModelVerifiedAt: null });
 
     await call(claimsAdmin, "PATCH", `/admin/agencies/${created.id}`, agencyBody({
-      name: "Booking Agency", kind: "local", country: "IT", city: "Milan", bookingVerified: true,
+      name: "Booking Agency", kind: "mother", country: "IT", city: "Milan", bookingVerified: true,
     }));
     const [reverified] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, created.id));
     expect(reverified!.bookingModelVerifiedAt).toBeInstanceOf(Date);
@@ -388,7 +388,7 @@ describe("agency administration", () => {
   });
 
   test("claimed and verified business combinations maintain timestamps with reason and audit", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const patch = (overrides: Record<string, unknown>) => call(claimsAdmin, "PATCH", `/admin/agencies/${agency.id}`, agencyBody({ name: agency.name, kind: agency.kind, country: agency.country, city: agency.city, ...overrides }));
     expect(await outcome(patch({ claimed: false, verifiedBusiness: true }))).toBe("invalid:verifiedBusiness=bad_choice");
 
@@ -415,7 +415,7 @@ describe("agency administration", () => {
   });
 
   test("admins update claimable, private fields, visibility, logo and archive controls while preserving legacy patches", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const claimedAt = new Date("2026-01-02T00:00:00.000Z");
     const businessVerifiedAt = new Date("2026-01-03T00:00:00.000Z");
     await db.update(schema.agencyProfiles).set({ claimedAt, businessVerifiedAt, claimable: true, instagram: "https://instagram.example.test/agency" })
@@ -490,7 +490,7 @@ describe("admin staff filters and detail helpers", () => {
     expect(brandRows.rows[0]).toMatchObject({ claimable: true, placeholder: false, archived: false });
     expect((await searchBrandsForStaff(db, { claimable: "true", archived: "archived", page: 1 })).rows.map((row) => row.userId)).toEqual([archivedBrandOwner]);
 
-    const activeAgency = await makeAgency("local");
+    const activeAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ claimable: true }).where(eq(schema.agencyProfiles.id, activeAgency.id));
     const archivedAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ claimable: true, archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, archivedAgency.id));

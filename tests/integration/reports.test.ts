@@ -91,7 +91,7 @@ describe("arithmetic", () => {
     expect(await refused({ receivedOn: "2999-01-01" })).toBe("invalid:receivedOn=date_in_future");
     expect(await refused({ country: "XX" })).toBe("invalid:country=bad_country");
     expect(await refused({ category: "lifestyle" })).toBe("invalid:category=bad_choice");
-    const hidden = await makeAgency("local");
+    const hidden = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, hidden.id));
     expect(await refused({ agencyId: hidden.id })).toBe("invalid:agencyId=not_found");
     expect(await refused({ deductions: [{ category: "gifts", amount: "0" }, {}] })).toBe("invalid:deductions.0.amount=bad_amount,deductions.0.category=bad_choice,deductions.0.responsibleParty=required");
@@ -126,7 +126,7 @@ describe("drafts", () => {
 describe("who can do what", () => {
   test("capability for each account type", async () => {
     for (const role of ["freelance_model", "photographer", "brand_client"] as const) expect(await outcome(create({}, await makeUser({ roles: [role] })))).toBe("role_not_allowed");
-    for (const role of ["mother_agency", "local_agency"] as const) {
+    for (const role of ["mother_agency"] as const) {
       const user = await makeUser({ roles: [role] });
       expect(await outcome(create({}, user))).toBe("not_configured");
       await setSetting(`entitlements.${role}.reports`, true);
@@ -204,7 +204,7 @@ describe("review by staff", () => {
     expect(await outcome(staff(mine.id, "start", own))).toBe("conflict_of_interest");
 
     const representative = await makeUser({ staff: ["verification_reviewer"] });
-    const agency = await makeAgency("local", representative);
+    const agency = await makeAgency("mother", representative);
     const { id } = await create({ agencyId: agency.id });
     for (const action of ["start", "verify", "reject"] as const) expect(await outcome(staff(id, action, representative))).toBe("conflict_of_interest");
     // They are not shown the contents either.
@@ -373,7 +373,7 @@ describe("members under 18", () => {
 describe("industry insights", () => {
   const insights = (by: string, user = model) => call<Awaited<ReturnType<typeof loadInsights>>>(user, "GET", "/insights", { by });
   async function fill(count: number, change: (index: number) => object = () => ({})) {
-    const agencies = [await makeAgency("local"), await makeAgency("local")];
+    const agencies = [await makeAgency("mother"), await makeAgency("mother")];
     const people: string[] = [];
     for (let index = 0; index < count; index += 1) {
       const user = await makeUser({ roles: ["represented_model"] });
@@ -401,7 +401,7 @@ describe("industry insights", () => {
     await setSetting("insights.minimum_group", 5);
     await fill(4);
     const fifth = await makeUser({ roles: ["represented_model"] });
-    const { id } = await create({ agencyId: (await makeAgency("local")).id }, fifth);
+    const { id } = await create({ agencyId: (await makeAgency("mother")).id }, fifth);
     expect(await insights("country")).toMatchObject({ state: "open", groups: [] });
     await staff(id, "start");
     expect(await insights("country")).toMatchObject({ groups: [] });

@@ -86,7 +86,7 @@ async function Activate({ actor, settings }: { actor: Actor; settings: Settings 
   const [t, rows] = await Promise.all([getTranslations("member.home.activate"), membershipsOf(getDb(), actor.userId)]);
   const ended = rows.some((row) => ["cancelled", "expired", "refunded"].includes(row.status));
   const open = actor.roles.some((role) => saleOf(settings, ROLE_PRODUCT[role]) !== "closed");
-  const runsAgency = actor.roles.some((role) => role === "mother_agency" || role === "local_agency");
+  const runsAgency = actor.roles.includes("mother_agency");
   return (
     <Panel title={t("title")}>
       <p className="max-w-[60ch]">{ended ? t("ended") : t("body")}</p>

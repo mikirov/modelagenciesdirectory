@@ -10,23 +10,23 @@ const closed = defaultSettings();
 const open: Settings = {
   ...closed,
   "entitlements.photographer.browse": true, "entitlements.brand_client.browse": true,
-  "entitlements.mother_agency.reports": true, "entitlements.local_agency.reports": true,
+  "entitlements.mother_agency.reports": true,
 };
 
 /** Specification 4.8, written out by hand: Y yes, N no, C closed until configured. */
 const EXPECTED: Record<Capability, string> = {
-  //                   freelance represented mother local photographer brand
-  browse_directory:    "Y Y Y Y Y Y",
-  read_agency_reviews: "Y Y Y Y Y Y",
-  save_and_compare:    "Y Y Y Y C C",
-  browse_models:       "Y Y Y Y Y Y",
-  browse_photographers: "Y Y Y Y Y Y",
-  browse_brands:       "Y Y Y Y Y Y",
-  review_agency:       "N Y Y N N N",
-  review_model:        "N N Y Y Y Y",
-  submit_report:       "N Y C C N N",
-  view_insights:       "Y Y Y Y N N",
-  claim_agency:        "N N Y Y N N",
+  //                   freelance represented mother photographer brand
+  browse_directory:    "Y Y Y Y Y",
+  read_agency_reviews: "Y Y Y Y Y",
+  save_and_compare:    "Y Y Y C C",
+  browse_models:       "Y Y Y Y Y",
+  browse_photographers: "Y Y Y Y Y",
+  browse_brands:       "Y Y Y Y Y",
+  review_agency:       "N Y N N N",
+  review_model:        "N N Y Y Y",
+  submit_report:       "N Y C N N",
+  view_insights:       "Y Y Y N N",
+  claim_agency:        "N N Y N N",
 };
 
 const codeOf = (run: () => unknown): string => {
@@ -82,19 +82,18 @@ describe("gates before the role check", () => {
     expect(decide(actor({ isMinor: true, guardianRelationshipId: "g1" }, "represented_model"), "browse_directory", open).allowed).toBe(true);
   });
   test("claiming a listing needs approval but not payment", () => {
-    expect(decide(actor({ roles: ["local_agency"], activeRoles: [] }), "claim_agency", closed).allowed).toBe(true);
+    expect(decide(actor({ roles: ["mother_agency"], activeRoles: [] }), "claim_agency", closed).allowed).toBe(true);
   });
 });
 
 describe("review directions (6.3)", () => {
   const targets: Record<string, ReviewTarget> = {
-    local: { type: "agency", id: "a-local", kind: "local" },
     mother: { type: "agency", id: "a-mother", kind: "mother" },
     model: { type: "model", id: "m1", userId: "other" },
   };
   const ALLOWED: Record<MemberRole, string[]> = {
-    freelance_model: [], represented_model: ["local", "mother"], mother_agency: ["local", "model"],
-    local_agency: ["model"], photographer: ["model"], brand_client: ["model"],
+    freelance_model: [], represented_model: ["mother"], mother_agency: ["model"],
+    photographer: ["model"], brand_client: ["model"],
   };
   const relationship = (role: MemberRole, target: ReviewTarget, overrides: Partial<RelationshipFacts> = {}): RelationshipFacts => ({
     userId: "u1", role, agencyId: null, status: "verified",
@@ -113,7 +112,7 @@ describe("review directions (6.3)", () => {
   }
 
   const member = actor({}, "represented_model");
-  const target = targets.local!;
+  const target = targets.mother!;
   test("no relationship", () => expect(codeOf(() => authorizeReview(member, target, null, open))).toBe("relationship_required"));
   test("relationship not verified yet", () =>
     expect(codeOf(() => authorizeReview(member, target, relationship("represented_model", target, { status: "pending" }), open))).toBe("relationship_required"));
@@ -122,7 +121,7 @@ describe("review directions (6.3)", () => {
   test("relationship with a different agency", () =>
     expect(codeOf(() => authorizeReview(member, target, relationship("represented_model", target, { targetAgencyId: "elsewhere" }), open))).toBe("relationship_required"));
   test("own organisation", () =>
-    expect(codeOf(() => authorizeReview(actor({ agencyIds: ["a-local"] }, "mother_agency"), target, relationship("mother_agency", target), open))).toBe("own_organisation"));
+    expect(codeOf(() => authorizeReview(actor({ agencyIds: ["a-mother"] }, "represented_model"), target, relationship("represented_model", target), open))).toBe("own_organisation"));
   test("own model profile", () =>
     expect(codeOf(() => authorizeReview(actor({ modelProfileId: "m1" }, "photographer"), targets.model!, relationship("photographer", targets.model!), open))).toBe("own_organisation"));
 });

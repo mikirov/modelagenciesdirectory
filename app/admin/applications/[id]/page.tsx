@@ -9,7 +9,7 @@ import { Badge, Chip, Details, Notice, PageHeader, Panel, Timeline } from "@/com
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb, schema } from "@/lib/db";
 import { applicationDetail } from "@/lib/domain/applications";
-import { ADULT_AGE, AGENCY_ROLES, type JobCategory } from "@/lib/domain/constants";
+import { ADULT_AGE, AGENCY_ROLES, type JobCategory, type MemberRole } from "@/lib/domain/constants";
 import { countryName } from "@/lib/domain/countries";
 import { ageOn, today } from "@/lib/domain/dates";
 import { dateFormat } from "@/lib/i18n/format";
@@ -45,7 +45,8 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
     return String(value);
   };
   const title = (key: string): string => {
-    const name = { experience: application.role === "photographer" ? "experiencePhotographer" : application.role === "brand_client" ? "experienceBrand" : "experienceModel", city: AGENCY_ROLES.includes(application.role) ? "businessCity" : "city", country: AGENCY_ROLES.includes(application.role) ? "businessCountry" : "country" }[key] ?? key;
+    const role = application.role as MemberRole;
+    const name = { experience: role === "photographer" ? "experiencePhotographer" : role === "brand_client" ? "experienceBrand" : "experienceModel", city: AGENCY_ROLES.includes(role) ? "businessCity" : "city", country: AGENCY_ROLES.includes(role) ? "businessCountry" : "country" }[key] ?? key;
     return form.has(name as never) ? form(name as "professionalName") : key;
   };
   const note: FieldSpec = { name: "internalNote", label: t("common.internalNote"), help: t("common.internalNoteHelp"), type: "textarea", rows: 3, maxLength: 2000 };
@@ -61,7 +62,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
             {detail.name}
           </span>
         )}
-        intro={<span className="flex flex-wrap items-center gap-4">{labels(`role.${application.role}`)}<Badge tone={toneOf(application.status)}>{labels(`application.${application.status}`)}</Badge>{isMinor ? <Chip>{t("applications.under18")}</Chip> : null}</span>}
+        intro={<span className="flex flex-wrap items-center gap-4">{labels(`role.${application.role as MemberRole}`)}<Badge tone={toneOf(application.status)}>{labels(`application.${application.status}`)}</Badge>{isMinor ? <Chip>{t("applications.under18")}</Chip> : null}</span>}
         actions={selfReviewBlocked ? null : application.status === "submitted" ? (
           <OpButton action={`${path}/start`} label={t("applications.start")} variant="primary" />
         ) : application.status === "under_review" ? (
@@ -105,7 +106,7 @@ export default async function ApplicationDetailPage({ params }: { params: Promis
               {documents.length === 0 ? <p className="text-soft">{t("common.notProvided")}</p> : (
                 <ul className="space-y-1">
                   {documents.map((file) => (
-                    <li key={file.id} className="flex flex-wrap justify-between gap-4"><FileLink id={file.id} name={file.name} label={t("common.openFile")} /><span className="text-sm text-soft">{file.purpose === "identity" ? form("identityFiles") : file.purpose === "business" ? form("businessFiles") : labels("check.role")}</span></li>
+                    <li key={file.id} className="flex flex-wrap justify-between gap-4"><FileLink id={file.id} name={file.name} label={t("common.openFile")} /><span className="text-sm text-soft">{file.purpose === "business" ? form("businessFiles") : labels("check.role")}</span></li>
                   ))}
                 </ul>
               )}

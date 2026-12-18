@@ -39,7 +39,7 @@ export async function AgencySearch({ query, path, roles = [] }: { query: Query; 
 
   const facetOptions: Partial<Record<ListedFacetKey, FacetOption[]>> = {
     country: countries.map((value) => ({ value, label: countryName(value) })).sort((a, b) => a.label.localeCompare(b.label)),
-    kind: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })),
+    kind: (["mother", "local"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })),
     market: MARKETS.map((value) => ({ value, label: labels(`job.${value}`) })),
     state: LISTING_STATES.map((value) => ({ value, label: t(`states.${value}`) })),
     booking: [{ value: "on_stay", label: t("onStay") }, { value: "direct", label: t("direct") }],

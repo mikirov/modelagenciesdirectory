@@ -368,7 +368,7 @@ describe("audit log", () => {
 
 describe("waiting work", () => {
   test("counts each queue, and only the areas a person can open", async () => {
-    const agency = await makeAgency("local"), model = await makeModel(member);
+    const agency = await makeAgency("mother"), model = await makeModel(member);
     await db.insert(schema.applications).values({ userId: member, role: "photographer", status: "submitted", submittedAt: new Date("2026-01-02T00:00:00Z") });
     await db.insert(schema.campaignRecords).values({ modelId: model.id, title: "Synthetic campaign", category: "fashion", year: 2025 });
     await db.insert(schema.professionalRelationships).values({ userId: member, role: "represented_model", targetAgencyId: agency.id, kind: "booking", startedOn: "2026-01-01", description: "Synthetic" });
@@ -401,7 +401,7 @@ describe("staff who are part of a case", () => {
     expect(await confirm(await makeUser({ staff: ["verification_reviewer"] }))).toBe("ok");
 
     const report = { subjectType: "model", subjectId: model.id, category: "fake", body: "Synthetic report text." };
-    const about = await call<{ id: string }>(member, "POST", "/abuse-reports", report), sent = await call<{ id: string }>(both, "POST", "/abuse-reports", { ...report, subjectType: "agency", subjectId: (await makeAgency("local")).id });
+    const about = await call<{ id: string }>(member, "POST", "/abuse-reports", report), sent = await call<{ id: string }>(both, "POST", "/abuse-reports", { ...report, subjectType: "agency", subjectId: (await makeAgency("mother")).id });
     const close = (by: string, reportId: string) => outcome(call(by, "POST", `/admin/abuse-reports/${reportId}/close`, { resolution: reason }));
     expect(await close(both, about.id)).toBe("conflict_of_interest");
     expect(await close(both, sent.id)).toBe("conflict_of_interest");
@@ -413,14 +413,14 @@ describe("staff who are part of a case", () => {
   test("a guardian cannot verify the young member's relationship", async () => {
     const guardian = await makeUser({ staff: ["verification_reviewer"] });
     await db.insert(schema.guardianRelationships).values({ minorUserId: member, guardianUserId: guardian, guardianName: "Synthetic", guardianEmail: "g@example.test", relationship: "Mother", status: "verified" });
-    const [row] = await db.insert(schema.professionalRelationships).values({ userId: member, role: "represented_model", targetAgencyId: (await makeAgency("local")).id, kind: "booking", startedOn: "2026-01-01", description: "Synthetic" }).returning();
+    const [row] = await db.insert(schema.professionalRelationships).values({ userId: member, role: "represented_model", targetAgencyId: (await makeAgency("mother")).id, kind: "booking", startedOn: "2026-01-01", description: "Synthetic" }).returning();
     const verify = (by: string) => outcome(call(by, "POST", `/admin/relationships/${row!.id}/decide`, { status: "verified" }));
     expect(await verify(guardian)).toBe("conflict_of_interest");
     expect(await verify(admin)).toBe("ok");
   });
 
   test("the case queue names the review and its subject", async () => {
-    const agency = await makeAgency("local");
+    const agency = await makeAgency("mother");
     const [relationship] = await db.insert(schema.professionalRelationships).values({ userId: member, role: "represented_model", targetAgencyId: agency.id, kind: "booking", startedOn: "2026-01-01", description: "Synthetic", status: "verified" }).returning();
     const [review] = await db.insert(schema.agencyReviews).values({ reviewerId: member, reviewerRole: "represented_model", agencyId: agency.id, relationshipId: relationship!.id, title: "Synthetic title", body: "Synthetic", status: "disputed" }).returning();
     await db.insert(schema.reviewDisputes).values({ agencyReviewId: review!.id, openedBy: admin, reason: "other", statement: "Synthetic" });

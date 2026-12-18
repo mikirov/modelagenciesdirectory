@@ -28,6 +28,7 @@ export async function publishedReviews(db: Db, type: "agency" | "model", targetI
   ]);
   return rows.map((row) => ({
     ...row,
+    reviewerRole: row.reviewerRole as PublishedReview["reviewerRole"],
     scores: scores.filter((score) => score.reviewId === row.id).map(({ dimension, score }) => ({ dimension, score })),
     response: responses.find((response) => response.reviewId === row.id)?.body ?? null,
   }));

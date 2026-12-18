@@ -72,8 +72,6 @@ test("member journey on staging", async ({ browser, baseURL }) => {
     await memberPage.getByLabel("Name of your mother agency").fill("Synthetic Mother Agency");
     await memberPage.getByLabel("Country of your mother agency").selectOption("BG");
     await memberPage.getByLabel("Represented since").fill("2023-01-01");
-    await memberPage.getByLabel("Proof of identity").setInputFiles(pdf("identity.pdf"));
-    await expect(memberPage.getByText("identity.pdf").first()).toBeVisible();
     await memberPage.getByLabel("Proof of representation").setInputFiles(pdf("contract.pdf"));
     await expect(memberPage.getByText("contract.pdf").first()).toBeVisible();
     await memberPage.screenshot({ path: `${shots}/3-application-form.png`, fullPage: true });

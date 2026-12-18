@@ -46,7 +46,7 @@ export default async function ApplyRolePage({ params, searchParams }: Props) {
           )).orderBy(asc(schema.agencyProfiles.name)).limit(500)
       : AGENCY_ROLES.includes(role)
         ? db.select({ id: schema.agencyProfiles.id, slug: schema.agencyProfiles.slug, name: schema.agencyProfiles.name, city: schema.agencyProfiles.city }).from(schema.agencyProfiles)
-            .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.claimedAt), isNull(schema.agencyProfiles.archivedAt), eq(schema.agencyProfiles.kind, role === "mother_agency" ? "mother" : "local"))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
+            .where(and(eq(schema.agencyProfiles.listed, true), isNull(schema.agencyProfiles.claimedAt), isNull(schema.agencyProfiles.archivedAt), eq(schema.agencyProfiles.kind, "mother"))).orderBy(asc(schema.agencyProfiles.name)).limit(500)
         : [],
     application ? applicationEventsFor(db, application.id) : [],
   ]);

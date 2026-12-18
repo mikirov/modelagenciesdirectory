@@ -53,7 +53,7 @@ test.describe.configure({ mode: "serial" });
 test.beforeAll(async () => {
   const agencyOwner = await person("agency-owner");
   const agencyName = `Synthetic Agency ${randomUUID().slice(0, 6)}`;
-  const agency = await sampleAgency("local", agencyName);
+  const agency = await sampleAgency("mother", agencyName);
   const agencyImage = await imageFile(agencyOwner.id, "agency_logo");
   const agencyCity = mark("CITY-AGENCY");
   const agencyDescription = mark("DESCRIPTION-AGENCY");
@@ -109,7 +109,7 @@ test.beforeAll(async () => {
   privateBrand = { href: `/brands/${privateBrandProfile.userId}`, name: privateBrandProfile.name, imageId: privateBrandImage };
 
   const archivedAgencyOwner = await person("archived-agency");
-  const archivedAgency = await sampleAgency("local", `Synthetic Archived Agency ${randomUUID().slice(0, 6)}`);
+  const archivedAgency = await sampleAgency("mother", `Synthetic Archived Agency ${randomUUID().slice(0, 6)}`);
   const archivedAgencyImage = await imageFile(archivedAgencyOwner.id, "agency_logo");
   await sql`update agency_profiles set archived_at = now(), logo_file_id = ${archivedAgencyImage} where id = ${archivedAgency.id}`;
 

@@ -1,16 +1,19 @@
 /** Shared vocabulary. Safe to import anywhere, including client components. */
 
 export const MEMBER_ROLES = [
-  "freelance_model", "represented_model", "mother_agency", "local_agency", "photographer", "brand_client",
+  "freelance_model", "represented_model", "mother_agency", "photographer", "brand_client",
 ] as const;
 export type MemberRole = (typeof MEMBER_ROLES)[number];
+/** Historical database values kept only so old rows can still be read. */
+export const LEGACY_MEMBER_ROLES = [...MEMBER_ROLES, "local_agency"] as const;
+export type LegacyMemberRole = (typeof LEGACY_MEMBER_ROLES)[number];
 
 export const MODEL_ROLES: readonly MemberRole[] = ["freelance_model", "represented_model"];
-export const AGENCY_ROLES: readonly MemberRole[] = ["mother_agency", "local_agency"];
+export const AGENCY_ROLES: readonly MemberRole[] = ["mother_agency"];
 
 export const APPLICATION_TYPES = [
   { key: "model", roles: ["freelance_model", "represented_model"] },
-  { key: "agency", roles: ["mother_agency", "local_agency"] },
+  { key: "agency", roles: ["mother_agency"] },
   { key: "photographer", roles: ["photographer"] },
   { key: "brand", roles: ["brand_client"] },
 ] as const;
@@ -30,31 +33,31 @@ export type ApplicationStatus = (typeof APPLICATION_STATUSES)[number];
 export const MEMBERSHIP_STATUSES = ["pending", "active", "past_due", "cancelled", "expired", "refunded"] as const;
 export type MembershipStatus = (typeof MEMBERSHIP_STATUSES)[number];
 
-/** Each role has one subscription product. Local agencies use the Verified Agency product. */
+/** Each role has one subscription product. */
 export const PRODUCTS = [
-  "freelance_model", "represented_model", "mother_agency", "verified_agency", "photographer", "brand_client",
+  "freelance_model", "represented_model", "mother_agency", "photographer", "brand_client",
 ] as const;
 export type Product = (typeof PRODUCTS)[number];
+/** Historical product retained for old memberships. */
+export const LEGACY_PRODUCTS = [...PRODUCTS, "verified_agency"] as const;
+export type LegacyProduct = (typeof LEGACY_PRODUCTS)[number];
 
 export const ROLE_PRODUCT: Record<MemberRole, Product> = {
   freelance_model: "freelance_model",
   represented_model: "represented_model",
   mother_agency: "mother_agency",
-  local_agency: "verified_agency",
   photographer: "photographer",
   brand_client: "brand_client",
 };
 
 /**
- * Monthly prices in euro cents (specification section 13; Local Agency confirmed
- * 15 December 2026). null means not confirmed: checkout stays closed and no
- * price is shown. Administrators can change these in settings.
+ * Monthly prices in euro cents. null means not confirmed: checkout stays closed
+ * and no price is shown. Administrators can change these in settings.
  */
 export const DEFAULT_PRICES: Record<Product, number | null> = {
   freelance_model: 599,
   represented_model: 599,
   mother_agency: 599,
-  verified_agency: 995,
   photographer: 599,
   brand_client: 995,
 };

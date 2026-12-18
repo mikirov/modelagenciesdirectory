@@ -36,7 +36,7 @@ export default async function MemberAgencyPage({ params }: Props) {
   ]);
   if (!own) await recordView(db, actor.userId, agency.id);
   const isSaved = saved.includes(agency.id);
-  const mayReview = !own && !agency.archived && can(actor, "review_agency", settings) && (agency.kind === "local" || !actor.activeRoles.includes("mother_agency"));
+  const mayReview = !own && !agency.archived && can(actor, "review_agency", settings);
   return (
     <AgencyProfileView
       agency={agency} reviews={reviews} minimum={settings["reputation.minimum_reviews"]} backHref="/app/agencies"

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-  APPLICATION_STATUSES, DECISION_STATUSES, DEDUCTION_CATEGORIES, INVOICE_STATUSES, JOB_CATEGORIES, MEMBER_ROLES, MEMBERSHIP_STATUSES, PRODUCTS, RELATIONSHIP_KINDS, REPORT_STATUSES, REVIEW_STATUSES,
+  APPLICATION_STATUSES, DECISION_STATUSES, DEDUCTION_CATEGORIES, INVOICE_STATUSES, JOB_CATEGORIES, LEGACY_MEMBER_ROLES, LEGACY_PRODUCTS, MEMBERSHIP_STATUSES, RELATIONSHIP_KINDS, REPORT_STATUSES, REVIEW_STATUSES,
 } from "@/lib/domain/constants";
 
 /**
@@ -107,11 +107,11 @@ export const exportDto = named("AccountExport", z.object({
     about: text, createdAt: at,
     account: z.object({
       name: text.optional(), email: text.optional(), emailConfirmed: z.boolean().optional(), timeZone: text.optional(), twoFactorSignIn: n(z.boolean()).optional(), createdAt: at.optional(),
-      signInWith: z.array(text), roles: z.array(z.object({ role: z.enum(MEMBER_ROLES), grantedAt: at, endedAt: n(at) })),
+      signInWith: z.array(text), roles: z.array(z.object({ role: z.enum(LEGACY_MEMBER_ROLES), grantedAt: at, endedAt: n(at) })),
     }),
-    memberships: z.array(z.object({ product: z.enum(PRODUCTS), status: z.enum(MEMBERSHIP_STATUSES), periodEnds: n(at), endsAtPeriodEnd: z.boolean(), createdAt: at })),
+    memberships: z.array(z.object({ product: z.enum(LEGACY_PRODUCTS), status: z.enum(MEMBERSHIP_STATUSES), periodEnds: n(at), endsAtPeriodEnd: z.boolean(), createdAt: at })),
     applications: z.array(z.object({
-      role: z.enum(MEMBER_ROLES), status: z.enum(APPLICATION_STATUSES), dateOfBirth: n(day), answers: z.record(text, z.unknown()), submittedAt: n(at), decidedAt: n(at), decisionReason: n(text), createdAt: at,
+      role: z.enum(LEGACY_MEMBER_ROLES), status: z.enum(APPLICATION_STATUSES), dateOfBirth: n(day), answers: z.record(text, z.unknown()), submittedAt: n(at), decidedAt: n(at), decisionReason: n(text), createdAt: at,
       history: z.array(z.object({ status: z.enum(APPLICATION_STATUSES), message: n(text), at })),
     })),
     profile: z.object({
@@ -125,14 +125,14 @@ export const exportDto = named("AccountExport", z.object({
       agencyClaims: z.array(z.object({ agency: text, position: text, statement: text, status: decision, reason: n(text), decidedAt: n(at), createdAt: at })),
     }),
     professionalRelationships: z.array(z.object({
-      as: z.enum(MEMBER_ROLES), agency: n(text), kind: z.enum(RELATIONSHIP_KINDS), startedOn: day, endedOn: n(day), description: text, status: decision, reason: n(text), createdAt: at,
+      as: z.enum(LEGACY_MEMBER_ROLES), agency: n(text), kind: z.enum(RELATIONSHIP_KINDS), startedOn: day, endedOn: n(day), description: text, status: decision, reason: n(text), createdAt: at,
     })),
     reviewsWritten: z.array(z.object({
       about: z.enum(["agency", "model"]), agency: text.optional(), title: text, text, status: reviewStatus, version: z.number().int(), submittedAt: n(at), publishedAt: n(at), scores,
       history: z.array(z.object({ status: n(reviewStatus), message: n(text), earlierText: n(text), at })),
     })),
     repliesWritten: z.array(z.object({ text, status: text, reason: n(text), createdAt: at })),
-    reviewsAboutYou: z.array(z.object({ writtenBy: z.enum(MEMBER_ROLES), title: text, text, status: reviewStatus, publishedAt: n(at), scores })),
+    reviewsAboutYou: z.array(z.object({ writtenBy: z.enum(LEGACY_MEMBER_ROLES), title: text, text, status: reviewStatus, publishedAt: n(at), scores })),
     disputesOpened: z.array(z.object({ reason: text, statement: text, status: text, outcome: n(text), rationale: n(text), createdAt: at, decidedAt: n(at) })),
     appealsOpened: z.array(z.object({ grounds: text, status: text, outcome: n(text), rationale: n(text), createdAt: at, decidedAt: n(at) })),
     financialReports: z.array(z.object({

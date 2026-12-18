@@ -119,7 +119,7 @@ const brandUpdateSchema = z.object({
 
 const agencySchema = z.object({
   name: f.text(120),
-  kind: z.enum(["mother", "local"], { error: f.code("bad_choice") }),
+  kind: z.enum(["mother"], { error: f.code("bad_choice") }),
   country: f.country,
   city: f.text(80),
   description: f.optionalText(1500),

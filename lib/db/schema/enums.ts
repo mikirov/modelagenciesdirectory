@@ -1,11 +1,11 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 import * as c from "@/lib/domain/constants";
 
-export const memberRole = pgEnum("member_role", c.MEMBER_ROLES);
+export const memberRole = pgEnum("member_role", c.LEGACY_MEMBER_ROLES);
 export const staffRole = pgEnum("staff_role", c.STAFF_ROLES);
 export const applicationStatus = pgEnum("application_status", c.APPLICATION_STATUSES);
 export const membershipStatus = pgEnum("membership_status", c.MEMBERSHIP_STATUSES);
-export const product = pgEnum("product", c.PRODUCTS);
+export const product = pgEnum("product", c.LEGACY_PRODUCTS);
 export const reviewStatus = pgEnum("review_status", c.REVIEW_STATUSES);
 export const reviewDimension = pgEnum("review_dimension", c.ALL_DIMENSIONS);
 export const relationshipKind = pgEnum("relationship_kind", c.RELATIONSHIP_KINDS);

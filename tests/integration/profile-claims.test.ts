@@ -132,7 +132,7 @@ const audits = (action: string) => db.select().from(schema.auditLogs).where(eq(s
 const notificationsFor = (userId: string) => db.select().from(schema.notifications).where(eq(schema.notifications.userId, userId));
 const decideClaim = (by: string, id: string, body: Record<string, unknown>) => call(by, "POST", `/admin/profile-claims/${id}/decide`, body);
 
-async function makePlaceholder(role: "represented_model" | "photographer" | "brand_client" | "mother_agency" | "local_agency" = "represented_model") {
+async function makePlaceholder(role: "represented_model" | "photographer" | "brand_client" | "mother_agency" | "mother_agency" = "represented_model") {
   const uuid = randomUUID();
   const id = `unclaimed-${uuid}`;
   await db.insert(schema.users).values({ id, name: `Placeholder ${uuid.slice(0, 6)}`, email: `unclaimed-${uuid}@unclaimed.invalid`, emailVerified: false });
@@ -203,7 +203,7 @@ async function makeBrandTarget(ownerId: string, options: BrandTargetOptions = {}
 
 type AgencyTargetOptions = { name?: string; slug?: string; claimable?: boolean; archivedAt?: Date | null; representativeId?: string };
 
-async function makeAgencyTarget(kind: "mother" | "local", options: AgencyTargetOptions = {}) {
+async function makeAgencyTarget(kind: "mother", options: AgencyTargetOptions = {}) {
   const [agency] = await db.insert(schema.agencyProfiles).values({
     slug: options.slug ?? `claim-agency-${randomUUID().slice(0, 8)}`, name: options.name ?? "Claimable Agency", kind,
     country: "BG", city: "Sofia", listed: true, synthetic: true, claimable: options.claimable ?? true, archivedAt: options.archivedAt ?? null,
@@ -271,7 +271,7 @@ describe("profile claim submission", () => {
     expect(await outcome(submitClaim(claimant, "brand", realBrand))).toBe("wrong_state");
 
     const realRepresentative = await makeLoginOwner();
-    const agency = await makeAgencyTarget("local", { representativeId: realRepresentative });
+    const agency = await makeAgencyTarget("mother", { representativeId: realRepresentative });
     expect(await outcome(submitClaim(claimant, "agency", agency.id))).toBe("wrong_state");
     expect(await db.select().from(schema.profileClaims)).toEqual([]);
   });
@@ -287,7 +287,7 @@ describe("profile claim submission", () => {
     await db.insert(schema.brandClientProfiles).values({ userId: claimant, companyName: "Own Brand", country: "BG", representativeName: "Own Rep", position: "Owner", claimable: true });
     expect(await outcome(submitClaim(claimant, "brand", claimant))).toBe("own_profile");
 
-    const agency = await makeAgencyTarget("local", { representativeId: claimant });
+    const agency = await makeAgencyTarget("mother", { representativeId: claimant });
     expect(await outcome(submitClaim(claimant, "agency", agency.id))).toBe("own_profile");
     expect(await db.select().from(schema.profileClaims)).toEqual([]);
   });
@@ -559,8 +559,8 @@ describe("profile claim decisions", () => {
   });
 
   test("approves agency claims, adding a verified representative and granting the kind role", async () => {
-    for (const [kind, role] of [["mother", "mother_agency"], ["local", "local_agency"]] as const) {
-      const placeholder = await makePlaceholder(kind === "mother" ? "mother_agency" : "local_agency");
+    for (const [kind, role] of [["mother", "mother_agency"]] as const) {
+      const placeholder = await makePlaceholder("mother_agency");
       const agency = await makeAgencyTarget(kind, { representativeId: placeholder });
       const agencyClaimant = await makeUser();
       const { id } = await submitClaim(agencyClaimant, "agency", agency.id);
@@ -587,7 +587,7 @@ describe("profile claim decisions", () => {
   });
 
   test("returns claim position in the staff queue and detail and sets it on the representative", async () => {
-    const agency = await makeAgencyTarget("local");
+    const agency = await makeAgencyTarget("mother");
     const [claim] = await db.insert(schema.profileClaims).values({
       claimantId: claimant, targetType: "agency", targetId: agency.id, position: "Agency Director", statement,
     }).returning();
@@ -601,13 +601,13 @@ describe("profile claim decisions", () => {
     expect(representatives).toHaveLength(1);
     expect(representatives[0]).toMatchObject({ userId: claimant, position: "Agency Director", revokedAt: null });
     expect((await audits("profile_claim.approve"))[0]).toMatchObject({
-      entityId: claim!.id, details: { targetType: "agency", outcome: "claimed", role: "local_agency", position: "Agency Director" },
+      entityId: claim!.id, details: { targetType: "agency", outcome: "claimed", role: "mother_agency", position: "Agency Director" },
     });
   });
 
   test("merges an existing model profile, moving slug, references and placeholder history", async () => {
     const agency = await makeAgency("mother");
-    const otherAgency = await makeAgency("local");
+    const otherAgency = await makeAgency("mother");
     const placeholder = await makePlaceholder("represented_model");
     const photo = await uploadImage(placeholder, "profile_image");
     const placeholderFile = await upload(placeholder, "claim");
@@ -891,10 +891,10 @@ describe("profile claim decisions", () => {
   });
 
   test("agency claim approval clears claimable and rejects a pending generic profile claim", async () => {
-    const agency = await makeAgencyTarget("local");
+    const agency = await makeAgencyTarget("mother");
     const genericClaimant = await makeUser({ name: "Generic Claimant" });
     const genericClaim = await submitClaim(genericClaimant, "agency", agency.id);
-    const agencyClaimant = await makeUser({ roles: ["local_agency"], paid: false });
+    const agencyClaimant = await makeUser({ roles: ["mother_agency"], paid: false });
     const agencyClaim = await call<{ id: string }>(agencyClaimant, "POST", `/agencies/${agency.id}/claims`, {
       position: "Director", statement: "I am the registered director of this agency.", files: [await upload(agencyClaimant, "claim")],
     });

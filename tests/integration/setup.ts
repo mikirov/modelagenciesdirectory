@@ -35,7 +35,7 @@ export async function makeUser(options: { roles?: MemberRole[]; paid?: boolean; 
   return id;
 }
 
-export async function makeAgency(kind: "mother" | "local", representativeId?: string) {
+export async function makeAgency(kind: "mother" = "mother", representativeId?: string) {
   counter += 1;
   const [agency] = await db.insert(schema.agencyProfiles).values({
     slug: `sample-agency-${counter}`, name: `Sample Agency ${counter}`, kind, country: "IT", city: "Milan", listed: true, synthetic: true,

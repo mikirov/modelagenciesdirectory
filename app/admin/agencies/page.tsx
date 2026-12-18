@@ -31,7 +31,7 @@ export default async function AdminAgenciesPage({ searchParams }: { searchParams
         searchLabel={common("search")}
         selects={[
           { name: "country", label: d("country"), options: countryOptions },
-          { name: "kind", label: t("agencies.kind"), options: (["local", "mother"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })) },
+          { name: "kind", label: t("agencies.kind"), options: (["mother", "local"] as const).map((value) => ({ value, label: labels(`agencyKind.${value}`) })) },
           { name: "listed", label: t("agencies.listed"), options: [{ value: "true", label: t("agencies.visible") }, { value: "false", label: t("agencies.hidden") }] },
           { name: "state", label: common("status"), options: (["unclaimed", "claimed", "verified"] as const).map((value) => ({ value, label: d(`states.${value}`) })) },
           { name: "archived", label: t("profiles.archivedFilter"), options: [{ value: "active", label: t("models.active") }, { value: "archived", label: t("profiles.archived") }] },

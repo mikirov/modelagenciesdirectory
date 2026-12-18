@@ -32,7 +32,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
     key: type.key,
     title: t(`groups.${type.key}.title`),
     intro: t(`groups.${type.key}.intro`),
-    image: `/apply-images/${type.key}.svg`,
+    image: `/apply-images/${type.key}.webp`,
     features: (["f1", "f2", "f3", "f4"] as const).map((key) => t(`wizard.features.${type.key}.${key}`)),
     roles: type.roles.map((role) => {
       const application = mine.find((item) => item.role === role);

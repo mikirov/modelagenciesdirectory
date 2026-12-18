@@ -136,7 +136,7 @@ export function ApplyWizard({ types, strings }: { types: ApplyWizardType[]; stri
                   className={`group relative overflow-hidden rounded-[1.15rem] bg-surface text-left ring-1 transition-shadow ${selected ? "ring-2 ring-ink" : "ring-line"}`}
                 >
                   <span className="relative block aspect-[5/4] w-full overflow-hidden bg-sunken">
-                    <Image src={type.image} alt="" width={640} height={400} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+                    <Image src={type.image} alt="" width={960} height={1050} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
                     <span aria-hidden className={`absolute right-2.5 top-2.5 grid size-7 place-items-center rounded-full ${selected ? "bg-ink text-on-ink" : "border border-ink/20 bg-ground/85 text-transparent"}`}>
                       <svg viewBox="0 0 16 16" className="size-3.5" fill="none" stroke="currentColor" strokeWidth="2">
                         <path d="M3 8.5 6.5 12 13 4.5" strokeLinecap="round" strokeLinejoin="round" />
@@ -162,7 +162,7 @@ export function ApplyWizard({ types, strings }: { types: ApplyWizardType[]; stri
       {step === 2 && selectedType ? (
         <div className="text-center">
           <div className="mx-auto aspect-[5/4] w-[62%] overflow-hidden rounded-[1.4rem] bg-sunken ring-1 ring-line">
-            <Image src={selectedType.image} alt="" width={640} height={400} className="size-full object-cover" />
+            <Image src={selectedType.image} alt="" width={960} height={1050} className="size-full object-cover" />
           </div>
           <h2 id="apply-wizard-heading" className="heading mt-5 text-[2rem] leading-tight">{selectedType.title}</h2>
           <div aria-hidden className="mx-auto mt-3 h-px w-14 bg-gold" />

@@ -138,7 +138,7 @@ test("the mobile apply chooser shows the profile grid, detail and role selection
   await page.goto("/app/apply");
   await expect(page.getByRole("heading", { level: 2, name: "Choose your profile" })).toBeVisible();
   for (const type of ["model", "agency", "photographer", "brand"]) {
-    await expect(page.locator(`img[src="/apply-images/${type}.svg"]`).first()).toBeVisible();
+    await expect(page.locator(`img[src="/apply-images/${type}.webp"]`).first()).toBeVisible();
   }
   const continueButton = page.getByRole("button", { name: "Continue", exact: true });
   await expect(continueButton).toBeDisabled();

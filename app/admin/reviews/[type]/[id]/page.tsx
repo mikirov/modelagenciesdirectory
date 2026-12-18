@@ -45,6 +45,11 @@ export default async function ReviewModerationPage({ params }: { params: Promise
     reviewExtras(db, review), targetName(db, review), relationshipForStaff(db, review.relationshipId), hasOpenDispute(db, type as ReviewType, id), amendmentRequired(db, review), isInvolvedInReview(db, actor, review),
   ]);
   const names = await namesOf(db, [review.reviewerId, ...extras.events.map((event) => event.actorId), ...extras.responses.map((response) => response.authorId)]);
+  // An amendment by a young member is the guardian's until approved, so staff see the last moderated text instead.
+  const awaitingGuardian = review.status === "awaiting_guardian";
+  const lastAmend = [...extras.events].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).find((event) => event.action === "amend");
+  const shown = awaitingGuardian ? earlierText(lastAmend?.previous ?? null) : { title: review.title, body: review.body, scores: extras.scores };
+  if (!shown) notFound();
 
   const path = `/api/v1/admin/reviews/${type}/${id}/moderate`;
   const message: FieldSpec = { name: "message", label: common("message"), help: common("messageHelp"), type: "textarea", required: true, maxLength: 2000 };
@@ -76,7 +81,7 @@ export default async function ReviewModerationPage({ params }: { params: Promise
   const header = (
     <PageHeader
       back={<Link className="link" href={type === "agency" ? "/admin/reviews" : `/admin/reviews?type=${type}`}>{common("back")}</Link>}
-      title={review.title}
+      title={shown.title}
       intro={<span className="flex flex-wrap items-center gap-x-4 gap-y-2">{t("about")} {target}<Badge tone={toneOf(review.status)}>{labels(`review.${review.status}`)}</Badge>{review.version > 1 ? <Chip>{t("version", { version: review.version })}</Chip> : null}</span>}
     />
   );
@@ -93,7 +98,7 @@ export default async function ReviewModerationPage({ params }: { params: Promise
               {buttons.some(Boolean) ? <div className="flex flex-wrap gap-3">{buttons}</div> : null}
             </div>
           </Panel>
-          <Panel title={t("review")}><ReviewBody title={review.title} body={review.body} scores={extras.scores} answers={extras.answers} /></Panel>
+          <Panel title={t("review")} intro={awaitingGuardian ? p("awaitingGuardianText") : undefined}><ReviewBody title={shown.title} body={shown.body} scores={shown.scores} answers={extras.answers} /></Panel>
           <Panel title={p("replies")}>
             {extras.responses.length === 0 ? <p className="text-soft">{p("noReplies")}</p> : (
               <ul className="space-y-6">
@@ -116,7 +121,7 @@ export default async function ReviewModerationPage({ params }: { params: Promise
         </div>
         <div className="space-y-6">
           <Panel title={t("flags")}>
-            {review.flags.length === 0 ? <p className="text-soft">{t("noFlags")}</p> : <ul className="list-disc space-y-1 pl-5">{review.flags.map((flag) => <li key={flag}>{t(`flag.${flag as "copied"}`)}</li>)}</ul>}
+            {awaitingGuardian ? <p className="text-soft">{p("awaitingGuardianText")}</p> : review.flags.length === 0 ? <p className="text-soft">{t("noFlags")}</p> : <ul className="list-disc space-y-1 pl-5">{review.flags.map((flag) => <li key={flag}>{t(`flag.${flag as "copied"}`)}</li>)}</ul>}
             <div className="mt-5 border-t border-line pt-5">
               <Details items={[{ label: t("by"), value: `${names.get(review.reviewerId)}, ${labels(`role.${review.reviewerRole}`)}` }, { label: p("submittedAt"), value: format.dateTime(review.submittedAt) }]} />
             </div>

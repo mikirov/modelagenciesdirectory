@@ -14,7 +14,7 @@ const platform = {
     notVerified: "The relationship behind this review is not verified, so it cannot be approved yet.", disputeOpen: "A dispute is open. It has to be decided before this review can be published.", amendment: "A dispute decision requires the member to amend this review. It can only come back as a new version.",
     publishTitle: "Publish this review now?", publishBody: "The reply window has ended. Both sides are told.", restoreTitle: "Show this review again?", restoreBody: "It becomes visible on the profile again and counts towards the average.",
     publishReplyTitle: "Publish this reply?", publishReplyBody: "If the review is still waiting for a reply, both are published together.", rejectReplyBody: "The author reads your reason and can send another reply.",
-    replies: "Replies", noReplies: "Nobody has replied.", cases: "Disputes", openCase: "Open the case", earlierText: "Text before this change", daily: "Daily job",
+    replies: "Replies", noReplies: "Nobody has replied.", cases: "Disputes", openCase: "Open the case", earlierText: "Text before this change", awaitingGuardianText: "The amended text is waiting for the guardian's approval and is not shown until then. This is the last text that was moderated.", daily: "Daily job",
     event: {
       submit: "Submitted", amend: "Amended by the member", withdraw: "Withdrawn by the member", approve: "Approved by a moderator", reject: "Rejected by a moderator", publish: "Published", restrict: "Hidden temporarily", restore: "Shown again",
       dispute: "Dispute opened", dispute_upheld: "Dispute decided: review stays", dispute_amended: "Dispute decided: amendment required", dispute_removed: "Dispute decided: review removed",

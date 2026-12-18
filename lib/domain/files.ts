@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash, randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, not, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -14,7 +14,7 @@ import { decryptFile, encryptFile, fileLink } from "@/lib/files/crypto";
 import { cleanUpload, MAX_FILE_BYTES } from "@/lib/files/inspect";
 import { getStorage } from "@/lib/files/storage";
 import { can, canStaff, type Actor, type StaffArea } from "@/lib/permissions/check";
-import { isUnder18 } from "./age";
+import { isUnder18, knownMinor } from "./age";
 import { audit } from "./audit";
 import { ADULT_AGE, FILE_PURPOSES, IMAGE_PURPOSES, type FilePurpose } from "./constants";
 import { ageOn, today } from "./dates";
@@ -133,6 +133,7 @@ export async function openImage(db: Db, actor: Actor | null, settings: Settings,
         .where(and(
           eq(photographerProfiles.profileImageFileId, fileId), eq(photographerProfiles.visibility, "members"), isNull(users.suspendedAt),
           sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${photographerProfiles.userId} and ur.role = 'photographer' and ur.revoked_at is null)`,
+          not(knownMinor(photographerProfiles.userId)),
         )).limit(1);
       if (photographer) return { file, data: await readFile(db, file), isPublic: true };
       const [brand] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles)
@@ -140,6 +141,7 @@ export async function openImage(db: Db, actor: Actor | null, settings: Settings,
         .where(and(
           eq(brandClientProfiles.profileImageFileId, fileId), eq(brandClientProfiles.visibility, "members"), isNull(users.suspendedAt),
           sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${brandClientProfiles.userId} and ur.role = 'brand_client' and ur.revoked_at is null)`,
+          not(knownMinor(brandClientProfiles.userId)),
         )).limit(1);
       if (brand) return { file, data: await readFile(db, file), isPublic: true };
     }

@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, eq, ilike, isNull, lte, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, asc, count, eq, ilike, isNull, lte, not, or, sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import type { Db } from "@/lib/db";
 import {
@@ -7,6 +7,8 @@ import {
 } from "@/lib/db/schema";
 import type { Actor } from "@/lib/permissions/check";
 import type { Capability } from "@/lib/permissions/matrix";
+import { holdsRole, knownMinor } from "./age";
+import { MODEL_ROLES } from "./constants";
 import { COUNTRY_CODES, countryName } from "./countries";
 import { adultCutoff, today } from "./dates";
 
@@ -62,6 +64,9 @@ const modelVisible = () => and(
   eq(modelProfiles.visibility, "members"),
   isNull(users.suspendedAt),
   lte(modelPrivate.dateOfBirth, adultCutoff(today())),
+  // A model whose role was revoked is not listed, even if the profile was left visible.
+  holdsRole(modelProfiles.userId, MODEL_ROLES),
+  not(knownMinor(modelProfiles.userId)),
 );
 
 const photographerColumns = {
@@ -76,6 +81,7 @@ const photographerVisible = () => and(
   eq(photographerProfiles.visibility, "members"),
   isNull(users.suspendedAt),
   activeRole(photographerProfiles.userId, "photographer"),
+  not(knownMinor(photographerProfiles.userId)),
 );
 
 const brandColumns = {
@@ -89,6 +95,7 @@ const brandVisible = () => and(
   eq(brandClientProfiles.visibility, "members"),
   isNull(users.suspendedAt),
   activeRole(brandClientProfiles.userId, "brand_client"),
+  not(knownMinor(brandClientProfiles.userId)),
 );
 
 const agencyListed = () => and(eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt));

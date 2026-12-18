@@ -8,6 +8,7 @@ import type { Database, Db } from "@/lib/db";
 import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { adminPhotographerOperations } from "./admin-profiles";
+import { knownMinor } from "./age";
 import { audit } from "./audit";
 import { DomainError } from "./errors";
 import { ownFiles } from "./files";
@@ -49,6 +50,8 @@ const visibleProfile = and(
   eq(photographerProfiles.visibility, "members"),
   sql`exists (select 1 from ${users} u where u.id = ${photographerProfiles.userId} and u.suspended_at is null)`,
   sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${photographerProfiles.userId} and ur.role = 'photographer' and ur.revoked_at is null)`,
+  // A young member's profiles stay hidden whichever role they belong to; only the model profile has a guardian switch.
+  not(knownMinor(photographerProfiles.userId)),
 );
 const listedProfile = and(visibleProfile, isNull(photographerProfiles.archivedAt));
 

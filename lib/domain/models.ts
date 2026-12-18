@@ -9,9 +9,10 @@ import {
   auditLogs, brandAssociations, campaignRecords, files, modelProfiles, modelReviews, professionalRelationships, reviewScores, users,
 } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { holdsRole } from "./age";
 import { audit } from "./audit";
 import { adminModelOperations } from "./admin-profiles";
-import { COUNTED_REVIEW_STATUSES, JOB_CATEGORIES } from "./constants";
+import { COUNTED_REVIEW_STATUSES, JOB_CATEGORIES, MODEL_ROLES } from "./constants";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
 import { isGuardianOf } from "./guardians";
@@ -67,8 +68,12 @@ export interface StaffModel {
 }
 
 export const MODELS_PER_PAGE = 24;
-/** Suspended people disappear from the directory, and come back when the suspension is lifted. */
-const shown = and(eq(modelProfiles.visibility, "members"), sql`exists (select 1 from users where users.id = ${modelProfiles.userId} and users.suspended_at is null)`);
+/** Suspended people disappear from the directory, and come back when the suspension is lifted. So do models whose role was revoked. */
+const shown = and(
+  eq(modelProfiles.visibility, "members"),
+  sql`exists (select 1 from users where users.id = ${modelProfiles.userId} and users.suspended_at is null)`,
+  holdsRole(modelProfiles.userId, MODEL_ROLES),
+);
 const listed = and(shown, isNull(modelProfiles.archivedAt));
 
 /** Model reviews may be limited to the person they are about. That decision is still open (23.5). */
@@ -230,8 +235,9 @@ export const modelOperations = [
       const [profile] = await db.select({ archivedAt: modelProfiles.archivedAt }).from(modelProfiles).where(eq(modelProfiles.id, actor.modelProfileId)).limit(1);
       if (!profile) throw new DomainError("not_found");
       if (profile.archivedAt) throw new DomainError("wrong_state");
-      // Hiding is always allowed. Showing is the guardian's decision.
+      // Hiding is always allowed. Showing is the guardian's decision, and needs a model role that has not been revoked.
       if (actor.isMinor && input.visibility === "members") throw new DomainError("guardian_only");
+      if (input.visibility === "members" && !actor.roles.some((role) => MODEL_ROLES.includes(role))) throw new DomainError("role_not_allowed");
       await db.update(modelProfiles).set({ visibility: input.visibility, updatedAt: new Date() }).where(eq(modelProfiles.id, actor.modelProfileId));
       await audit(db, { actorId: actor.userId, action: "model.visibility", entityType: "model", entityId: actor.modelProfileId, details: input });
     },

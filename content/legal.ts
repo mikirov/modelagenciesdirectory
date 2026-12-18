@@ -33,7 +33,7 @@ MAD. is not an agency, an employer, a casting service or a marketplace. We do no
 ## Opening an account
 
 - You need a confirmed email address, and you have to give your own legal name. Other members never see it.
-- One person, one account. You may hold more than one account type if each is approved.
+- One person, one account and one approved account type at a time.
 - Keep your password to yourself. Tell us at once if someone else may have used your account.
 - You act for a company only if you are allowed to. We may ask for proof.
 - You have to be 18 or older. Younger models can join only with a parent or legal guardian, under the child and guardian safety policy, and only while registration for them is open.
@@ -385,13 +385,7 @@ Reviews on MAD. can affect someone’s work. These rules decide who may write on
 
 ## Who may review whom
 
-| Account | May review |
-| Represented model | Mother agencies |
-| Mother agency | Models |
-| Photographer, brand or client | Models |
-| Freelance model | Nobody |
-
-Nobody can review themselves, their own agency or someone they are guardian of.
+Every approved account type may review agencies, models, photographers and brands or clients where there is a verified professional relationship. Nobody can review themselves, their own agency, their own profile or someone they are guardian of. Freelance models can add local agency contracts and write reviews too.
 
 ## How we check that a review is genuine
 
@@ -403,8 +397,10 @@ This means that published reviews come from people with a documented relationshi
 
 Describe your own experience of the work: what was agreed, what happened and when. Be specific. Keep opinion and fact apart.
 
-- Agencies are scored on financial transparency, payment reliability, booking opportunities, management, communication, accommodation, contract transparency and the overall experience.
-- Models are scored on professionalism, punctuality, communication, reliability, work ethic and keeping to contracts. Nothing else.
+- Agencies are scored on financial transparency, payment reliability, booking opportunities, management, communication, accommodation, transportation, contract transparency and the overall experience, plus clear yes/no questions about rates, payments and expenses.
+- Models are scored on professionalism, punctuality, communication, reliability, work ethic, attitude, adaptability, preparation, keeping to contracts and the overall experience. Nothing about appearance, body or private life is allowed.
+- Photographers are scored on professionalism, communication, punctuality, respect, working environment, creative direction, image quality, image delivery, contract transparency and overall experience.
+- Brands and clients are scored on professionalism, communication, punctuality, payment reliability, financial transparency, organisation, respect, working conditions, keeping to contracts and overall experience.
 
 ## What is never allowed
 

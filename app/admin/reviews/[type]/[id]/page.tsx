@@ -93,7 +93,7 @@ export default async function ReviewModerationPage({ params }: { params: Promise
               {buttons.some(Boolean) ? <div className="flex flex-wrap gap-3">{buttons}</div> : null}
             </div>
           </Panel>
-          <Panel title={t("review")}><ReviewBody title={review.title} body={review.body} scores={extras.scores} /></Panel>
+          <Panel title={t("review")}><ReviewBody title={review.title} body={review.body} scores={extras.scores} answers={extras.answers} /></Panel>
           <Panel title={p("replies")}>
             {extras.responses.length === 0 ? <p className="text-soft">{p("noReplies")}</p> : (
               <ul className="space-y-6">

@@ -27,7 +27,7 @@ export default async function HowPage() {
   const cell = (capability: Capability, role: MemberRole): string => {
     const rule = MATRIX[capability][role];
     if (typeof rule === "object") return settings[rule.setting] === true ? t("capabilities.yes") : t("capabilities.later");
-    if (rule === "relationship") return capability === "review_agency" && role === "mother_agency" ? t("capabilities.localOnly") : t("capabilities.relationship");
+    if (rule === "relationship") return t("capabilities.relationship");
     return rule === "no" ? t("capabilities.no") : t("capabilities.yes");
   };
   return (

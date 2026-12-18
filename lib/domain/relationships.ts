@@ -385,7 +385,7 @@ const columns = {
 export async function myRelationships(db: Db, userId: string) {
   const rows = await db.select({
     ...columns,
-    agencyArchivedAt: agencyProfiles.archivedAt, agencyCity: agencyProfiles.city, agencyCountry: agencyProfiles.country,
+    agencyArchivedAt: agencyProfiles.archivedAt, agencyCity: agencyProfiles.city, agencyCountry: agencyProfiles.country, agencySlug: agencyProfiles.slug,
     modelArchivedAt: modelProfiles.archivedAt,
     photographerArchivedAt: photographerProfiles.archivedAt,
     brandArchivedAt: brandClientProfiles.archivedAt,
@@ -410,6 +410,9 @@ export async function myRelationships(db: Db, userId: string) {
     return {
       ...row.relationship,
       targetType: type,
+      targetCity: type === "agency" ? row.agencyCity : null,
+      targetCountry: type === "agency" ? row.agencyCountry : null,
+      targetSlug: type === "agency" ? row.agencySlug : null,
       targetName: (type === "agency" ? row.agencyName : type === "model" ? row.modelName : type === "photographer" ? row.photographerName : row.brandName) ?? "",
       targetArchived: type === "agency" ? row.agencyArchivedAt !== null : type === "model" ? row.modelArchivedAt !== null : type === "photographer" ? row.photographerArchivedAt !== null : row.brandArchivedAt !== null,
       hasReview: reviewed.includes(row.relationship.id),

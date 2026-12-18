@@ -2,9 +2,9 @@ import "server-only";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
-  abuseReports, accounts, agencyClaims, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandAssociations, brandClientProfiles,
+  abuseReports, accounts, agencyClaims, agencyProfiles, agencyReviewAnswers, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandAssociations, brandClientProfiles, brandReviews,
   campaignRecords, consentRecords, dataRequests, files, financialReportItems, financialReports, financialTransactions, guardianConsents, guardianRelationships, memberships, modelPrivate,
-  modelProfiles, modelReviews, moderationEvents, notifications, photographerProfiles, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, reviewScores, savedAgencies,
+  modelProfiles, modelReviews, moderationEvents, notifications, photographerProfiles, photographerReviews, professionalRelationships, relationshipContracts, reviewAppeals, reviewDisputes, reviewResponses, reviewScores, savedAgencies,
   sessions, supportCases, supportMessages, userRoles, users,
 } from "@/lib/db/schema";
 import { memberText, notificationText } from "@/lib/i18n/translate";
@@ -39,8 +39,11 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
     db.select({ companyName: brandClientProfiles.companyName, country: brandClientProfiles.country, website: brandClientProfiles.website, representativeName: brandClientProfiles.representativeName, position: brandClientProfiles.position, profileImageFileId: brandClientProfiles.profileImageFileId, createdAt: brandClientProfiles.createdAt }).from(brandClientProfiles).where(eq(brandClientProfiles.userId, userId)),
     db.select({ agency: agencyProfiles.name, position: agencyRepresentatives.position, verifiedAt: agencyRepresentatives.verifiedAt, endedAt: agencyRepresentatives.revokedAt }).from(agencyRepresentatives).innerJoin(agencyProfiles, eq(agencyProfiles.id, agencyRepresentatives.agencyId)).where(eq(agencyRepresentatives.userId, userId)),
     db.select({ agency: agencyProfiles.name, position: agencyClaims.position, statement: agencyClaims.statement, status: agencyClaims.status, reason: agencyClaims.reason, decidedAt: agencyClaims.decidedAt, createdAt: agencyClaims.createdAt }).from(agencyClaims).innerJoin(agencyProfiles, eq(agencyProfiles.id, agencyClaims.agencyId)).where(eq(agencyClaims.userId, userId)),
-    db.select({ as: professionalRelationships.role, agency: agencyProfiles.name, kind: professionalRelationships.kind, startedOn: professionalRelationships.startedOn, endedOn: professionalRelationships.endedOn, description: professionalRelationships.description, status: professionalRelationships.status, reason: professionalRelationships.reason, createdAt: professionalRelationships.createdAt })
-      .from(professionalRelationships).leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId)).where(eq(professionalRelationships.userId, userId)),
+    db.select({ as: professionalRelationships.role, agency: agencyProfiles.name, model: modelProfiles.professionalName, photographer: photographerProfiles.professionalName, brand: brandClientProfiles.companyName, kind: professionalRelationships.kind, startedOn: professionalRelationships.startedOn, endedOn: professionalRelationships.endedOn, description: professionalRelationships.description, status: professionalRelationships.status, reason: professionalRelationships.reason, earningsAmount: relationshipContracts.earningsAmount, earningsCurrency: relationshipContracts.earningsCurrency, agencyPercent: relationshipContracts.agencyPercent, modelPercent: relationshipContracts.modelPercent, expenseFairness: relationshipContracts.expenseFairness, websiteCharged: relationshipContracts.websiteCharged, createdAt: professionalRelationships.createdAt })
+      .from(professionalRelationships).leftJoin(agencyProfiles, eq(agencyProfiles.id, professionalRelationships.targetAgencyId))
+      .leftJoin(modelProfiles, eq(modelProfiles.id, professionalRelationships.targetModelId)).leftJoin(photographerProfiles, eq(photographerProfiles.userId, professionalRelationships.targetPhotographerId))
+      .leftJoin(brandClientProfiles, eq(brandClientProfiles.userId, professionalRelationships.targetBrandId))
+      .leftJoin(relationshipContracts, eq(relationshipContracts.relationshipId, professionalRelationships.id)).where(eq(professionalRelationships.userId, userId)),
     db.select({ agency: agencyProfiles.name, savedAt: savedAgencies.createdAt }).from(savedAgencies).innerJoin(agencyProfiles, eq(agencyProfiles.id, savedAgencies.agencyId)).where(eq(savedAgencies.userId, userId)),
     db.select({ agency: agencyProfiles.name, viewedAt: agencyViews.viewedAt }).from(agencyViews).innerJoin(agencyProfiles, eq(agencyProfiles.id, agencyViews.agencyId)).where(eq(agencyViews.userId, userId)).orderBy(desc(agencyViews.viewedAt)),
     db.select({ policy: consentRecords.policySlug, version: consentRecords.policyVersion, accepted: consentRecords.granted, at: consentRecords.createdAt }).from(consentRecords).where(eq(consentRecords.userId, userId)).orderBy(asc(consentRecords.createdAt)),
@@ -79,7 +82,7 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
     professionalRelationships: relationships,
     reviewsWritten: await reviewsWritten(db, userId),
     repliesWritten: await db.select({ text: reviewResponses.body, status: reviewResponses.status, reason: reviewResponses.reason, createdAt: reviewResponses.createdAt }).from(reviewResponses).where(eq(reviewResponses.authorId, userId)),
-    reviewsAboutYou: profile ? await reviewsAboutModel(db, profile.id) : [],
+    reviewsAboutYou: await reviewsAboutYou(db, userId, profile?.id ?? null),
     disputesOpened: await db.select({ reason: reviewDisputes.reason, statement: reviewDisputes.statement, status: reviewDisputes.status, outcome: reviewDisputes.outcome, rationale: reviewDisputes.rationale, createdAt: reviewDisputes.createdAt, decidedAt: reviewDisputes.decidedAt }).from(reviewDisputes).where(eq(reviewDisputes.openedBy, userId)),
     appealsOpened: await db.select({ grounds: reviewAppeals.grounds, status: reviewAppeals.status, outcome: reviewAppeals.outcome, rationale: reviewAppeals.rationale, createdAt: reviewAppeals.createdAt, decidedAt: reviewAppeals.decidedAt }).from(reviewAppeals).where(eq(reviewAppeals.openedBy, userId)),
     financialReports: await reportsOf(db, userId),
@@ -112,29 +115,49 @@ const campaignsOf = (db: Db, modelId: string) =>
     .from(campaignRecords).leftJoin(brandAssociations, eq(brandAssociations.campaignId, campaignRecords.id)).where(eq(campaignRecords.modelId, modelId));
 
 async function reviewsWritten(db: Db, userId: string) {
+  const columns = { title: "", text: "", status: "", version: "", submittedAt: "", publishedAt: "" } as const;
+  void columns;
   const agency = await db.select({ id: agencyReviews.id, agency: agencyProfiles.name, title: agencyReviews.title, text: agencyReviews.body, status: agencyReviews.status, version: agencyReviews.version, submittedAt: agencyReviews.submittedAt, publishedAt: agencyReviews.publishedAt })
     .from(agencyReviews).innerJoin(agencyProfiles, eq(agencyProfiles.id, agencyReviews.agencyId)).where(eq(agencyReviews.reviewerId, userId));
   const model = await db.select({ id: modelReviews.id, title: modelReviews.title, text: modelReviews.body, status: modelReviews.status, version: modelReviews.version, submittedAt: modelReviews.submittedAt, publishedAt: modelReviews.publishedAt }).from(modelReviews).where(eq(modelReviews.reviewerId, userId));
-  const ids = [...agency, ...model].map((row) => row.id);
+  const photographer = await db.select({ id: photographerReviews.id, photographer: photographerProfiles.professionalName, title: photographerReviews.title, text: photographerReviews.body, status: photographerReviews.status, version: photographerReviews.version, submittedAt: photographerReviews.submittedAt, publishedAt: photographerReviews.publishedAt })
+    .from(photographerReviews).innerJoin(photographerProfiles, eq(photographerProfiles.userId, photographerReviews.photographerId)).where(eq(photographerReviews.reviewerId, userId));
+  const brand = await db.select({ id: brandReviews.id, brand: brandClientProfiles.companyName, title: brandReviews.title, text: brandReviews.body, status: brandReviews.status, version: brandReviews.version, submittedAt: brandReviews.submittedAt, publishedAt: brandReviews.publishedAt })
+    .from(brandReviews).innerJoin(brandClientProfiles, eq(brandClientProfiles.userId, brandReviews.brandId)).where(eq(brandReviews.reviewerId, userId));
+  const ids = [...agency, ...model, ...photographer, ...brand].map((row) => row.id);
   if (ids.length === 0) return [];
-  const [scores, events] = await Promise.all([
+  const [scores, answers, events] = await Promise.all([
     scoresOf(db, ids),
-    db.select({ agencyReviewId: moderationEvents.agencyReviewId, modelReviewId: moderationEvents.modelReviewId, status: moderationEvents.toStatus, message: moderationEvents.message, previous: moderationEvents.previous, at: moderationEvents.createdAt })
-      .from(moderationEvents).where(or(inArray(moderationEvents.agencyReviewId, ids), inArray(moderationEvents.modelReviewId, ids))).orderBy(asc(moderationEvents.createdAt)),
+    agency.length ? db.select({ reviewId: agencyReviewAnswers.agencyReviewId, question: agencyReviewAnswers.question, answer: agencyReviewAnswers.answer }).from(agencyReviewAnswers).where(inArray(agencyReviewAnswers.agencyReviewId, agency.map((row) => row.id))) : Promise.resolve([]),
+    db.select({
+      agencyReviewId: moderationEvents.agencyReviewId, modelReviewId: moderationEvents.modelReviewId,
+      photographerReviewId: moderationEvents.photographerReviewId, brandReviewId: moderationEvents.brandReviewId,
+      status: moderationEvents.toStatus, message: moderationEvents.message, previous: moderationEvents.previous, at: moderationEvents.createdAt,
+    }).from(moderationEvents).where(or(
+      inArray(moderationEvents.agencyReviewId, ids), inArray(moderationEvents.modelReviewId, ids),
+      inArray(moderationEvents.photographerReviewId, ids), inArray(moderationEvents.brandReviewId, ids),
+    )).orderBy(asc(moderationEvents.createdAt)),
   ]);
-  const complete = <T extends { id: string }>(about: "agency" | "model", row: T) => ({
+  const complete = <T extends { id: string }>(about: "agency" | "model" | "photographer" | "brand", row: T) => ({
     about, ...without(row, "id"), scores: scores.get(row.id) ?? {},
-    history: events.filter((event) => (event.agencyReviewId ?? event.modelReviewId) === row.id).map(({ status, message, previous, at }) => ({ status, message, earlierText: previous, at })),
+    answers: (answers as Array<{ reviewId: string; question: string; answer: boolean }>).filter((item) => item.reviewId === row.id).map(({ question, answer }) => ({ question, answer })),
+    history: events.filter((event) => (event.agencyReviewId ?? event.modelReviewId ?? event.photographerReviewId ?? event.brandReviewId) === row.id).map(({ status, message, previous, at }) => ({ status, message, earlierText: previous, at })),
   });
-  return [...agency.map((row) => complete("agency", row)), ...model.map((row) => complete("model", row))];
+  return [...agency.map((row) => complete("agency", row)), ...model.map((row) => complete("model", row)), ...photographer.map((row) => complete("photographer", row)), ...brand.map((row) => complete("brand", row))];
 }
 
 async function scoresOf(db: Db, ids: string[]): Promise<Map<string, Record<string, number>>> {
-  const rows = await db.select({ agencyReviewId: reviewScores.agencyReviewId, modelReviewId: reviewScores.modelReviewId, dimension: reviewScores.dimension, score: reviewScores.score })
-    .from(reviewScores).where(or(inArray(reviewScores.agencyReviewId, ids), inArray(reviewScores.modelReviewId, ids)));
+  const rows = await db.select({
+    agencyReviewId: reviewScores.agencyReviewId, modelReviewId: reviewScores.modelReviewId,
+    photographerReviewId: reviewScores.photographerReviewId, brandReviewId: reviewScores.brandReviewId,
+    dimension: reviewScores.dimension, score: reviewScores.score,
+  }).from(reviewScores).where(or(
+    inArray(reviewScores.agencyReviewId, ids), inArray(reviewScores.modelReviewId, ids),
+    inArray(reviewScores.photographerReviewId, ids), inArray(reviewScores.brandReviewId, ids),
+  ));
   const result = new Map<string, Record<string, number>>();
   for (const row of rows) {
-    const id = (row.agencyReviewId ?? row.modelReviewId)!;
+    const id = (row.agencyReviewId ?? row.modelReviewId ?? row.photographerReviewId ?? row.brandReviewId)!;
     result.set(id, { ...result.get(id), [row.dimension]: row.score });
   }
   return result;
@@ -142,12 +165,19 @@ async function scoresOf(db: Db, ids: string[]): Promise<Map<string, Record<strin
 
 /** From the moment a review has passed moderation, as on the reviews page. The writer is described by account type only. */
 const SHOWN_TO_SUBJECT: ReviewStatus[] = ["right_of_reply", "published", "disputed", "restricted", "removed"];
-async function reviewsAboutModel(db: Db, modelId: string) {
-  const rows = await db.select({ id: modelReviews.id, writtenBy: modelReviews.reviewerRole, title: modelReviews.title, text: modelReviews.body, status: modelReviews.status, publishedAt: modelReviews.publishedAt })
-    .from(modelReviews).where(and(eq(modelReviews.modelId, modelId), inArray(modelReviews.status, SHOWN_TO_SUBJECT)));
-  if (rows.length === 0) return [];
-  const scores = await scoresOf(db, rows.map((row) => row.id));
-  return rows.map((row) => ({ ...without(row, "id"), scores: scores.get(row.id) ?? {} }));
+async function reviewsAboutYou(db: Db, userId: string, modelId: string | null) {
+  const [model, photographer, brand] = await Promise.all([
+    modelId ? db.select({ id: modelReviews.id, writtenBy: modelReviews.reviewerRole, title: modelReviews.title, text: modelReviews.body, status: modelReviews.status, publishedAt: modelReviews.publishedAt })
+      .from(modelReviews).where(and(eq(modelReviews.modelId, modelId), inArray(modelReviews.status, SHOWN_TO_SUBJECT))) : [],
+    db.select({ id: photographerReviews.id, writtenBy: photographerReviews.reviewerRole, title: photographerReviews.title, text: photographerReviews.body, status: photographerReviews.status, publishedAt: photographerReviews.publishedAt })
+      .from(photographerReviews).where(and(eq(photographerReviews.photographerId, userId), inArray(photographerReviews.status, SHOWN_TO_SUBJECT))),
+    db.select({ id: brandReviews.id, writtenBy: brandReviews.reviewerRole, title: brandReviews.title, text: brandReviews.body, status: brandReviews.status, publishedAt: brandReviews.publishedAt })
+      .from(brandReviews).where(and(eq(brandReviews.brandId, userId), inArray(brandReviews.status, SHOWN_TO_SUBJECT))),
+  ]);
+  const all = [...model, ...photographer, ...brand];
+  if (all.length === 0) return [];
+  const scores = await scoresOf(db, all.map((row) => row.id));
+  return all.map((row) => ({ ...without(row, "id"), scores: scores.get(row.id) ?? {} }));
 }
 
 async function reportsOf(db: Db, userId: string) {

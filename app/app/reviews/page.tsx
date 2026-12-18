@@ -57,7 +57,7 @@ async function Mine({ review }: { review: ReviewRow }) {
         </>
       }
     >
-      <ReviewBody title={review.title} body={review.body} scores={extras.scores} />
+      <ReviewBody title={review.title} body={review.body} scores={extras.scores} answers={extras.answers} />
       {reply ? <div className="border-l-[3px] border-gold pl-5"><p className="font-semibold">{d("reply")}</p><p className="mt-1 whitespace-pre-line">{reply.body}</p></div> : null}
     </OwnReview>
   );
@@ -83,7 +83,7 @@ async function About({ review, actor }: { review: ReviewRow; actor: Actor }) {
       }
     >
       {review.status === "right_of_reply" && review.replyDeadline ? <Notice tone="caution">{t("replyBy", { date: format.date(review.replyDeadline) })}</Notice> : null}
-      <ReviewBody title={review.title} body={review.body} scores={extras.scores} />
+      <ReviewBody title={review.title} body={review.body} scores={extras.scores} answers={extras.answers} />
       {reply ? <div className="border-l-[3px] border-gold pl-5"><p className="flex flex-wrap items-center gap-4 font-semibold">{t("yourReply")} <Badge tone={toneOf(reply.status)}>{labels(reply.status)}</Badge></p><p className="mt-1 whitespace-pre-line">{reply.body}</p>{reply.reason ? <p className="mt-2 text-sm text-soft">{t("message")}: {reply.reason}</p> : null}</div> : null}
     </OwnReview>
   );

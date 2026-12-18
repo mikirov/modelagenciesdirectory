@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { countryName } from "@/lib/domain/countries";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { ButtonLink } from "@/components/ui/button";
@@ -30,12 +31,14 @@ export default async function ContractsPage() {
             {rows.map((row) => (
               <li key={row.id} className="relative grid grid-cols-[1fr_auto] items-center gap-4 border-b border-line py-5 hover:bg-surface md:px-3">
                 <div>
-                  <h2 className="heading text-[1.375rem]">{row.targetName}</h2>
-                  <p className="mt-1 text-soft">{[row.startedOn, row.endedOn].filter(Boolean).join(" – ")}</p>
+                  <h2 className="heading text-[1.375rem]">{row.targetSlug ? <Link className="after:absolute after:inset-0" href={`/app/agencies/${row.targetSlug}`}>{row.targetName}</Link> : row.targetName}</h2>
+                  <p className="mt-1 text-soft">{[row.targetCity, row.targetCountry ? countryName(row.targetCountry) : null].filter(Boolean).join(", ")}</p>
+                  <p className="mt-1 text-sm text-soft">{[row.startedOn, row.endedOn].filter(Boolean).join(" – ")}</p>
                 </div>
                 <div className="flex items-center gap-3">
                   <Badge tone={toneOf(row.status)}>{labels(`decision.${row.status}`)}</Badge>
                   {row.status === "verified" && !row.hasReview && !row.targetArchived ? <Link href={`/app/reviews/new?relationship=${row.id}`} className="relative z-10 link">Write review</Link> : null}
+                  <span aria-hidden className="text-soft">→</span>
                 </div>
               </li>
             ))}

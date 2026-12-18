@@ -125,10 +125,11 @@ export const exportDto = named("AccountExport", z.object({
       agencyClaims: z.array(z.object({ agency: text, position: text, statement: text, status: decision, reason: n(text), decidedAt: n(at), createdAt: at })),
     }),
     professionalRelationships: z.array(z.object({
-      as: z.enum(LEGACY_MEMBER_ROLES), agency: n(text), kind: z.enum(RELATIONSHIP_KINDS), startedOn: day, endedOn: n(day), description: text, status: decision, reason: n(text), createdAt: at,
+      as: z.enum(LEGACY_MEMBER_ROLES), agency: n(text), model: n(text), photographer: n(text), brand: n(text), kind: z.enum(RELATIONSHIP_KINDS), startedOn: day, endedOn: n(day), description: text, status: decision, reason: n(text), earningsAmount: n(z.number().int()), earningsCurrency: n(text), agencyPercent: n(z.number().int()), modelPercent: n(z.number().int()), expenseFairness: n(z.number().int()), websiteCharged: n(z.boolean()), createdAt: at,
     })),
     reviewsWritten: z.array(z.object({
-      about: z.enum(["agency", "model"]), agency: text.optional(), title: text, text, status: reviewStatus, version: z.number().int(), submittedAt: n(at), publishedAt: n(at), scores,
+      about: z.enum(["agency", "model", "photographer", "brand"]), agency: text.optional(), photographer: text.optional(), brand: text.optional(),
+      title: text, text, status: reviewStatus, version: z.number().int(), submittedAt: n(at), publishedAt: n(at), scores, answers: z.array(z.object({ question: text, answer: z.boolean() })),
       history: z.array(z.object({ status: n(reviewStatus), message: n(text), earlierText: n(text), at })),
     })),
     repliesWritten: z.array(z.object({ text, status: text, reason: n(text), createdAt: at })),

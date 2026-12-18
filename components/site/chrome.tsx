@@ -113,7 +113,7 @@ export async function PublicShell({ children, signedIn = false }: { children: Re
   const [jar, t] = await Promise.all([cookies(), getTranslations("site")]);
   const showCookieBanner = jar.get("mad-cookie-banner")?.value !== "dismissed";
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className={`flex min-h-dvh flex-col ${showCookieBanner ? "pb-40 md:pb-16" : ""}`}>
       <PublicHeader signedIn={signedIn} />
       {showCookieBanner ? <CookieBanner labels={{ title: t("cookie.title"), body: t("cookie.body"), policy: t("cookie.policy"), dismiss: t("cookie.dismiss") }} /> : null}
       <main id="content" tabIndex={-1} className="flex-1 outline-none">{children}</main>

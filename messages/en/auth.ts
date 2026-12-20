@@ -1,4 +1,5 @@
 const auth = {
+  privacyPolicy: "Privacy policy",
   email: "Email address",
   password: "Password",
   newPassword: "New password",

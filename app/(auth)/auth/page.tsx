@@ -83,6 +83,7 @@ export default async function AuthPage({ searchParams }: Props) {
       <SignInForm next={next} />
       <p className="mt-6"><Link className="link" href="/forgot-password">{t("signIn.forgot")}</Link></p>
       <p className="mt-3">{t("signIn.noAccount")} <Link className="link" href={authPath("sign-up", query.next ? next : undefined)}>{t("signIn.apply")}</Link></p>
+      <p className="mt-6 text-sm text-soft"><Link className="link" href="/legal/privacy">{t("privacyPolicy")}</Link></p>
     </>
   );
 }

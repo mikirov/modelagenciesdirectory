@@ -1,10 +1,10 @@
 const publicPages = {
   home: {
-    metaTitle: "Model agency reviews, checked against evidence",
-    metaDescription: "Research modelling agencies before you sign, travel or accept a placement. MAD. is an independent directory with evidence-checked reviews by models and agencies.",
+    metaTitle: "MAD. Model Agencies Directory — model agency reviews",
+    metaDescription: "Research modelling agencies before you sign, travel or accept a placement. MAD. Model Agencies Directory is an independent directory with evidence-checked reviews by models and agencies.",
     title: "Transparency for fashion industry professionals",
     intro: "MAD. Model Agencies Directory is an independent directory of modelling agencies, where models, agencies, photographers and brands can read and publish evidence-checked reviews. Every review is checked before it is published.",
-    purpose: "Google sign-in is optional and used only to confirm your name and email address. We do not use Google APIs or Google user data for advertising, AI training, or AI-generated non-consensual intimate imagery (NCII).",
+    purpose: "Google sign-in is optional. Google sends us your name, email address, profile picture and account ID to create or open your account. We do not store the picture and never use Google user data for advertising, AI training, or AI-generated non-consensual intimate imagery (NCII). Read our <privacy>privacy policy</privacy>.",
     searchLabel: "Find an agency by name",
     searchPlaceholder: "Agency name",
     search: "Search",

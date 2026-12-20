@@ -105,7 +105,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
             </Link>
             <NavDrawer
               id={MENU} trigger={false} groups={groups} labels={{ open: site("nav.menu"), close: site("nav.close"), nav: t("label") }}
-              footer={<div className="text-sm"><p className="break-all text-soft">{actor.email}</p><SignOutButton className="mt-1 min-h-11" /></div>}
+              footer={<div className="text-sm"><p className="break-all text-soft">{actor.email}</p><Link className="link inline-flex min-h-11 items-center" href="/legal/privacy">{site("nav.privacy")}</Link><SignOutButton className="mt-1 min-h-11" /></div>}
             />
           </div>
         </div>
@@ -116,6 +116,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
             <SideNav groups={groups} label={t("label")} />
             <div className="mt-8 border-t border-line pt-5 text-sm">
               <p className="truncate text-soft">{actor.email}</p>
+              <Link className="link inline-flex min-h-9 items-center" href="/legal/privacy">{site("nav.privacy")}</Link>
               <SignOutButton className="mt-1 min-h-9" />
             </div>
           </div>

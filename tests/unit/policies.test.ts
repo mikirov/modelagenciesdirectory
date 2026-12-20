@@ -50,6 +50,17 @@ test("privacy is a full GDPR notice", () => {
   expect(text).not.toContain("to be confirmed");
 });
 
+test("privacy discloses access to, use of and sharing of Google user data", () => {
+  const text = legalDraft("privacy", defaultSettings());
+  expect(text).toContain("Google account ID");
+  expect(text).toContain("Google API Services User Data Policy");
+  expect(text).toContain("Limited Use");
+  expect(text).toContain("We do not sell Google user data");
+  expect(text).toContain("non-consensual intimate imagery (NCII)");
+  expect(text).toContain("non-personalized or personalized AI or ML models");
+  expect(text).toContain("we notify users before the change takes effect");
+});
+
 test("cookies describe the functional cookie accurately", () => {
   const text = legalDraft("cookies", defaultSettings());
   for (const name of ["mad.session_token", "mad.two_factor", "mad.state", "mad-theme", "mad-cookie-banner"]) expect(text).toContain(name);

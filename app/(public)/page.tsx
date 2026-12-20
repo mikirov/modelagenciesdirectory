@@ -12,7 +12,7 @@ import { pageMetadata, siteGraph } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("public.home");
-  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/" });
+  return pageMetadata({ title: t("metaTitle"), description: t("metaDescription"), path: "/", absoluteTitle: true });
 }
 
 const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
@@ -26,9 +26,12 @@ export default async function HomePage() {
       <JsonLd data={siteGraph()} />
       <section className={`${WRAP} grid items-center gap-x-16 gap-y-12 pb-16 pt-12 md:pb-24 md:pt-20 lg:grid-cols-[1.1fr_0.9fr]`}>
         <div>
+          <p className="caps mb-4 text-[0.8125rem] text-soft">{site("metaTitle")}</p>
           <h1 className="display text-[clamp(2.75rem,11.5vw,5.75rem)]">{t("title")}</h1>
           <p className="mt-6 max-w-[46ch] text-[1.125rem] leading-relaxed text-soft md:text-[1.25rem]">{t("intro")}</p>
-          <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-soft">{t("purpose")}</p>
+          <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-soft">
+            {t.rich("purpose", { privacy: (chunks) => <Link className="link" href="/legal/privacy">{chunks}</Link> })}
+          </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
             <ButtonLink href="/apply" className="w-full sm:w-auto">{t("apply")}</ButtonLink>
             <Link href="/how-it-works" className="link flex min-h-11 items-center justify-center font-medium sm:justify-start">{t("how")}</Link>

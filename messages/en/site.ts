@@ -22,6 +22,7 @@ const site = {
     apply: "Apply",
     auth: "Sign in or apply",
     member: "My MAD.",
+    privacy: "Privacy policy",
   },
   footer: {
     founder: "by VÈLISHE MODEL MANAGEMENT",

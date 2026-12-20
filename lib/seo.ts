@@ -25,13 +25,13 @@ export const DEFAULT_KEYWORDS = [
 ];
 
 /** Title, description, canonical address and sharing details from one place, so they never disagree. */
-export function pageMetadata({ title, description, path, type = "website", index = true, share, updated, keywords }: {
-  title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string; keywords?: string[];
+export function pageMetadata({ title, description, path, type = "website", index = true, share, updated, keywords, absoluteTitle = false }: {
+  title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string; keywords?: string[]; absoluteTitle?: boolean;
 }): Metadata {
   const image = card(share);
   const text = shorten(description);
   return {
-    title, description: text, keywords: [...new Set([...(keywords ?? []), ...DEFAULT_KEYWORDS])],
+    title: absoluteTitle ? { absolute: title } : title, description: text, keywords: [...new Set([...(keywords ?? []), ...DEFAULT_KEYWORDS])],
     alternates: { canonical: path },
     openGraph: {
       title, description: text, url: path, siteName: "MAD. Model Agencies Directory", locale: "en_GB", images: [image],

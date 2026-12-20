@@ -172,9 +172,19 @@ Most of it comes from you. Some comes from others:
 
 ## Google sign-in
 
-If you choose to sign in with Google or create an account with Google, Google sends us your name and email address. We use them only to create or open your account, confirm your email address and keep your account secure. We do not receive your Google password, your contacts or any other Google data, and we do not keep access tokens or store a profile picture.
+If you choose to sign in with Google or create an account with Google, we access and store the following Google user data: your Google account ID, your name, your email address and whether Google has confirmed that email address. Google also sends your profile picture, which we do not store. We do not receive your Google password, your contacts or any other Google data. We keep no access tokens, refresh tokens or ID tokens.
 
-We do not use Google user data for advertising, profiling or to train or improve AI models. We do not use Google APIs or Google user data to generate, store or distribute AI-generated non-consensual intimate imagery (NCII). Our use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements. We do not sell Google user data and share it only with the service providers listed in this notice, to run the sign-in, or where the law requires it.
+We use Google user data only to create or open your account, confirm your email address, keep your account secure, prevent abuse and answer support requests. We do not use it for any other purpose.
+
+We protect Google user data with encrypted connections (HTTPS), access controls and the other measures described in How we protect it. Only staff who need it to run the service or handle a support request can access it.
+
+We keep Google user data for as long as your account exists. You can delete your account, download a copy of your data, correct it or ask us to delete it in Settings, Privacy, or by contacting us as described in Your rights and Data requests. We keep the limited records the law requires after deletion, as described in How long we keep it.
+
+We do not share Google user data with other members, advertisers, data brokers or information resellers. We share it only with the service providers listed in Who works for us, which process it on our instructions to run the service, and with authorities or courts where the law requires it. We do not sell Google user data.
+
+Our use of Google user data complies with the Google API Services User Data Policy, including the Limited Use requirements, and the Google APIs Terms of Service. We use Google APIs only to provide Google sign-in and comply with applicable law and third-party rights; we do not use Google APIs to encourage or promote illegal activity or violation of third-party rights. We do not use Google user data for targeted advertising, selling to data brokers, providing to information resellers, determining credit-worthiness, lending, user, personalized, retargeted or interest-based advertising, creating databases, or profiling. We do not use Google Workspace APIs or Google user data to develop, improve or train non-personalized or personalized AI or ML models. We do not use Google APIs or Google user data to generate, store or distribute AI-generated non-consensual intimate imagery (NCII).
+
+If we change how we use Google user data, we notify users before the change takes effect, as described in Changes.
 
 ## Who can see what
 
@@ -269,7 +279,7 @@ You can complain at any time to the Commission for Personal Data Protection (CPD
 
 ## Changes
 
-If we change this notice in a way that matters to you, we tell members before it takes effect. The version and date are at the top.
+If we change this notice in a way that matters to you, including how we use Google user data, we tell members before it takes effect. The version and date are at the top.
 `,
 
   cookies: `

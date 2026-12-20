@@ -13,7 +13,7 @@ const realFetch = globalThis.fetch;
 
 beforeAll(() => {
   Object.assign(process.env, {
-    SITE_URL: "http://localhost:3000", GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret",
+    SITE_URL: "http://localhost:3000", GOOGLE_SIGN_IN_ENABLED: "true", GOOGLE_CLIENT_ID: "synthetic-client", GOOGLE_CLIENT_SECRET: "synthetic-secret",
     APPLE_CLIENT_ID: "com.example.synthetic", APPLE_TEAM_ID: "TEAM", APPLE_KEY_ID: "KEY",
     APPLE_PRIVATE_KEY: apple.privateKey.export({ type: "pkcs8", format: "pem" }).toString().replace(/\n/g, "\\n"),
   });
@@ -51,12 +51,19 @@ const join = { requestSignUp: true, acceptTerms: true };
 const userBy = async (email: string) => (await db.select().from(schema.users).where(eq(schema.users.email, email)))[0];
 
 describe("signing in with Google or Apple", () => {
-  test("buttons exist only for providers with credentials", () => {
+  test("buttons exist only for providers with credentials and when enabled", () => {
     expect(enabledProviders()).toEqual(["google", "apple"]);
     const saved = process.env.APPLE_KEY_ID;
     process.env.APPLE_KEY_ID = "";
     expect(enabledProviders()).toEqual(["google"]);
     process.env.APPLE_KEY_ID = saved;
+
+    const enabled = process.env.GOOGLE_SIGN_IN_ENABLED;
+    process.env.GOOGLE_SIGN_IN_ENABLED = "";
+    expect(enabledProviders()).toEqual(["apple"]);
+    process.env.GOOGLE_SIGN_IN_ENABLED = "false";
+    expect(enabledProviders()).toEqual(["apple"]);
+    process.env.GOOGLE_SIGN_IN_ENABLED = enabled;
   });
 
   test("the Apple secret is a token signed with the Apple key, valid for under six months", () => {

@@ -5,11 +5,14 @@ export const SOCIAL_PROVIDERS = ["google", "apple"] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 const set = (...names: string[]) => names.every((name) => Boolean(process.env[name]));
+const on = (name: string) => ["true", "1"].includes(process.env[name]?.trim().toLowerCase() ?? "");
 
 /** The buttons to show. A provider without credentials is hidden, never shown as broken. */
 export function enabledProviders(): SocialProvider[] {
   return SOCIAL_PROVIDERS.filter((provider) =>
-    provider === "google" ? set("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET") : set("APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"));
+    provider === "google"
+      ? on("GOOGLE_SIGN_IN_ENABLED") && set("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET")
+      : set("APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_KEY_ID", "APPLE_PRIVATE_KEY"));
 }
 
 /**

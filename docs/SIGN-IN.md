@@ -1,6 +1,6 @@
 # Google and Apple sign-in
 
-A button appears on the sign-in and registration pages once all values for that provider are set. Nothing else needs to change.
+A button appears on the sign-in and registration pages once all values for that provider are set. Google also needs `GOOGLE_SIGN_IN_ENABLED=true`. Nothing else needs to change.
 
 Use a separate registration for staging, so a mistake there cannot affect the live site.
 
@@ -12,7 +12,7 @@ Use a separate registration for staging, so a mistake there cannot affect the li
    - Authorised JavaScript origin: `https://YOUR-DOMAIN`
    - Authorised redirect URI: `https://YOUR-DOMAIN/api/auth/callback/google`
    - For local work, add `http://localhost:3000` and `http://localhost:3000/api/auth/callback/google`.
-4. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `GOOGLE_SIGN_IN_ENABLED=true`.
 5. Publish the app under **Audience**. Until then, only listed test users can sign in. We ask for name and email only, which does not need Google's longer review.
 
 ## Apple

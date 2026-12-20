@@ -32,7 +32,7 @@ In **Settings > Environment Variables**. Give each value to Production or Previe
 | `TEAM_EMAIL` | Optional. The team inbox that gets an email for each new or updated application |
 | `SUPPORT_EMAIL` | The address people and authorities can write to. Shown in the policies |
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. The code from the "HTML tag" method in each tool |
-| `GOOGLE_CLIENT_*`, `APPLE_*` | Optional, see [SIGN-IN.md](SIGN-IN.md) |
+| `GOOGLE_SIGN_IN_ENABLED`, `GOOGLE_CLIENT_*`, `APPLE_*` | Optional, see [SIGN-IN.md](SIGN-IN.md) |
 
 **Store `FILE_ENCRYPTION_KEY` in a password manager as well.** If it is lost, no uploaded file can be opened again.
 

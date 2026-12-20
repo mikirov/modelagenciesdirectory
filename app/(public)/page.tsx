@@ -28,6 +28,7 @@ export default async function HomePage() {
         <div>
           <h1 className="display text-[clamp(2.75rem,11.5vw,5.75rem)]">{t("title")}</h1>
           <p className="mt-6 max-w-[46ch] text-[1.125rem] leading-relaxed text-soft md:text-[1.25rem]">{t("intro")}</p>
+          <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-soft">{t("purpose")}</p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
             <ButtonLink href="/apply" className="w-full sm:w-auto">{t("apply")}</ButtonLink>
             <Link href="/how-it-works" className="link flex min-h-11 items-center justify-center font-medium sm:justify-start">{t("how")}</Link>

@@ -7,7 +7,7 @@ Use a separate registration for staging, so a mistake there cannot affect the li
 ## Google
 
 1. Open [Google Cloud Console](https://console.cloud.google.com), create a project and go to **Google Auth Platform**.
-2. Fill in **Branding** with the site name, support address, home page, privacy notice and terms. Choose **External** as the audience.
+2. Fill in **Branding** with the site name, support address, home page, privacy notice and terms. Choose **External** as the audience. Use **MAD. Model Agencies Directory** as the app name, matching the home page, and public `https://www.YOUR-DOMAIN` addresses that Google's reviewer can open without signing in. The home page and privacy notice must stay reachable without Vercel deployment protection.
 3. Under **Clients**, create a client of the type **Web application**.
    - Authorised JavaScript origin: `https://YOUR-DOMAIN`
    - Authorised redirect URI: `https://YOUR-DOMAIN/api/auth/callback/google`

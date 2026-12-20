@@ -76,7 +76,7 @@ export async function SiteFooter() {
       <div className="mx-auto max-w-[84rem] px-5 py-14 md:px-10">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 md:grid-cols-[1.4fr_1fr_1.6fr] md:gap-12">
           <div className="col-span-2 md:col-span-1">
-            <WideMark className="h-auto w-full max-w-80" alt="MAD." />
+            <WideMark className="h-auto w-full max-w-80" alt={t("metaTitle")} />
             <p className="heading mt-5 text-[1.1875rem]">{t("tagline")}</p>
             <p className="mt-6 text-sm">{t("footer.founder")}</p>
             <p className="mt-2 max-w-[38ch] text-sm text-soft">{t("footer.independence")}</p>

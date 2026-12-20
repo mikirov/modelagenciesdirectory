@@ -170,6 +170,12 @@ Most of it comes from you. Some comes from others:
 - We may list an agency from public sources, such as its website or a company register.
 - If you sign in with Google or Apple, they confirm your name and email address. We keep nothing that opens your account there, and we do not store your picture.
 
+## Google sign-in
+
+If you choose to sign in with Google or create an account with Google, Google sends us your name and email address. We use them only to create or open your account, confirm your email address and keep your account secure. We do not receive your Google password, your contacts or any other Google data, and we do not keep access tokens or store a profile picture.
+
+We do not use Google user data for advertising, profiling or to train or improve AI models. We do not use Google APIs or Google user data to generate, store or distribute AI-generated non-consensual intimate imagery (NCII). Our use of information received from Google APIs follows the Google API Services User Data Policy, including the Limited Use requirements. We do not sell Google user data and share it only with the service providers listed in this notice, to run the sign-in, or where the law requires it.
+
 ## Who can see what
 
 | Data | You | Other members | The public | Our reviewers |

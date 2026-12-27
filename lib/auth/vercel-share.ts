@@ -1,3 +1,6 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+import { siteUrl } from "@/lib/env";
+
 const COOKIE = "_vercel_jwt";
 const PARAM = "_vercel_share";
 
@@ -42,6 +45,18 @@ function bypassClaims(token: string): Claims | null {
   }
 }
 
+const sameHost = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
+
+/** The visitor's own token, for work that later runs without them, such as a payment webhook. Never on the live site. */
+export function shareTokenOf(request?: WithHeaders): string | undefined {
+  if (process.env.VERCEL_ENV === "production") return undefined;
+  const claims = bypassClaims(cookieFrom(request, COOKIE) ?? "");
+  return claims && sameHost(claims.aud, new URL(siteUrl()).host) ? claims.bypass : undefined;
+}
+
+const lent = new AsyncLocalStorage<string | undefined>();
+export const withShareToken = <T>(token: string | undefined, run: () => T): T => lent.run(token, run);
+
 /**
  * Vercel deployment protection strips `_vercel_share` from the address and leaves
  * the bypass token in an HttpOnly cookie. Links we email must carry the token
@@ -51,9 +66,8 @@ function bypassClaims(token: string): Claims | null {
 export function withVercelShare(url: string, request?: WithHeaders): string {
   // The token opens the protected deployment to whoever holds the email. The live site must never hand it out.
   if (process.env.VERCEL_ENV === "production") return url;
-  const raw = cookieFrom(request, COOKIE);
-  if (!raw) return url;
-  const claims = bypassClaims(raw);
+  const token = lent.getStore();
+  const claims: Claims | null = token ? { bypass: token, aud: new URL(siteUrl()).host } : bypassClaims(cookieFrom(request, COOKIE) ?? "");
   if (!claims) return url;
   let parsed: URL;
   try {
@@ -61,7 +75,7 @@ export function withVercelShare(url: string, request?: WithHeaders): string {
   } catch {
     return url;
   }
-  if (!claims.aud || claims.aud.toLowerCase() !== parsed.host.toLowerCase()) return url;
+  if (!sameHost(claims.aud, parsed.host)) return url;
   if (claims.exp !== undefined && claims.exp * 1000 <= Date.now()) return url;
 
   const callback = parsed.searchParams.get("callbackURL");

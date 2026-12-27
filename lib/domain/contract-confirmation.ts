@@ -2,6 +2,7 @@ import "server-only";
 import { and, eq, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 import { withdrawalForm } from "@/content/withdrawal-form";
+import { withShareToken } from "@/lib/auth/vercel-share";
 import type { Database } from "@/lib/db";
 import { auditLogs, memberships, subscriptionRecords, users } from "@/lib/db/schema";
 import { entity, entityAddress } from "@/lib/entity";
@@ -45,7 +46,7 @@ export function contractMail(contract: Contract): Pick<Mail, "subject" | "body" 
  * after the email left, so a failed send makes Stripe deliver the event again, and a repeat sends nothing twice.
  */
 export async function confirmContract(db: Database, session: Stripe.Checkout.Session): Promise<void> {
-  const { userId, product, payerId, startNow } = session.metadata ?? {};
+  const { userId, product, payerId, startNow, share } = session.metadata ?? {};
   const subscriptionId = typeof session.subscription === "string" ? session.subscription : session.subscription?.id;
   if (session.payment_status === "unpaid" || !subscriptionId || !userId || !PRODUCTS.includes(product as Product)) return;
   await db.transaction(async (tx) => {
@@ -61,7 +62,7 @@ export async function confirmContract(db: Database, session: Stripe.Checkout.Ses
     const mail = contractMail({
       product: product as Product, amount: record.amount, concludedAt: new Date(session.created * 1000), startNow: startNow === "yes", forWard: payer.id !== userId,
     });
-    if (!(await sendMail({ to: payer.email, name: payer.name, ...mail }))) throw new DomainError("mail_failed");
+    if (!(await withShareToken(share, () => sendMail({ to: payer.email, name: payer.name, ...mail })))) throw new DomainError("mail_failed");
     await audit(tx, { actorId: null, action: CONFIRMED, entityType: "checkout", entityId: session.id, details: { product } });
   });
 }

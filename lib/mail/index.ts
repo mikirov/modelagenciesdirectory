@@ -38,7 +38,7 @@ ${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)
 let transport: Transporter | null = null;
 
 /** Scheduled jobs and scripts send mail without a visitor's request. */
-async function currentRequest(): Promise<{ headers: Pick<Headers, "get"> } | undefined> {
+export async function currentRequest(): Promise<{ headers: Pick<Headers, "get"> } | undefined> {
   try {
     return { headers: await headers() };
   } catch {
@@ -47,8 +47,12 @@ async function currentRequest(): Promise<{ headers: Pick<Headers, "get"> } | und
 }
 
 async function openOnStaging(mail: Mail): Promise<Mail> {
-  if (!mail.action) return mail;
-  return { ...mail, action: { ...mail.action, url: withVercelShare(mail.action.url, await currentRequest()) } };
+  const request = await currentRequest();
+  return {
+    ...mail,
+    body: mail.body.replace(/https?:\/\/\S*[^\s.,;:!?)]/g, (url) => withVercelShare(url, request)),
+    ...(mail.action ? { action: { ...mail.action, url: withVercelShare(mail.action.url, request) } } : {}),
+  };
 }
 
 /** Names reserved for testing and examples (RFC 2606 and 6761). No mail server accepts them, so sending only bounces. */

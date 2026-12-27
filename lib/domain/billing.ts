@@ -5,11 +5,13 @@ import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
+import { shareTokenOf, withShareToken } from "@/lib/auth/vercel-share";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { guardianRelationships, memberships, stripeCustomers, stripeEvents, subscriptionRecords, userRoles, users } from "@/lib/db/schema";
 import { requireEnv, siteUrl } from "@/lib/env";
 import { formatPrice } from "@/lib/i18n/money";
 import { mailText } from "@/lib/i18n/translate";
+import { currentRequest } from "@/lib/mail";
 import type { Actor } from "@/lib/permissions/check";
 import { checkedPrice, getStripe, isProduct } from "@/lib/stripe";
 import { isUnder18 } from "./age";
@@ -22,6 +24,7 @@ import { notify, type NotificationType } from "./notify";
 import type { Settings } from "./settings";
 
 type Membership = typeof memberships.$inferSelect;
+type Synced = { membership: Membership; changed: boolean; share?: string };
 
 /** A guardian may pay for the young member they are verified for. Everyone else pays for themselves. */
 export async function holderFor(db: Db, actor: Actor, forUserId: string | null): Promise<string> {
@@ -52,7 +55,8 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
 
   const price = await checkedPrice(product, settings);
   const customer = await customerFor(db, userId, actor);
-  const metadata = { userId, product };
+  const share = shareTokenOf(await currentRequest());
+  const metadata = { userId, product, ...(share ? { share } : {}) };
   const back = `${siteUrl()}${userId === actor.userId ? "/app/membership" : "/app/guardian"}`;
   const success = userId === actor.userId ? `${siteUrl()}/app/agencies?checkout=done` : `${back}?checkout=done`;
   const session = await getStripe().checkout.sessions.create({
@@ -97,7 +101,7 @@ const NOTICES: Partial<Record<MembershipStatus, NotificationType>> = {
  * event's own contents are never used, late or out-of-order events cannot set
  * an old state. The lock makes parallel events for one subscription take turns.
  */
-export async function syncSubscription(tx: Transaction, subscriptionId: string, options: { refunded?: boolean } = {}): Promise<{ membership: Membership; changed: boolean } | null> {
+export async function syncSubscription(tx: Transaction, subscriptionId: string, options: { refunded?: boolean } = {}): Promise<Synced | null> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${subscriptionId}))`);
   const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
   const { userId, product } = subscription.metadata;
@@ -148,7 +152,7 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
   await tx.insert(subscriptionRecords).values({ membershipId: membership!.id, stripeSubscriptionId: subscriptionId, ...record }).onConflictDoUpdate({ target: subscriptionRecords.stripeSubscriptionId, set: record });
   const changed = before?.status !== status;
   if (changed) await audit(tx, { actorId: null, action: `membership.${status}`, entityType: "membership", entityId: membership!.id, details: { product, from: before?.status ?? null } });
-  return { membership: membership!, changed };
+  return { membership: membership!, changed, share: subscription.metadata.share };
 }
 
 const subscriptionOfInvoice = (invoice: Stripe.Invoice): string | null => {
@@ -232,9 +236,9 @@ export async function handleWebhook(db: Database, body: string, signature: strin
   return result.outcome;
 }
 
-export async function tellMember(db: Db, synced: { membership: Membership; changed: boolean } | null) {
+export async function tellMember(db: Db, synced: Synced | null) {
   const type = synced?.changed ? NOTICES[synced.membership.status] : undefined;
-  if (synced && type) await notify(db, { userId: synced.membership.userId, type, href: "/app/membership", guardianHref: "/app/guardian" });
+  if (synced && type) await withShareToken(synced.share, () => notify(db, { userId: synced.membership.userId, type, href: "/app/membership", guardianHref: "/app/guardian" }));
 }
 
 /** Daily safety net for webhooks that never arrived. */

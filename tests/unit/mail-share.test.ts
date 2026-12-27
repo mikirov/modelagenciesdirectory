@@ -14,11 +14,12 @@ mock.module("next/headers", () => ({
 }));
 mock.module("nodemailer", () => ({ createTransport: () => ({ sendMail: async (message: { text: string; html: string }) => void sent.push(message) }) }));
 const { sendMail } = await import("@/lib/mail");
+const { shareTokenOf, withShareToken } = await import("@/lib/auth/vercel-share");
 
-const NAMES = ["SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "VERCEL_ENV"] as const;
+const NAMES = ["SITE_URL", "SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "VERCEL_ENV"] as const;
 const saved = Object.fromEntries(NAMES.map((name) => [name, process.env[name]]));
 beforeEach(() => {
-  Object.assign(process.env, { SMTP_HOST: "smtp.example.org", SMTP_USER: "mad@example.org", SMTP_PASSWORD: "synthetic", VERCEL_ENV: "preview" });
+  Object.assign(process.env, { SITE_URL: `https://${host}`, SMTP_HOST: "smtp.example.org", SMTP_USER: "mad@example.org", SMTP_PASSWORD: "synthetic", VERCEL_ENV: "preview" });
   sent.length = 0;
 });
 afterEach(() => {
@@ -47,4 +48,19 @@ test("the live site, other addresses and jobs without a request send plain links
   expect((await deliver("https://elsewhere.example.org/app")).text).not.toContain(token);
   process.env.VERCEL_ENV = "production";
   expect((await deliver(`https://${host}/app/membership`)).text).not.toContain(token);
+});
+
+test("a payment webhook uses the token the buyer had at checkout, also for links in the text", async () => {
+  const bought = shareTokenOf({ headers: new Headers({ cookie: access }) });
+  expect(bought).toBe(token);
+  await withShareToken(bought, () => sendMail({ to: "someone@gmail.com", subject: "s", body: `Use https://${host}/withdraw, or https://elsewhere.example.org/a.`, action: { label: "Open", url: `https://${host}/app/membership` } }));
+  const { text } = sent.at(-1)!;
+  expect(text).toContain(`Use https://${host}/withdraw?_vercel_share=${token}, or https://elsewhere.example.org/a.`);
+  expect(text).toContain(`/app/membership?_vercel_share=${token}`);
+});
+
+test("the live site neither keeps nor sends a token", async () => {
+  process.env.VERCEL_ENV = "production";
+  expect(shareTokenOf({ headers: new Headers({ cookie: access }) })).toBeUndefined();
+  expect((await withShareToken(token, () => deliver(`https://${host}/withdraw`))).text).not.toContain(token);
 });

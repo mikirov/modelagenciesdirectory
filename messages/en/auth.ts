@@ -53,6 +53,8 @@ const auth = {
     failedTitle: "This link no longer works",
     failedBody: "Enter your email address and we will send a new link.",
     submit: "Send a new link",
+    again: "Send the email again",
+    sentAgain: "Sent again. It can take a minute to arrive, so check your spam folder too.",
     doneTitle: "Check your inbox",
     doneBody: "If this address is waiting to be confirmed, a new link is on its way.",
   },

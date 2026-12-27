@@ -22,12 +22,17 @@ export function initialValues(fields: FieldSpec[]): Values {
   );
 }
 
+/** Only once the whole date of birth is there. */
+const isYoungerThan = (dateOfBirth: string, age: number) => isIsoDate(dateOfBirth) && ageOn(dateOfBirth, today()) < age;
+
+const ageProblem = ({ name, tooYoung }: FieldSpec, values: Values): string | undefined =>
+  tooYoung && isYoungerThan(String(values[name] ?? ""), tooYoung.under) ? tooYoung.message : undefined;
+
 export function isVisible(field: FieldSpec, values: Values): boolean {
   if (!field.showWhen) return true;
   const value = String(values[field.showWhen.field] ?? "");
   if ("in" in field.showWhen) return field.showWhen.in.includes(value);
-  // Age rule: shown once a full date of birth makes the person younger than the limit.
-  return isIsoDate(value) && ageOn(value, today()) < field.showWhen.under;
+  return isYoungerThan(value, field.showWhen.under);
 }
 
 const CLEARABLE_TEXT_TYPES: ReadonlySet<string> = new Set(["text", "email", "url", "tel", "textarea"]);
@@ -169,7 +174,7 @@ export function OpForm({
             <Field
               spec={field}
               value={values[field.name]}
-              error={error?.fields?.[field.name]}
+              error={ageProblem(field, values) ?? error?.fields?.[field.name]}
               onChange={(value) => setValues((current) => {
                 const next = { ...current, [field.name]: value };
                 if (value === false) for (const name of field.clears ?? []) next[name] = false;

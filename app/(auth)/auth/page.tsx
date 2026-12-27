@@ -59,6 +59,7 @@ export default async function AuthPage({ searchParams }: Props) {
         <AuthForm
           endpoint="/sign-up/email" submitLabel={t("signUp.submit")} extra={{ callbackURL: next }}
           done={{ title: t("signUp.doneTitle"), body: t("signUp.doneBody") }}
+          resend={{ label: t("verify.again"), sent: t("verify.sentAgain") }}
           fields={[
             { name: "name", label: t("name"), help: t("nameHelp"), autoComplete: "name", required: true, maxLength: 120 },
             { name: "email", label: t("email"), type: "email", autoComplete: "email", required: true },

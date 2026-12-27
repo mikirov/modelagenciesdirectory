@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mailLink, newEmail, newVisitor, PASSWORD, register, signIn, totp, turnOnTwoFactor } from "./helpers";
+import { onStaging } from "../staging/target";
 
 test("register, confirm email, turn on two-factor, sign in with it", async ({ browser }) => {
   const context = await newVisitor(browser);
@@ -181,4 +182,24 @@ test("signing in through the combined page returns to the chosen destination", a
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
   await expect(page.getByRole("button", { name: "Submit application" })).toBeVisible();
+});
+
+test("the confirmation email can be sent again from the page that asks for it", async ({ browser }) => {
+  test.skip(onStaging, "Reads the local mail folder.");
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("resend");
+  await page.goto("/sign-up?next=%2Fapp%2Fapply%2Fphotographer");
+  await page.getByLabel("Full name").fill("Synthetic Resend");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel(/I accept the terms of use/).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  const first = await mailLink(email, /Confirm your email/);
+  await page.waitForTimeout(1100);
+  await page.getByRole("button", { name: "Send the email again" }).click();
+  await expect(page.getByText("Sent again.")).toBeVisible();
+  const second = await mailLink(email, /Confirm your email/);
+  expect(second).not.toBe(first);
+  await page.goto(second);
+  await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
 });

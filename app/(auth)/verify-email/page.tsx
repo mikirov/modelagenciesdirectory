@@ -18,6 +18,7 @@ export default async function VerifyEmailPage({ searchParams }: { searchParams: 
       <AuthForm
         endpoint="/send-verification-email" submitLabel={t("verify.submit")} extra={{ callbackURL: next }}
         done={{ title: t("verify.doneTitle"), body: t("verify.doneBody") }}
+        resend={{ label: t("verify.again"), sent: t("verify.sentAgain") }}
         fields={[{ name: "email", label: t("email"), type: "email", autoComplete: "email", required: true }]}
       />
     </>

@@ -38,6 +38,7 @@ export function AuthForm({
   extra,
   next,
   done,
+  resend,
 }: {
   endpoint: string;
   fields: FieldSpec[];
@@ -46,6 +47,8 @@ export function AuthForm({
   /** Where to go after success. Sign-in may go to the second step first. */
   next?: string;
   done?: { title: string; body: string; action?: ReactNode };
+  /** Offers to send the confirmation email again to the address in the form. */
+  resend?: { label: string; sent: string };
 }) {
   const ui = useTranslations("ui");
   const call = useAuthCall();
@@ -53,6 +56,7 @@ export function AuthForm({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState(false);
+  const [resent, setResent] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const trap = useRef<HTMLInputElement>(null);
 
@@ -82,10 +86,26 @@ export function AuthForm({
     requestAnimationFrame(() => top.current?.focus());
   }
 
+  async function sendAgain() {
+    setBusy(true);
+    setError(null);
+    setResent(false);
+    const result = await call("/send-verification-email", { email: String(values.email).trim(), callbackURL: extra?.callbackURL });
+    setBusy(false);
+    if (result.ok) setResent(true);
+    else setError(result.message);
+  }
+
   if (finished && done) {
     return (
       <div ref={top} tabIndex={-1} className="outline-none">
         <Notice tone="positive" role="status" title={done.title} actions={done.action}>{done.body}</Notice>
+        {resend ? (
+          <div className="mt-5 space-y-4">
+            <Button type="button" variant="secondary" loading={busy} loadingLabel={ui("working")} onClick={() => void sendAgain()}>{resend.label}</Button>
+            {error ? <Notice tone="negative" role="alert" title={error} /> : resent ? <p role="status">{resend.sent}</p> : null}
+          </div>
+        ) : null}
       </div>
     );
   }

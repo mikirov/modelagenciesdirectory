@@ -27,6 +27,8 @@ export interface FieldSpec {
   section?: { title: string; intro?: string };
   /** Only shown (and sent) while another field has one of these values. */
   showWhen?: { field: string; in: string[] } | { field: string; under: number };
+  /** For a date of birth: said as soon as the date makes the person younger than this. */
+  tooYoung?: { under: number; message: string };
   /** For files: what the upload is for. Decides who may open it. */
   purpose?: string;
   maxFiles?: number;

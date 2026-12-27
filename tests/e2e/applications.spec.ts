@@ -215,14 +215,20 @@ test("under 18: blocked when closed, then the guardian decides", async ({ browse
   const name = `Young ${randomUUID().slice(0, 8)}`;
   await register(page, newEmail("minor"), name, "/app/apply/represented_model");
   const guardianEmail = newEmail("guardian");
-  const fill = async () => {
+  const closed = "Registration for people under 18 is not open yet. It opens once";
+  const fill = async (open: boolean) => {
     await page.goto("/app/apply/represented_model");
     await expect(page.getByLabel("Guardian’s full name")).toHaveCount(0);
     await page.getByLabel("Professional name").fill("Synthetic Young Model");
     await page.getByLabel("Date of birth").fill(`${year - 16}-01-01`);
-    await page.getByLabel("Guardian’s full name").fill("Synthetic Guardian");
-    await page.getByLabel("Guardian’s email address").fill(guardianEmail);
-    await page.getByLabel("Relationship to you").fill("Mother");
+    if (open) {
+      await page.getByLabel("Guardian’s full name").fill("Synthetic Guardian");
+      await page.getByLabel("Guardian’s email address").fill(guardianEmail);
+      await page.getByLabel("Relationship to you").fill("Mother");
+    } else {
+      await expect(page.getByLabel("Date of birth")).toHaveAccessibleDescription(new RegExp(closed));
+      await expect(page.getByLabel("Guardian’s full name")).toHaveCount(0);
+    }
     await page.getByLabel("Country of residence").selectOption("BG");
     await page.getByLabel("City of residence").fill("Plovdiv");
     await page.getByLabel("Portfolio website").fill("https://portfolio.example.test");
@@ -237,11 +243,11 @@ test("under 18: blocked when closed, then the guardian decides", async ({ browse
     await page.getByRole("button", { name: "Submit application" }).click();
   };
   await setSetting("minors.registration_open", false);
-  await fill();
+  await fill(false);
   await expect(page.getByRole("alert").filter({ hasText: "Registration for people under 18 is not open yet" })).toBeVisible();
   await setSetting("minors.registration_open", true);
   await setSetting("minors.minimum_age", 14);
-  await fill();
+  await fill(true);
   await expect(page.getByText("Waiting for guardian").first()).toBeVisible();
 
   const guardian = await (await newVisitor(browser)).newPage();

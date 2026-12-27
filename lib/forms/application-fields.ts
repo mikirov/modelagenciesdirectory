@@ -9,8 +9,10 @@ export async function applicationFields(
   saved: { answers: Record<string, unknown>; dateOfBirth: string | null; existingAgencyId: string | null; profileImageFileId: string | null },
   attached: Array<UploadedFile & { purpose: string }>,
   listings: Array<{ id: string; name: string; city: string }>,
+  /** The youngest age that may apply with a guardian. null while registration under 18 is closed. */
+  minimumAge: number | null,
 ): Promise<FieldSpec[]> {
-  const [t, labels, locale] = await Promise.all([getTranslations("apply.form"), getTranslations("labels"), getLocale()]);
+  const [t, labels, problems, locale] = await Promise.all([getTranslations("apply.form"), getTranslations("labels"), getTranslations("errors"), getLocale()]);
   const countries = countryOptions(locale);
   const files = (purpose: string) => attached.filter((file) => file.purpose === purpose).map(({ id, name, size }) => ({ id, name, size }));
   const business: FieldSpec = { name: "businessFiles", label: t("businessFiles"), help: t("businessFilesHelp"), type: "files", purpose: "business", required: true, defaultValue: files("business") };
@@ -51,12 +53,14 @@ export async function applicationFields(
     fields = [
       { name: "professionalName", label: t("professionalName"), help: t("professionalNameHelp"), required: true, maxLength: 120, section: { title: t("you") } },
       picture("profileImage", "profile_image", t("profileImage"), t("profileImageHelp")),
-      { name: "dateOfBirth", label: t("dateOfBirth"), help: t("dateOfBirthHelp"), type: "date", required: true },
+      { name: "dateOfBirth", label: t("dateOfBirth"), help: t("dateOfBirthHelp"), type: "date", required: true, tooYoung: minimumAge === null ? { under: ADULT_AGE, message: problems("minors_closed") } : { under: minimumAge, message: problems("below_minimum_age") } },
       { name: "country", label: t("country"), type: "select", options: countries, required: true, half: true },
       { name: "city", label: t("city"), required: true, half: true, maxLength: 80 },
-      { name: "guardianName", label: t("guardianName"), required: true, showWhen: minor, section: { title: t("guardian"), intro: t("guardianIntro") } },
-      { name: "guardianEmail", label: t("guardianEmail"), help: t("guardianEmailHelp"), type: "email", required: true, showWhen: minor, half: true },
-      { name: "guardianRelationship", label: t("guardianRelationship"), help: t("guardianRelationshipHelp"), required: true, showWhen: minor, half: true },
+      ...(minimumAge === null ? [] : [
+        { name: "guardianName", label: t("guardianName"), required: true, showWhen: minor, section: { title: t("guardian"), intro: t("guardianIntro") } },
+        { name: "guardianEmail", label: t("guardianEmail"), help: t("guardianEmailHelp"), type: "email", required: true, showWhen: minor, half: true },
+        { name: "guardianRelationship", label: t("guardianRelationship"), help: t("guardianRelationshipHelp"), required: true, showWhen: minor, half: true },
+      ] satisfies FieldSpec[]),
       { ...url("portfolioUrl", true, t("portfolioHelp")), section: { title: t("work") } },
       url("instagramUrl", false),
       { name: "experience", label: t("experienceModel"), help: t("experienceModelHelp"), type: "textarea", required: true, maxLength: 2000 },

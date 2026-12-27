@@ -140,7 +140,7 @@ describe("consumer information", () => {
     expect(started!.details).toEqual({ product: "represented_model", startNow: true, termsVersion: 3 });
     const consents = await db.select().from(schema.consentRecords).where(eq(schema.consentRecords.userId, user));
     expect(Object.fromEntries(consents.map((row) => [row.policySlug, row.policyVersion]))).toEqual({ terms: 3, privacy: 0 });
-    expect(session.submit_type).toBe("pay");
+    expect(session.submit_type).toBeUndefined();
     expect((session.custom_text as { submit: { message: string } }).submit.message).toBe("You will pay €5.99 every month, including VAT where it applies, until you cancel.");
   });
 

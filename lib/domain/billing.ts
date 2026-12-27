@@ -60,7 +60,7 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
     managed_payments: { enabled: false },
     mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], subscription_data: { metadata },
     metadata: { ...metadata, payerId: actor.userId, startNow: startNow ? "yes" : "no" },
-    submit_type: "pay", custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
+    custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
     success_url: success, cancel_url: `${back}?checkout=cancelled`,
     ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
   });

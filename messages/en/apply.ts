@@ -47,7 +47,7 @@ const apply = {
       model: {
         f1: "Be discovered by verified agencies",
         f2: "Create a professional profile and portfolio",
-        f3: "Get casting and opportunity updates",
+        f3: "Research agencies and read their reviews",
         f4: "Build your reputation through verified reviews",
       },
       agency: {
@@ -59,12 +59,12 @@ const apply = {
       photographer: {
         f1: "Create a professional profile and portfolio",
         f2: "Document professional conduct with models",
-        f3: "Connect with verified models and agencies",
+        f3: "Browse agencies and model profiles",
         f4: "Build your reputation through verified reviews",
       },
       brand: {
-        f1: "Find and book models for your campaigns",
-        f2: "Keep track of your bookings and reviews",
+        f1: "Browse agencies and model profiles",
+        f2: "Review the professional conduct of models you worked with",
         f3: "Create a professional brand profile",
         f4: "Build trust with verified business status",
       },

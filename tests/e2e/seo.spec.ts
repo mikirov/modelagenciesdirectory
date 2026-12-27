@@ -16,6 +16,7 @@ test("every public page has its title, description, address, share picture and s
   test.setTimeout(180_000);
   const agency = await sampleAgency();
   const modelOwner = await person("model");
+  await grantRole(modelOwner.email, "freelance_model");
   const model = await sampleModelProfile(modelOwner.email);
   const photographerOwner = await person("photographer");
   await grantRole(photographerOwner.email, "photographer");

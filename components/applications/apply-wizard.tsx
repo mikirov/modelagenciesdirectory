@@ -133,7 +133,7 @@ export function ApplyWizard({ types, strings }: { types: ApplyWizardType[]; stri
                   aria-pressed={selected}
                   aria-labelledby={titleId}
                   onClick={() => chooseType(type)}
-                  className={`group relative overflow-hidden rounded-[1.15rem] bg-surface text-left ring-1 transition-shadow ${selected ? "ring-2 ring-ink" : "ring-line"}`}
+                  className={`group relative flex flex-col overflow-hidden rounded-[1.15rem] bg-surface text-left ring-1 transition-shadow ${selected ? "ring-2 ring-ink" : "ring-line"}`}
                 >
                   <span className="relative block aspect-[5/4] w-full overflow-hidden bg-sunken">
                     <Image src={type.image} alt="" width={960} height={1050} className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />

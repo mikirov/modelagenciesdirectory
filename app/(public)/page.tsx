@@ -29,9 +29,6 @@ export default async function HomePage() {
           <p className="caps mb-4 text-[0.8125rem] text-soft">{site("metaTitle")}</p>
           <h1 className="display text-[clamp(2.75rem,11.5vw,5.75rem)]">{t("title")}</h1>
           <p className="mt-6 max-w-[46ch] text-[1.125rem] leading-relaxed text-soft md:text-[1.25rem]">{t("intro")}</p>
-          <p className="mt-4 max-w-[46ch] text-sm leading-relaxed text-soft">
-            {t.rich("purpose", { privacy: (chunks) => <Link className="link" href="/legal/privacy">{chunks}</Link> })}
-          </p>
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center sm:gap-5">
             <ButtonLink href="/apply" className="w-full sm:w-auto">{t("apply")}</ButtonLink>
             <Link href="/how-it-works" className="link flex min-h-11 items-center justify-center font-medium sm:justify-start">{t("how")}</Link>
@@ -40,6 +37,9 @@ export default async function HomePage() {
             <label className="flex-1"><span className="sr-only">{t("searchLabel")}</span><input type="search" name="q" maxLength={100} enterKeyHint="search" placeholder={t("searchPlaceholder")} className="control !min-h-13 !text-[1.0625rem]" /></label>
             <Button type="submit" className="!min-h-13 px-7"><SearchIcon className="size-[1.125rem]" />{t("search")}</Button>
           </form>
+          <p className="mt-6 max-w-[46ch] text-sm leading-relaxed text-soft">
+            {t.rich("purpose", { privacy: (chunks) => <Link className="link" href="/legal/privacy">{chunks}</Link> })}
+          </p>
         </div>
         {/* The sheet's dark tile. Always Obsidian, so it always takes the Ivory artwork. */}
         <div className="grid place-items-center rounded-card bg-[#0b0b0b] px-8 py-10 ring-1 ring-line lg:aspect-[5/6] lg:max-h-[36rem] lg:w-full lg:px-12">

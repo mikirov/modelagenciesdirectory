@@ -1,0 +1,62 @@
+/* MAD. — generated from tokens.json */
+:root {
+  --obsidian: #0b0b0b;
+  --ivory: #f6f3ed;
+  --champagne: #b69a6a;
+  --stone: #d9d3c9;
+  --taupe: #8d8276;
+  --white: #fffefc;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-10: 40px;
+  --space-14: 56px;
+  --space-24: 96px;
+  --radius-control: 7px;
+  --radius-card: 10px;
+  --radius-sheet: 20px;
+  --target: 44px;
+  --tab-bar: 72px;
+  --icon: 20px;
+  --font-display: "Bodoni Moda", Didot, "Bodoni 72", Georgia, serif;
+  --font-sans: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --ground: #f6f3ed;
+  --surface: #fffefc;
+  --sunken: #efeae2;
+  --ink: #0b0b0b;
+  --on-ink: #f6f3ed;
+  --ink-soft: #6b6257;
+  --line: #d9d3c9;
+  --control: #8d8276;
+  --gold: #b69a6a;
+  --gold-text: #7d6740;
+  --positive: #35573f;
+  --caution: #76530f;
+  --negative: #8c2f23;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ground: #0b0b0b;
+  --surface: #171615;
+  --sunken: #121110;
+  --ink: #f6f3ed;
+  --on-ink: #0b0b0b;
+  --ink-soft: #a0968a;
+  --line: #332f2a;
+  --control: #8d8276;
+  --gold: #b69a6a;
+  --gold-text: #c4ac84;
+  --positive: #9cc3a6;
+  --caution: #dcb766;
+  --negative: #e79a8d;
+}

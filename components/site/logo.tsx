@@ -1,6 +1,6 @@
 // The hidden theme variant is lazy, so browsers never download it.
 
-/** MAD. artwork, traced from the brand sheet. Never re-typeset: see scripts/trace-brand.py. */
+/** MAD. artwork. Never re-typeset: the files come from brand-kit/source/site.mjs. */
 export function Lockup({ className = "w-80", alt, priority = false }: { className?: string; alt: string; priority?: boolean }) {
   return (
     <>

@@ -91,7 +91,7 @@ Each of these is a setting in `/admin/settings`. While it is empty, the feature 
 The brand sheet of December 2026 is the source. Colours are in `app/globals.css`, and `/design` shows every component.
 
 ### Logo
-- `scripts/trace-brand.py` traces the lettering from the sheet into SVG files, so the letter shapes stay those of the artwork. The sheet is small, so **replace the files in `public/brand` with the designer's vector originals when they are available.**
+- The logo is redrawn from the sheet in `brand-kit`, which also holds the guidelines. `node brand-kit/source/site.mjs` writes the files in `public/brand` and the icons in `app`, so change the logo there and not in those files.
 - There are three versions: the full lockup, the wide version for the header and footer, and "MAD." alone for small spaces. The browser tab shows the M and follows the device's theme.
 
 ### Components

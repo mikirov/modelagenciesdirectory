@@ -63,8 +63,8 @@ test("home shows a primary apply button above the fold on a phone and links role
   const box = (await apply.boundingBox())!;
   expect(box.y + box.height).toBeLessThanOrEqual(740);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
-  await expect(page.locator("main").getByRole("link", { name: "Apply as a freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
-  await expect(page.locator("main").getByRole("link", { name: "Apply as a photographer", exact: true })).toHaveAttribute("href", "/apply/photographer");
+  await expect(page.locator("main").getByRole("link", { name: "Freelance model", exact: true })).toHaveAttribute("href", "/apply/freelance_model");
+  await expect(page.locator("main").getByRole("link", { name: "Photographer", exact: true })).toHaveAttribute("href", "/apply/photographer");
 });
 
 test("header and membership apply links point at the role-first flow", async ({ browser }) => {

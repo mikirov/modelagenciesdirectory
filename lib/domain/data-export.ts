@@ -4,10 +4,11 @@ import type { Db } from "@/lib/db";
 import {
   abuseReports, accounts, agencyClaims, agencyProfiles, agencyReviewAnswers, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandAssociations, brandClientProfiles, brandReviews,
   campaignRecords, consentRecords, dataRequests, files, freePasses, financialReportItems, financialReports, financialTransactions, guardianConsents, guardianRelationships, memberships, modelPrivate,
-  modelProfiles, modelReviews, moderationEvents, notifications, photographerProfiles, photographerReviews, professionalRelationships, relationshipContracts, reviewAppeals, reviewDisputes, reviewResponses, reviewScores, savedAgencies,
+  modelProfiles, modelReviews, moderationEvents, notifications, photographerProfiles, photographerReviews, professionalRelationships, pushDevices, storePurchases, relationshipContracts, reviewAppeals, reviewDisputes, reviewResponses, reviewScores, savedAgencies,
   sessions, supportCases, supportMessages, userRoles, users,
 } from "@/lib/db/schema";
 import { memberText, notificationText } from "@/lib/i18n/translate";
+import { blocksOf } from "./blocks";
 import { isNotificationType } from "./account";
 import type { ReviewStatus } from "./constants";
 
@@ -92,6 +93,9 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
       guardian: guardianship.map(({ id, minorUserId, ...row }) => ({ as: minorUserId === userId ? ("young member" as const) : ("guardian" as const), ...row, history: consents.filter((item) => item.relationshipId === id).map(({ relationshipId: _, ...item }) => item) })),
     },
     savedAgencies: saved,
+    blockedAccounts: (await blocksOf(db, userId)).filter((row) => !row.forWard).map((row) => ({ name: row.name, type: row.type, blockedAt: row.blockedAt })),
+    phonesForNotifications: await db.select({ platform: pushDevices.platform, addedAt: pushDevices.createdAt }).from(pushDevices).where(eq(pushDevices.userId, userId)),
+    appStorePurchases: await db.select({ store: storePurchases.store, product: storePurchases.product, status: storePurchases.status, expires: storePurchases.expiresAt, createdAt: storePurchases.createdAt }).from(storePurchases).where(eq(storePurchases.userId, userId)),
     recentlyViewedAgencies: viewed,
     notifications: notices.map(({ type, ...row }) => ({ text: isNotificationType(type) ? notificationText(type) : memberText("notifications.unknown"), ...row })),
     supportCases: cases.map(({ id, ...row }) => ({ ...row, messages: messages.filter((item) => item.caseId === id).map((item) => ({ from: item.fromStaff ? ("support" as const) : ("you" as const), text: item.text, at: item.at })) })),

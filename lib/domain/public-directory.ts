@@ -62,6 +62,7 @@ const modelSummary = (row: ModelSummaryRow): PublicSummary => ({ type: "model", 
 
 const modelVisible = () => and(
   eq(modelProfiles.visibility, "members"),
+  eq(modelProfiles.publicListing, true),
   isNull(users.suspendedAt),
   lte(modelPrivate.dateOfBirth, adultCutoff(today())),
   // A model whose role was revoked is not listed, even if the profile was left visible.
@@ -79,6 +80,7 @@ const photographerSummary = (row: UserSummaryRow): PublicSummary => ({ type: "ph
 
 const photographerVisible = () => and(
   eq(photographerProfiles.visibility, "members"),
+  eq(photographerProfiles.publicListing, true),
   isNull(users.suspendedAt),
   activeRole(photographerProfiles.userId, "photographer"),
   not(knownMinor(photographerProfiles.userId)),
@@ -93,6 +95,7 @@ const brandSummary = (row: UserSummaryRow): PublicSummary => ({ type: "brand", .
 
 const brandVisible = () => and(
   eq(brandClientProfiles.visibility, "members"),
+  eq(brandClientProfiles.publicListing, true),
   isNull(users.suspendedAt),
   activeRole(brandClientProfiles.userId, "brand_client"),
   not(knownMinor(brandClientProfiles.userId)),
@@ -107,7 +110,7 @@ async function searchAgencySummaries(db: Db, filter: PublicSummaryFilter): Promi
   const countryCode = filter.q ? COUNTRY_CODES.find((code) => countryName(code).toLowerCase() === filter.q!.toLowerCase()) : undefined;
   const where = and(
     agencyListed(),
-    filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q)), ilike(agencyProfiles.country, filter.q), countryCode ? eq(agencyProfiles.country, countryCode) : undefined) : undefined,
+    filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q)), eq(agencyProfiles.country, filter.q.toUpperCase()), countryCode ? eq(agencyProfiles.country, countryCode) : undefined) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
     filter.kind ? eq(agencyProfiles.kind, filter.kind) : undefined,
   );

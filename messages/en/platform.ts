@@ -57,7 +57,7 @@ const platform = {
     system: "System", asStaff: "As staff", clear: "Clear filters", times: "Times are shown in {zone}.", allOf: "Everything about this record",
     entities: {
       abuse_report: "Abuse report", agency: "Agency", agency_review: "Agency review", appeal: "Appeal", application: "Application", campaign: "Campaign", claim: "Agency claim", data_request: "Data request", dispute: "Dispute", file: "File", financial_report: "Financial report",
-      guardian_relationship: "Guardian", membership: "Membership", model: "Model profile", model_review: "Model review", notification_template: "Notification email", policy: "Policy", profile_claim: "Profile claim", relationship: "Relationship", response: "Reply", brand: "Brand profile", photographer: "Photographer profile", setting: "Setting", support_case: "Support case", user: "Account", verification: "Check",
+      guardian_relationship: "Guardian", membership: "Membership", checkout: "Checkout", model: "Model profile", model_review: "Model review", notification_template: "Notification email", policy: "Policy", profile_claim: "Profile claim", relationship: "Relationship", response: "Reply", brand: "Brand profile", photographer: "Photographer profile", setting: "Setting", support_case: "Support case", user: "Account", verification: "Check",
     },
     actions: {
       abuse: { close: "Abuse report closed", report: "Abuse reported" },
@@ -67,7 +67,7 @@ const platform = {
       photographer: { create: "Photographer profile added", update: "Photographer profile updated", visibility: "Photographer profile visibility changed", archive: "Photographer profile archived", unarchive: "Photographer profile restored", claim: "Photographer profile claimed" },
       appeal: { decide: "Appeal decided", open: "Appeal opened", start: "Appeal review started" },
       application: { draft: "Application saved", awaiting_guardian: "Application waits for guardian", submitted: "Application submitted", under_review: "Application review started", info_requested: "Information requested", approved: "Application approved", rejected: "Application rejected", withdrawn: "Application withdrawn" },
-      billing: { checkout_started: "Checkout started" },
+      billing: { checkout_started: "Checkout started", contract_confirmed: "Contract confirmation emailed" },
       campaign: { remove: "Campaign removed", submit: "Campaign added", verify: "Campaign confirmed", reject: "Campaign rejected" },
       claim: { submit: "Agency claimed", approve: "Agency claim approved", reject: "Agency claim rejected" },
       profile_claim: { submit: "Profile claim submitted", approve: "Profile claim approved", reject: "Profile claim rejected" },
@@ -97,7 +97,7 @@ const platform = {
     title: "Settings", intro: "Decisions about how MAD. works. A feature stays closed while the decision behind it is open.", openCount: "{count, plural, =0 {Every decision has been made.} one {# decision is still open.} other {# decisions are still open.}}",
     open: "Decision still open", current: "Now", change: "Change", save: "Save setting", saved: "Setting saved", reason: "Reason", reasonHelp: "Kept in the audit log.", newValue: "New value", on: "Turned on", off: "Turned off", lastChanged: "Last changed {date} by {name}", unchanged: "Standard value, never changed",
     range: "A whole number from {min} to {max}.", rangeEmpty: "A whole number from {min} to {max}. Leave it empty to keep the decision open.",
-    noStripePrice: "no active monthly price in euros found in Stripe, so checkout is closed", countriesHelp: "Select none to accept every country.",
+    noStripePrice: "no active monthly price in euros, with tax included, found in Stripe, so checkout is closed", countriesHelp: "Select none to accept every country.",
     stripe: "Amounts come from Stripe, from the active monthly euro price with the lookup key mad_<membership>_monthly (for example mad_represented_model_monthly). To change a price, add a new price to the product in Stripe and move the lookup key to it. The website shows it within five minutes. Members who already pay keep their current price until you move them in Stripe.",
     legalReview: "Qualified legal counsel has reviewed and approved the guardian process for every launch country", legalReviewHelp: "Registration cannot be opened without this. Your name and this confirmation are recorded.",
     units: { years: "{count} years", days: "{count, plural, one {# day} other {# days}}", reviews: "{count, plural, one {# review} other {# reviews}}", records: "{count}" },
@@ -118,7 +118,7 @@ const platform = {
       },
       billing: {
         grace_days: { title: "Days of grace after a failed payment", about: "How long a member keeps access after a payment fails. While this is empty, access pauses at once.", empty: "Not decided, no grace" },
-        automatic_tax: { title: "Tax at checkout", about: "Lets Stripe work out and add tax at checkout. Set up tax in Stripe before you turn this on.", empty: "" },
+        automatic_tax: { title: "Tax at checkout", about: "Lets Stripe work out VAT at checkout. Prices must be set to include tax (tax behaviour: inclusive) in Stripe, because members are shown the total price. A price that excludes tax is not sold while this is on. Set up tax in Stripe before you turn this on.", empty: "" },
       },
       entitlements: {
         photographer: { browse: { title: "Photographers can use the agency directory", about: "Opens agency profiles, agency reviews, saved lists and comparison to photographers with an active membership.", empty: "" } },

@@ -1,6 +1,8 @@
 import "server-only";
 import { mkdir, writeFile } from "node:fs/promises";
+import { headers } from "next/headers";
 import { createTransport, type Transporter } from "nodemailer";
+import { withVercelShare } from "@/lib/auth/vercel-share";
 import { siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 import { senderFor, setting } from "./sender";
@@ -26,7 +28,7 @@ function render(mail: Mail): { text: string; html: string } {
   const html = `<!doctype html><html lang="en"><body style="margin:0;background:#f6f3ed;padding:40px 20px">
 <div style="max-width:520px;margin:0 auto">
 <img src="${siteUrl()}/brand/mark-ink.png" alt="MAD." width="103" height="32" style="display:block;margin:0 0 32px">
-${greeting ? `<p ${p}>${escapeHtml(greeting)}</p>` : ""}<p ${p}>${escapeHtml(mail.body)}</p>
+${greeting ? `<p ${p}>${escapeHtml(greeting)}</p>` : ""}${mail.body.split("\n\n").map((part) => `<p ${p}>${escapeHtml(part).replaceAll("\n", "<br>")}</p>`).join("")}
 ${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)}" style="display:inline-block;background:#0b0b0b;color:#f6f3ed;text-decoration:none;border-radius:7px;padding:13px 22px;font:500 15px Inter,Helvetica,Arial,sans-serif">${escapeHtml(mail.action.label)}</a></p>` : ""}
 <p style="margin:36px 0 0;border-top:1px solid #b69a6a;padding-top:18px;font:13px/1.6 Inter,Helvetica,Arial,sans-serif;color:#6b6257">${escapeHtml(t("signature"))}<br>${escapeHtml(t("footer"))}</p>
 </div></body></html>`;
@@ -34,6 +36,20 @@ ${mail.action ? `<p style="margin:28px 0"><a href="${escapeHtml(mail.action.url)
 }
 
 let transport: Transporter | null = null;
+
+/** Scheduled jobs and scripts send mail without a visitor's request. */
+async function currentRequest(): Promise<{ headers: Pick<Headers, "get"> } | undefined> {
+  try {
+    return { headers: await headers() };
+  } catch {
+    return undefined;
+  }
+}
+
+async function openOnStaging(mail: Mail): Promise<Mail> {
+  if (!mail.action) return mail;
+  return { ...mail, action: { ...mail.action, url: withVercelShare(mail.action.url, await currentRequest()) } };
+}
 
 /** Names reserved for testing and examples (RFC 2606 and 6761). No mail server accepts them, so sending only bounces. */
 const RESERVED = /@(?:[^@]+\.)?(?:test|example|invalid|localhost|example\.(?:com|net|org))$/i;
@@ -43,7 +59,8 @@ export const isUndeliverable = (address: string): boolean => RESERVED.test(addre
  * Never throws: a mail problem must not undo the action that caused it.
  * Without SMTP settings, local builds write messages to ./.mail.
  */
-export async function sendMail(mail: Mail): Promise<boolean> {
+export async function sendMail(message: Mail): Promise<boolean> {
+  const mail = await openOnStaging(message);
   const { text, html } = render(mail);
   const host = setting("SMTP_HOST");
   const user = setting("SMTP_USER");

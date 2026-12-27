@@ -226,6 +226,31 @@ describe("signing in with Google or Apple", () => {
     expect(sessions[0]!.secondFactorVerifiedAt).toBeInstanceOf(Date);
   });
 
+  test("staff repeat the second step after twelve hours, on the same session", async () => {
+    const { sessionSecondFactorVerified, SECOND_FACTOR_LASTS_MS } = await import("@/lib/auth/session");
+    const email = "totp-again@example.test", password = "a long synthetic password";
+    await post("/sign-up/email", { name: "Synthetic", email, password, acceptTerms: true });
+    await db.update(schema.users).set({ emailVerified: true }).where(eq(schema.users.email, email));
+    const first = await post("/sign-in/email", { email, password });
+    const setup = await post("/two-factor/enable", { password }, first.cookie);
+    const secret = new URL(setup.data!.totpURI!).searchParams.get("secret")!;
+    await post("/two-factor/verify-totp", { code: totp(secret) }, first.cookie);
+    await db.delete(schema.sessions);
+    const challenge = await post("/sign-in/email", { email, password });
+    const verified = await post("/two-factor/verify-totp", { code: totp(secret) }, challenge.cookie);
+    await db.update(schema.sessions).set({ secondFactorVerifiedAt: new Date(Date.now() - SECOND_FACTOR_LASTS_MS - 1000) });
+    const [old] = await db.select().from(schema.sessions);
+    expect(await sessionSecondFactorVerified(db, old!.id)).toBe(false);
+    expect((await post("/two-factor/verify-totp", { code: totp(secret) }, verified.cookie)).status).toBe(200);
+    expect(await sessionSecondFactorVerified(db, old!.id)).toBe(true);
+  });
+
+  test("a filled-in hidden field stops an automated sign-up", async () => {
+    const attempt = await post("/sign-up/email", { name: "Synthetic", email: "bot@example.test", password: "a long synthetic password", acceptTerms: true, website: "http://spam.example" });
+    expect(attempt.data).toMatchObject({ code: "SIGN_UP_REFUSED" });
+    expect(await userBy("bot@example.test")).toBeUndefined();
+  });
+
   test("completing passkey sign-in creates a strong session", async () => {
     const userId = await makeUser({ staff: ["super_admin"] });
     const { publicKey, privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });

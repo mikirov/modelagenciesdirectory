@@ -111,7 +111,7 @@ export async function openFile(db: Db, actor: Actor, fileId: string): Promise<{ 
   return { file, data: await readFile(db, file) };
 }
 
-/** Logos and profile images are public when their profile is visible. Visible minors stay member-only. */
+/** Logos and profile images are public when their profile is in the public directory. Minors and members who opted out stay member-only. */
 export async function openImage(db: Db, actor: Actor | null, settings: Settings, fileId: string): Promise<{ file: FileRow; data: Buffer; isPublic: boolean } | null> {
   const [file] = await db.select().from(files).where(and(eq(files.id, fileId), inArray(files.purpose, [...IMAGE_PURPOSES]), isNull(files.deletedAt))).limit(1);
   if (!file) return null;
@@ -119,31 +119,34 @@ export async function openImage(db: Db, actor: Actor | null, settings: Settings,
     const [agency] = await db.select({ id: agencyProfiles.id }).from(agencyProfiles).where(and(eq(agencyProfiles.logoFileId, fileId), eq(agencyProfiles.listed, true))).limit(1);
     if (agency) return { file, data: await readFile(db, file), isPublic: true };
   } else {
-    const [model] = await db.select({ id: modelProfiles.id, dateOfBirth: modelPrivate.dateOfBirth }).from(modelProfiles)
+    const [model] = await db.select({ id: modelProfiles.id, dateOfBirth: modelPrivate.dateOfBirth, publicListing: modelProfiles.publicListing }).from(modelProfiles)
       .innerJoin(users, eq(users.id, modelProfiles.userId))
       .leftJoin(modelPrivate, eq(modelPrivate.modelProfileId, modelProfiles.id))
       .where(and(eq(modelProfiles.profileImageFileId, fileId), eq(modelProfiles.visibility, "members"), isNull(users.suspendedAt))).limit(1);
     if (model) {
       const adult = model.dateOfBirth !== null && ageOn(model.dateOfBirth, today()) >= ADULT_AGE;
-      if (adult) return { file, data: await readFile(db, file), isPublic: true };
+      // Public only for adults who stay in the public directory. Everyone else is for members who can browse models.
+      if (adult && model.publicListing) return { file, data: await readFile(db, file), isPublic: true };
       if (can(actor, "browse_models", settings)) return { file, data: await readFile(db, file), isPublic: false };
     } else {
-      const [photographer] = await db.select({ id: photographerProfiles.userId }).from(photographerProfiles)
+      const [photographer] = await db.select({ publicListing: photographerProfiles.publicListing }).from(photographerProfiles)
         .innerJoin(users, eq(users.id, photographerProfiles.userId))
         .where(and(
           eq(photographerProfiles.profileImageFileId, fileId), eq(photographerProfiles.visibility, "members"), isNull(users.suspendedAt),
           sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${photographerProfiles.userId} and ur.role = 'photographer' and ur.revoked_at is null)`,
           not(knownMinor(photographerProfiles.userId)),
         )).limit(1);
-      if (photographer) return { file, data: await readFile(db, file), isPublic: true };
-      const [brand] = await db.select({ id: brandClientProfiles.userId }).from(brandClientProfiles)
+      if (photographer?.publicListing) return { file, data: await readFile(db, file), isPublic: true };
+      if (photographer && can(actor, "browse_photographers", settings)) return { file, data: await readFile(db, file), isPublic: false };
+      const [brand] = await db.select({ publicListing: brandClientProfiles.publicListing }).from(brandClientProfiles)
         .innerJoin(users, eq(users.id, brandClientProfiles.userId))
         .where(and(
           eq(brandClientProfiles.profileImageFileId, fileId), eq(brandClientProfiles.visibility, "members"), isNull(users.suspendedAt),
           sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${brandClientProfiles.userId} and ur.role = 'brand_client' and ur.revoked_at is null)`,
           not(knownMinor(brandClientProfiles.userId)),
         )).limit(1);
-      if (brand) return { file, data: await readFile(db, file), isPublic: true };
+      if (brand?.publicListing) return { file, data: await readFile(db, file), isPublic: true };
+      if (brand && can(actor, "browse_brands", settings)) return { file, data: await readFile(db, file), isPublic: false };
     }
   }
   if (actor && (await accessBasis(db, actor, file))) return { file, data: await readFile(db, file), isPublic: false };

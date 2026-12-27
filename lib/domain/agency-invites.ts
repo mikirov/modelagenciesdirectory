@@ -8,6 +8,7 @@ import type { Database, Db } from "@/lib/db";
 import { agencyClaims, agencyInvites, agencyProfiles, agencyRepresentatives, applications, profileClaims, users } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/env";
 import { hashToken, newToken } from "@/lib/files/crypto";
+import { withVercelShare } from "@/lib/auth/vercel-share";
 import type { Actor } from "@/lib/permissions/check";
 import { createdAgencyIdFromAnswers } from "./application-agencies";
 import { audit } from "./audit";
@@ -274,7 +275,10 @@ export const agencyInviteOperations = [
   op({
     method: "POST", path: "/applications/:id/agency-invite", tag: "Applications",
     summary: "Generate or replace the invite link for your new agency", auth: "user", input: z.object({}), output: dto.agencyInviteDto,
-    handler: ({ db, actor, params }) => generateAgencyInvite(db, actor, params.id!),
+    handler: async ({ db, actor, params, request }) => {
+      const invite = await generateAgencyInvite(db, actor, params.id!);
+      return { ...invite, url: withVercelShare(invite.url, request) };
+    },
   }),
   op({
     method: "POST", path: "/agency-invites/:token/claim", tag: "Profiles",

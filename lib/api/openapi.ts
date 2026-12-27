@@ -36,7 +36,7 @@ export function openApi(operations: Operation[]) {
     const inQuery = operation.method === "GET";
     const needs = operation.auth === "public" ? null : operation.auth === "user" ? "Needs a signed-in member." : `Needs staff access to “${operation.auth.staff}” and two-factor sign-in.`;
     (paths[path] ??= {})[operation.method.toLowerCase()] = {
-      tags: [operation.tag], summary: operation.summary, ...(needs ? { description: needs, security: [{ session: [] }] } : { security: [] }),
+      tags: [operation.tag], summary: operation.summary, ...(needs ? { description: needs, security: [{ session: [] }, { bearer: [] }] } : { security: [] }),
       ...(params.length > 0 || (inQuery && hasInput)
         ? { parameters: [...params, ...(inQuery ? Object.entries(input.properties ?? {}).map(([name, schema]) => ({ name, in: "query", required: false, schema })) : [])] } : {}),
       ...(!inQuery && (hasInput || operation.multipart)
@@ -52,7 +52,7 @@ export function openApi(operations: Operation[]) {
     servers: [{ url: `${siteUrl()}/api/v1` }],
     paths,
     components: {
-      securitySchemes: { session: { type: "apiKey", in: "cookie", name: siteUrl().startsWith("https://") ? "__Secure-mad.session_token" : "mad.session_token" } },
+      securitySchemes: { session: { type: "apiKey", in: "cookie", name: siteUrl().startsWith("https://") ? "__Secure-mad.session_token" : "mad.session_token" }, bearer: { type: "http", scheme: "bearer" } },
       responses: {
         // The codes are listed in messages/en/errors.ts.
         Problem: { description: `Refused or failed. Codes: ${Object.keys(errors).join(", ")}.`, content: { "application/json": { schema: { $ref: "#/components/schemas/Problem" } } } },

@@ -13,6 +13,7 @@ This document maps the measures MAD. relies on to repository evidence and record
 ## Authentication
 
 - Passwords are at least 12 characters and stored as scrypt hashes.
+- A new password is checked against known leaks through Have I Been Pwned; only the first five characters of its SHA-1 hash are sent. If the service cannot be reached the password is accepted.
 - Staff must use two-factor sign-in.
 - Someone with two-factor sign-in cannot enter through Google, Apple or an email link, because those would skip the second step.
 - Turning on two-factor signs out devices that had not used it; a password reset signs out all devices.
@@ -39,7 +40,8 @@ This document maps the measures MAD. relies on to repository evidence and record
 - The audit log records who did what, when and why. It is append-only at the database level.
 - The file access log records every attempt to open a file, including refused attempts.
 - The audit log holds no dates of birth, guardian details, evidence or amounts.
-- Gap: error tracking is not connected. Errors are in the hosting logs.
+- With `TEAM_EMAIL` set, a server fault emails the team the route pattern and kind of the fault, never the error text or the address, so no personal data. The app's own error lines use the route pattern too.
+- Vercel's request logs still record full addresses, which can hold a profile name or an invitation code, and an unexpected error's message can appear in the logs. How long Vercel keeps them is for the operator to confirm.
 
 ## Rate limiting
 
@@ -56,8 +58,9 @@ This document maps the measures MAD. relies on to repository evidence and record
 
 ## Backups
 
-- Database backups are a Railway feature; the bucket has no versions or backups.
-- Gap: backups and one restore test must be turned on and recorded before launch.
+- `/api/cron/backup` makes a nightly database backup, encrypted with AES-256-GCM, and deletes those older than 30 days. It runs only once `BACKUP_ENCRYPTION_KEY` is set.
+- Uploaded files are not part of it; the file bucket has no versions or backups.
+- Gap: backups must be turned on, and one restore test recorded, before launch.
 - A restored backup must be re-checked against the retention schedule before use.
 
 ## Monitoring
@@ -65,7 +68,7 @@ This document maps the measures MAD. relies on to repository evidence and record
 - `/api/health` is the health endpoint.
 - The daily job reports counts and a failure count.
 - Gap: an uptime monitor is not connected; the launch checklist requires one.
-- Gap: no automated evidence-retention job exists yet. Evidence deletion is manual until counsel confirms the periods.
+- Gap: no automated evidence-retention job exists yet. The periods marked `manual` in `retention-schedule.md` depend on a person.
 
 ## Organisational measures
 

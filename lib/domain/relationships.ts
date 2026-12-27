@@ -7,6 +7,7 @@ import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import { agencyProfiles, agencyReviews, brandClientProfiles, brandReviews, files, modelProfiles, modelReviews, photographerProfiles, photographerReviews, professionalRelationships, reviewEvidence, userRoles, users } from "@/lib/db/schema";
 import { authorize, checkDirection, REVIEW_CAPABILITY, type Actor, type ReviewTarget } from "@/lib/permissions/check";
+import { hiddenFrom } from "./blocks";
 import { audit } from "./audit";
 import { MEMBER_ROLES, RELATIONSHIP_KINDS, type MemberRole, type ReviewTargetType } from "./constants";
 import { isIsoDate, today } from "./dates";
@@ -203,12 +204,20 @@ async function notifyRelationshipDecision(db: Db, userId: string, status: string
   if (type) await notify(db, { userId, type, href: "/app/relationships" });
 }
 
+/** Neither side of a block can add work with the other. */
+async function refuseIfBlocked(db: Db, actor: Actor, type: TargetType, id: string): Promise<void> {
+  const hidden = await hiddenFrom(db, actor);
+  const [owner] = type === "model" ? await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, id)).limit(1) : [{ userId: id }];
+  if (type === "agency" ? hidden.agencyIds.includes(id) : hidden.userIds.includes(owner?.userId ?? "")) throw new DomainError("not_found");
+}
+
 async function createRelationship(db: Database, actor: Actor, settings: Settings, values: z.output<typeof input>) {
   const targetType: TargetType = values.agencyId ? "agency" : values.modelId ? "model" : values.photographerId ? "photographer" : "brand";
   const role = authorize(actor, REVIEW_CAPABILITY[targetType], settings);
   const targetId = (values.agencyId ?? values.modelId ?? values.photographerId ?? values.brandId)!;
   const target = await reviewTarget(db, targetType, targetId);
   if (!target) throw new DomainError("not_found");
+  await refuseIfBlocked(db, actor, targetType, targetId);
   checkDirection(actor, role, target);
   validateDates(values.startedOn, values.endedOn);
   const evidence = await ownFiles(db, actor.userId, values.files, "relationship");

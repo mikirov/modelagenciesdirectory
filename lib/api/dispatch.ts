@@ -1,4 +1,6 @@
 import "server-only";
+import { alertTeam, errorKind } from "@/lib/alerts";
+import { usesOnlyBearer } from "@/lib/auth/native";
 import { getAuth } from "@/lib/auth/server";
 import { sessionSecondFactorVerified } from "@/lib/auth/session";
 import { getDb, type Database } from "@/lib/db";
@@ -84,14 +86,16 @@ export async function execute(
 }
 
 export async function dispatch(request: Request, segments: string[], routes: Route[]): Promise<Response> {
+  let route = "unmatched";
   try {
     const found = match(routes, request.method, segments);
     if (!found) throw new DomainError("not_found");
     const { operation, params } = found;
+    route = operation.path;
     const db = getDb();
 
     if (request.method !== "GET") {
-      checkOrigin(request);
+      if (!usesOnlyBearer(request)) checkOrigin(request);
       const type = request.headers.get("content-type") ?? "";
       if (!type.startsWith(operation.multipart ? "multipart/form-data" : "application/json")) throw new DomainError("invalid");
     }
@@ -113,7 +117,9 @@ export async function dispatch(request: Request, segments: string[], routes: Rou
     if (error instanceof DomainError) return failure(error);
     // A malformed id in the address is a missing page, not a fault.
     if (isInvalidId(error)) return failure(new DomainError("not_found"));
-    console.error("[api]", request.method, `/${segments.map((s) => (/[0-9a-f-]{20,}/.test(s) ? ":id" : s)).join("/")}`, describe(error));
+    // The route pattern, never the address: that can hold a name or an invitation code.
+    console.error("[api]", request.method, route, describe(error));
+    await alertTeam(`${request.method} /api/v1${route}`, errorKind(error));
     return Response.json({ error: { code: "unexpected", message: errorText("unexpected") } } satisfies ProblemDto, { status: 500 });
   }
 }

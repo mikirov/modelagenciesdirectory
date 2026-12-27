@@ -47,7 +47,7 @@ const guardian = {
     notAllowed: "Not allowed",
     required: "Needed for the account",
     visibility: "Profile visibility",
-    visible: "Approved agencies, photographers and brands can see the profile.",
+    visible: "Approved agencies, photographers and brands can see the profile. It is never shown in the public directory while they are under 18.",
     hidden: "The profile is hidden from other members.",
     show: "Show profile",
     hide: "Hide profile",

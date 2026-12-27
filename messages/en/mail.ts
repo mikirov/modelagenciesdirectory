@@ -31,7 +31,27 @@ const mail = {
     body: "{minor} is applying to MAD., a professional directory for the modelling industry, and named you as their parent or legal guardian. Nothing goes ahead without you. Open the link to read what is involved, then decide. It works for 7 days.",
     action: "Read and decide",
   },
-
+  withdrawal: {
+    subject: "We received your withdrawal",
+    body: "We received your withdrawal on {receivedAt}. Your statement: {statement} We will pay back what you paid, with the same payment method, within 14 days of that date, and end the membership. Keep this message as your confirmation.",
+    statement: "“I withdraw from my agreement for a {membership}. Subscribed on: {subscribedOn}. Name: {name}. Email address of the account: {email}.”",
+    anyMembership: "MAD. membership",
+    notGiven: "not given",
+  },
+  contract: {
+    subject: "Confirmation of your MAD. membership",
+    intro: "This confirms your agreement for: {membership}, concluded on {date}. Please keep this message.",
+    price: "Price: {price} every month, including VAT where it applies. The membership renews every month on the same day, at the same price, until you cancel.",
+    cancel: "Cancelling: you can cancel at any time, without a reason or a fee. Open {url} and choose Manage or cancel. You keep access until the end of the month you paid for.",
+    startNow: "You asked us to start the membership immediately. If you withdraw within 14 days, you pay for the days you have used.",
+    withdrawal: "Right of withdrawal: if you subscribed as a consumer, you can withdraw within 14 days of the date above, without giving a reason. Use {url}, which works without signing in, or send us the form below or any other clear statement.",
+    form: "Model withdrawal form (complete and return this form only if you wish to withdraw from the contract):",
+    conformity: "Consumers have a legal guarantee that the digital service conforms to the agreement.",
+    company: "Your contract is with {company}, company number (UIC) {uic}, {address}. Questions and complaints: {contact}, {phone}.",
+    terms: "Terms of use: {terms}\nSubscription terms: {subscriptions}",
+    action: "Open your membership",
+    checkout: "You will pay {price} every month, including VAT where it applies, until you cancel.",
+  },
   applicationReceived: {
     subject: "We received your application",
     body: "Thank you for applying to MAD. Your membership application has reached our reviewers. We will email you when there is news, and you can follow its progress in your account at any time.",

@@ -45,7 +45,7 @@ test("registration: the emailed confirmation link confirms the account and signs
   await page.getByLabel("Full name").fill("Synthetic Registration");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByLabel(/I have read and accept/).check();
+  await page.getByLabel(/I accept the terms of use/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
   await page.screenshot({ path: "test-results/staging/auth-1-check-inbox.png", fullPage: true });

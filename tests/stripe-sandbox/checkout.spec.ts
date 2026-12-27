@@ -26,6 +26,7 @@ test("real Stripe sandbox checkout activates the membership", async ({ browser }
   await expect(page.getByText("€5.99 a month")).toBeVisible();
   await page.screenshot({ path: `${shots}/1-price.png`, fullPage: true });
 
+  await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   const form = page.frameLocator("iframe[src*='componentName=paymentForm']");

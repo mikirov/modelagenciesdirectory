@@ -38,7 +38,7 @@ test("terms name the operator, the law, reporting and what happens when payment 
 test("privacy is a full GDPR notice", () => {
   const text = legalDraft("privacy", defaultSettings());
   expect(text).toContain("Article 9(2)(f)");
-  expect(text).toContain("Article 9(2)(a)");
+  expect(text).not.toContain("Article 9(2)(a)");
   expect(text).toContain("Commission for Personal Data Protection");
   expect(text).toContain("refused automatically");
   expect(text).toContain("Automatic filters refuse contact details");
@@ -71,12 +71,12 @@ test("cookies describe the functional cookie accurately", () => {
 
 test("subscriptions state VAT, withdrawal and what ending means", () => {
   const text = legalDraft("subscriptions", defaultSettings());
-  expect(text).toContain("do not include VAT");
-  expect(text).toContain("Any VAT that applies");
+  expect(text).toContain("include VAT where it applies");
+  expect(text).toContain("the total you pay");
   expect(text).toContain("basic access");
   expect(text).toContain("14 days");
+  expect(text).toContain("Confirm withdrawal here");
   expect(text).toContain("non-refundable");
-  expect(text).not.toContain("/withdraw");
   expect(text).not.toContain("to be confirmed");
 });
 
@@ -147,6 +147,18 @@ test("public text does not assert unconfirmed processor contracts or a liability
   expect(terms).not.toMatch(/twelve months/i);
 });
 
+test("subscription terms include the statutory withdrawal form in both languages", async () => {
+  const { legalDraftBg } = await import("@/content/legal-bg");
+  expect(legalDraft("subscriptions", defaultSettings())).toContain("hereby give notice that I/We (*) withdraw");
+  expect(legalDraftBg("subscriptions", defaultSettings())).toContain("С настоящото уведомявам/уведомяваме*");
+});
+
+test("public policies carry no drafting notes about legal review", async () => {
+  const { BG_POLICY_SLUGS, legalDraftBg } = await import("@/content/legal-bg");
+  for (const slug of POLICY_SLUGS) expect(legalDraft(slug, defaultSettings()), slug).not.toMatch(/counsel/i);
+  for (const slug of BG_POLICY_SLUGS) expect(legalDraftBg(slug, defaultSettings()), slug).not.toMatch(/юрист|буква а\)/i);
+});
+
 test("internal links are not open points", () => {
   for (const slug of POLICY_SLUGS) expect(openPoints(legalDraft(slug, defaultSettings())), slug).toEqual([]);
 });
@@ -157,4 +169,32 @@ test("the numbers in the review policy and the payment terms follow the settings
   expect(legalDraft("reviews", settings)).toContain("only from 5 reviews on");
   expect(legalDraft("subscriptions", settings)).toContain("you keep access for 4 days");
   expect(legalDraft("subscriptions", defaultSettings())).toContain("member features pause until it succeeds");
+});
+
+test("Bulgarian policies are complete, well formed and name the consumer authority", async () => {
+  const { BG_POLICY_SLUGS, legalDraftBg } = await import("@/content/legal-bg");
+  for (const slug of BG_POLICY_SLUGS) {
+    const text = legalDraftBg(slug, defaultSettings());
+    const blocks = policyBlocks(text);
+    const english = policyBlocks(legalDraft(slug, defaultSettings()));
+    // Same structure as the English version, so the two cannot drift apart unnoticed.
+    expect(blocks.filter((block) => block.startsWith("## ")).length, slug).toBe(english.filter((block) => block.startsWith("## ")).length);
+    expect(text, slug).not.toMatch(/undefined|\{\w+\}|\*\*/);
+    for (const block of blocks.filter((item) => item.startsWith("|"))) {
+      const columns = block.split("\n").map((line) => line.split(/\s+\|\s+/).length);
+      expect(new Set(columns).size, block.split("\n")[0]).toBe(1);
+    }
+    expect(tidyPolicy(text)).toBe(text);
+  }
+  expect(legalDraftBg("terms", defaultSettings())).toContain("Комисията за защита на потребителите");
+  expect(legalDraftBg("subscriptions", defaultSettings())).toContain("включват ДДС");
+  expect(legalDraftBg("subscriptions", defaultSettings())).toContain("[Откажете се от договора тук](/withdraw/bg)");
+});
+
+test("consumer prices are stated with VAT included", () => {
+  for (const slug of ["terms", "subscriptions"] as const) {
+    const text = legalDraft(slug, defaultSettings());
+    expect(text, slug).toContain("include VAT");
+    expect(text, slug).not.toContain("do not include VAT");
+  }
 });

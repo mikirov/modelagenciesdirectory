@@ -21,7 +21,7 @@ test("the confirmation and password-reset emails arrive and their links work", a
     await page.getByLabel("Full name").fill("Synthetic Inbox Test");
     await page.getByLabel("Email address").fill(email);
     await page.getByLabel("Password").fill(PASSWORD);
-    await page.getByLabel(/I have read and accept/).check();
+    await page.getByLabel(/I accept the terms of use/).check();
     await page.getByRole("button", { name: "Create account" }).click();
     await expect(page.getByText("Check your inbox")).toBeVisible();
 

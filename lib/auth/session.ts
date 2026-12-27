@@ -12,10 +12,13 @@ import { getAuth } from "./server";
 
 export const getSettings = cache(async () => (isConfigured() ? loadSettings(getDb()) : defaultSettings()));
 
+/** Administration asks for the second step again after this long, however busy the session has been. */
+export const SECOND_FACTOR_LASTS_MS = 12 * 3_600_000;
+
 export async function sessionSecondFactorVerified(db: Db, sessionId: string): Promise<boolean> {
   const [row] = await db.select({ verifiedAt: schema.sessions.secondFactorVerifiedAt }).from(schema.sessions)
     .where(eq(schema.sessions.id, sessionId)).limit(1);
-  return row?.verifiedAt != null;
+  return row?.verifiedAt != null && Date.now() - row.verifiedAt.getTime() < SECOND_FACTOR_LASTS_MS;
 }
 
 /** The signed-in person with current permissions, or null. One lookup per request. */

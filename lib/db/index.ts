@@ -3,6 +3,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import { requireEnv } from "@/lib/env";
 import * as schema from "./schema";
+import { databaseSsl } from "./ssl";
 
 export type Database = PostgresJsDatabase<typeof schema>;
 export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
@@ -14,7 +15,9 @@ const globalStore = globalThis as { madSql?: ReturnType<typeof postgres>; madDb?
 /** Connects on first use. Unlike a brochure site, MAD. must fail loudly without its database. */
 export function getDb(): Database {
   if (!globalStore.madDb) {
-    globalStore.madSql = postgres(requireEnv("DATABASE_URL"), {
+    const url = requireEnv("DATABASE_URL");
+    globalStore.madSql = postgres(url, {
+      ...databaseSsl(url),
       max: 5,
       idle_timeout: 20,
       connect_timeout: 10,

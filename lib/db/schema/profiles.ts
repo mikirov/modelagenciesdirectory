@@ -83,6 +83,8 @@ export const modelProfiles = pgTable("model_profiles", {
   motherAgencyId: uuid("mother_agency_id").references(() => agencyProfiles.id),
   profileImageFileId: uuid("profile_image_file_id").references((): AnyPgColumn => files.id),
   visibility: e.profileVisibility("visibility").notNull().default("members"),
+  /** Opt-out: a member who is visible to members is also listed in the public directory unless they switch this off. */
+  publicListing: boolean("public_listing").notNull().default(true),
   synthetic: boolean("synthetic").notNull().default(false),
   archivedAt: at("archived_at"),
   claimable: boolean("claimable").notNull().default(false),
@@ -105,6 +107,8 @@ export const photographerProfiles = pgTable("photographer_profiles", {
   portfolioUrl: text("portfolio_url").notNull(),
   profileImageFileId: uuid("profile_image_file_id").references((): AnyPgColumn => files.id),
   visibility: e.profileVisibility("visibility").notNull().default("members"),
+  /** Opt-out: a member who is visible to members is also listed in the public directory unless they switch this off. */
+  publicListing: boolean("public_listing").notNull().default(true),
   archivedAt: at("archived_at"),
   claimable: boolean("claimable").notNull().default(false),
   createdAt: createdAt(),
@@ -119,6 +123,8 @@ export const brandClientProfiles = pgTable("brand_client_profiles", {
   position: text("position").notNull(),
   profileImageFileId: uuid("profile_image_file_id").references((): AnyPgColumn => files.id),
   visibility: e.profileVisibility("visibility").notNull().default("members"),
+  /** Opt-out: a member who is visible to members is also listed in the public directory unless they switch this off. */
+  publicListing: boolean("public_listing").notNull().default(true),
   archivedAt: at("archived_at"),
   claimable: boolean("claimable").notNull().default(false),
   createdAt: createdAt(),

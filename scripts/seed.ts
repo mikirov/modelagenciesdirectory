@@ -12,6 +12,7 @@ import { hashPassword } from "better-auth/crypto";
 import { eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { databaseSsl } from "../lib/db/ssl";
 import * as schema from "../lib/db/schema";
 import { AGENCY_DIMENSIONS, ROLE_PRODUCT, type MemberRole, type StaffRole } from "../lib/domain/constants";
 import { describeTarget } from "./load-env";
@@ -22,7 +23,7 @@ const host = new URL(process.env.DATABASE_URL!).hostname;
 console.log(`seed: targeting ${describeTarget()}`);
 if (!["localhost", "127.0.0.1", "::1"].includes(host) && !process.argv.includes("--allow-remote")) stop("This is not a local database. Add --allow-remote only if it is your staging database.");
 
-const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+const sql = postgres(process.env.DATABASE_URL!, { ...databaseSsl(process.env.DATABASE_URL!), max: 1 });
 const db = drizzle(sql, { schema });
 
 const [real] = await db.select({ id: schema.agencyProfiles.id }).from(schema.agencyProfiles).where(eq(schema.agencyProfiles.synthetic, false)).limit(1);

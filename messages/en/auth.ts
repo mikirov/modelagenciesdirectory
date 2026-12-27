@@ -25,7 +25,7 @@ const auth = {
   signUp: {
     title: "Create your account",
     intro: "First we confirm your email address. Then you choose your account type and apply. Every application is reviewed by a person, and nothing is charged before approval.",
-    terms: "I have read and accept the terms of use and the privacy notice.",
+    terms: "I accept the terms of use and have read the privacy notice.",
     submit: "Create account",
     haveAccount: "Already have an account?",
     doneTitle: "Check your inbox",
@@ -151,6 +151,8 @@ const auth = {
     INVALID_EMAIL: "Enter an email address, such as name@example.com.",
     PASSWORD_TOO_SHORT: "Use at least 12 characters.",
     PASSWORD_TOO_LONG: "Use at most 128 characters.",
+    PASSWORD_COMPROMISED: "This password has appeared in a data breach elsewhere, so others may know it. Choose a different one.",
+    SIGN_UP_REFUSED: "We could not create the account. Reload the page and try again.",
     INVALID_PASSWORD: "That is not your current password.",
     INVALID_CODE: "That code is not right or has expired. Try the next one.",
     INVALID_BACKUP_CODE: "That backup code is not right or has been used.",

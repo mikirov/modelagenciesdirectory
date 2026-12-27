@@ -8,19 +8,23 @@ import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import { guardianRelationships, memberships, stripeCustomers, stripeEvents, subscriptionRecords, userRoles, users } from "@/lib/db/schema";
 import { requireEnv, siteUrl } from "@/lib/env";
+import { formatPrice } from "@/lib/i18n/money";
+import { mailText } from "@/lib/i18n/translate";
 import type { Actor } from "@/lib/permissions/check";
 import { checkedPrice, getStripe, isProduct } from "@/lib/stripe";
 import { isUnder18 } from "./age";
 import { audit } from "./audit";
-import { PRODUCTS, ROLE_PRODUCT, type MembershipStatus, type Product } from "./constants";
-import { DomainError } from "./errors";
+import { acceptPolicies } from "./consents";
+import { needsStartRequest, PRODUCTS, ROLE_PRODUCT, type MembershipStatus, type Product } from "./constants";
+import { confirmContract } from "./contract-confirmation";
+import { DomainError, invalidField } from "./errors";
 import { notify, type NotificationType } from "./notify";
 import type { Settings } from "./settings";
 
 type Membership = typeof memberships.$inferSelect;
 
 /** A guardian may pay for the young member they are verified for. Everyone else pays for themselves. */
-async function holderFor(db: Db, actor: Actor, forUserId: string | null): Promise<string> {
+export async function holderFor(db: Db, actor: Actor, forUserId: string | null): Promise<string> {
   if (!forUserId || forUserId === actor.userId) return actor.userId;
   const [ward] = await db.select({ id: guardianRelationships.minorUserId }).from(guardianRelationships)
     .where(and(eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.minorUserId, forUserId), eq(guardianRelationships.status, "verified"))).limit(1);
@@ -36,7 +40,7 @@ async function customerFor(db: Db, userId: string, payer: Actor): Promise<string
   return customer.id;
 }
 
-async function startCheckout(db: Database, actor: Actor, settings: Settings, product: Product, forUserId: string | null) {
+async function startCheckout(db: Database, actor: Actor, settings: Settings, product: Product, forUserId: string | null, startNow: boolean) {
   if (actor.isMinor && !forUserId && !actor.guardianRelationshipId) throw new DomainError("guardian_required");
   const userId = await holderFor(db, actor, forUserId);
   const roles = await db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, userId), sql`${userRoles.revokedAt} is null`));
@@ -44,6 +48,7 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   if (!roles.some(({ role }) => (PRODUCTS as readonly string[]).includes(role) && ROLE_PRODUCT[role as keyof typeof ROLE_PRODUCT] === product)) throw new DomainError("not_approved");
   const [current] = await db.select().from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.product, product))).limit(1);
   if (current && (current.status === "active" || current.status === "past_due")) throw new DomainError("already_active");
+  if (needsStartRequest(product) && !startNow) throw invalidField("startNow", "must_agree");
 
   const price = await checkedPrice(product, settings);
   const customer = await customerFor(db, userId, actor);
@@ -53,13 +58,18 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   const session = await getStripe().checkout.sessions.create({
     // MAD. is the merchant of record. Accounts that default to Stripe Managed Payments reject products without a tax code.
     managed_payments: { enabled: false },
-    mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], metadata, subscription_data: { metadata },
+    mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], subscription_data: { metadata },
+    metadata: { ...metadata, payerId: actor.userId, startNow: startNow ? "yes" : "no" },
+    submit_type: "pay", custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
     success_url: success, cancel_url: `${back}?checkout=cancelled`,
     ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
   });
   if (!session.url) throw new DomainError("billing_unavailable");
-  await db.insert(memberships).values({ userId, product }).onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: { status: "pending", updatedAt: new Date() } });
-  await audit(db, { actorId: actor.userId, action: "billing.checkout_started", entityType: "user", entityId: userId, details: { product } });
+  await db.transaction(async (tx) => {
+    await tx.insert(memberships).values({ userId, product }).onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: { status: "pending", updatedAt: new Date() } });
+    const accepted = await acceptPolicies(tx, actor.userId);
+    await audit(tx, { actorId: actor.userId, action: "billing.checkout_started", entityType: "user", entityId: userId, details: { product, startNow, termsVersion: accepted.terms } });
+  });
   return { url: session.url };
 }
 
@@ -107,6 +117,12 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
     return { membership: before, changed: false };
   }
 
+  // Likewise a membership now paid through a phone's app store.
+  if (before?.store && (before.status === "active" || before.status === "past_due") && derived !== "active") {
+    await tx.update(subscriptionRecords).set({ stripeStatus: subscription.status, updatedAt: new Date() }).where(eq(subscriptionRecords.stripeSubscriptionId, subscriptionId));
+    return { membership: before, changed: false };
+  }
+
   // An older, finished subscription must not switch off a newer one.
   const ended = ["cancelled", "expired"].includes(derived);
   const alreadyRefunded = before?.status === "refunded" && ended;
@@ -122,7 +138,7 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
   const status: MembershipStatus = options.refunded || alreadyRefunded ? "refunded" : derived;
   const values = {
     status, currentPeriodEnd: periodEnd, cancelAtPeriodEnd: subscription.cancel_at_period_end || subscription.cancel_at !== null, updatedAt: new Date(),
-    pastDueSince: status === "past_due" ? (before?.pastDueSince ?? new Date()) : null, freePassId: null,
+    pastDueSince: status === "past_due" ? (before?.pastDueSince ?? new Date()) : null, freePassId: null, store: null,
   };
   const [membership] = await tx.insert(memberships).values({ userId, product, ...values })
     .onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: values }).returning();
@@ -211,10 +227,12 @@ export async function handleWebhook(db: Database, body: string, signature: strin
     return { outcome: synced ? ("processed" as const) : ("ignored" as const), synced };
   });
   await tellMember(db, result.synced);
+  // Also on a repeated event: Stripe delivers it again when the email could not be sent.
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") await confirmContract(db, event.data.object);
   return result.outcome;
 }
 
-async function tellMember(db: Db, synced: { membership: Membership; changed: boolean } | null) {
+export async function tellMember(db: Db, synced: { membership: Membership; changed: boolean } | null) {
   const type = synced?.changed ? NOTICES[synced.membership.status] : undefined;
   if (synced && type) await notify(db, { userId: synced.membership.userId, type, href: "/app/membership", guardianHref: "/app/guardian" });
 }
@@ -254,6 +272,9 @@ export async function membershipList(db: Db, filter: { status?: MembershipStatus
 }
 
 async function latestSubscription(db: Db, membershipId: string): Promise<string> {
+  const [membership] = await db.select({ store: memberships.store }).from(memberships).where(eq(memberships.id, membershipId)).limit(1);
+  // Apple and Google take these payments, so they are changed and refunded there.
+  if (membership?.store) throw new DomainError("no_subscription");
   const [row] = await db.select({ id: subscriptionRecords.stripeSubscriptionId }).from(subscriptionRecords).where(eq(subscriptionRecords.membershipId, membershipId)).orderBy(desc(subscriptionRecords.createdAt)).limit(1);
   if (!row) throw new DomainError("no_subscription");
   return row.id;
@@ -262,8 +283,8 @@ async function latestSubscription(db: Db, membershipId: string): Promise<string>
 export const billingOperations = [
   op({
     method: "POST", path: "/billing/checkout", tag: "Membership", summary: "Open hosted checkout for your approved account type", auth: "user", output: dto.redirectDto,
-    input: z.object({ product: f.choice(PRODUCTS), forUserId: z.string().max(100).optional().transform((v) => v ?? null) }), limit: { max: 10, windowSeconds: 600 },
-    handler: ({ db, actor, settings, input }) => startCheckout(db, actor, settings, input.product, input.forUserId),
+    input: z.object({ product: f.choice(PRODUCTS), forUserId: z.string().max(100).optional().transform((v) => v ?? null), startNow: z.boolean().default(false) }), limit: { max: 10, windowSeconds: 600 },
+    handler: ({ db, actor, settings, input }) => startCheckout(db, actor, settings, input.product, input.forUserId, input.startNow),
   }),
   op({
     method: "POST", path: "/billing/portal", tag: "Membership", summary: "Open the billing portal to cancel, change card or see receipts", auth: "user", output: dto.redirectDto,

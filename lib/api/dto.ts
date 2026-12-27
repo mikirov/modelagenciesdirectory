@@ -33,6 +33,8 @@ export const emptyDto = named("Empty", z.object({}));
 export const createdDto = named("Created", z.object({ id }));
 export const profileCreatedDto = named("ProfileCreated", z.object({ id: text }));
 export const redirectDto = named("Redirect", z.object({ url: z.url() }));
+/** The acknowledgment of an online withdrawal: when it arrived, and whether the email went out. */
+export const withdrawalReceiptDto = named("WithdrawalReceipt", z.object({ id, receivedAt: timestamp, acknowledged: z.boolean() }));
 export const errorDto = named("Problem", z.object({
   error: z.object({ code: text, message: text, fields: z.record(text, text).optional() }),
 }));
@@ -91,6 +93,61 @@ export const insightsDto = named("Insights", z.discriminatedUnion("state", [
     })),
   }),
 ]));
+
+// --- Member directory and account -------------------------------------------
+
+const count = z.number().int();
+const userId = text;
+const page = <S extends z.ZodType>(row: S) => z.object({ rows: z.array(row), total: count });
+const reputation = z.object({ count, average: n(z.number()), categories: z.array(z.object({ dimension: text, average: n(z.number()) })) });
+const yearAndMonth = z.string().regex(/^\d{4}-\d{2}$/);
+/** The reviewer is described by role only, never named. */
+const publishedReview = z.object({
+  id, title: text, body: text, status: z.enum(REVIEW_STATUSES), version: count, publishedAt: n(timestamp), reviewerRole: z.enum(LEGACY_MEMBER_ROLES), kind: z.enum(RELATIONSHIP_KINDS),
+  startedMonth: yearAndMonth, endedMonth: n(yearAndMonth), scores: z.array(z.object({ dimension: text, score: count })), answers: z.array(z.object({ question: text, answer: z.boolean() })), response: n(text),
+});
+const reviews = z.array(publishedReview);
+
+export const publicMemberPageDto = named("PublicMemberPage", page(z.object({
+  type: z.enum(["agency", "model", "photographer", "brand"]), id: text, slug: n(text), name: text, country: text, city: n(text).optional(), imageFileId: n(id),
+})));
+
+export const meDto = named("Me", z.object({
+  id: userId, name: text, email: text, timeZone: text, twoFactorEnabled: z.boolean(), roles: z.array(z.enum(LEGACY_MEMBER_ROLES)), activeRoles: z.array(z.enum(LEGACY_MEMBER_ROLES)),
+  agencyIds: z.array(id), modelProfileId: n(id), isMinor: z.boolean(), capabilities: z.array(text), unreadNotifications: count,
+}));
+export const notificationPageDto = named("NotificationPage", z.object({
+  rows: z.array(z.object({ id, type: text, text, href: n(text), readAt: n(timestamp), createdAt: timestamp })), total: count, unread: count,
+}));
+
+const memberAgency = z.object({
+  id, slug: text, name: text, kind: z.enum(["mother", "local"]), country: text, city: text, description: text, markets: z.array(text), website: n(text), instagram: n(text), logoFileId: n(id),
+  claimed: z.boolean(), businessVerified: z.boolean(), offersOnStay: n(z.boolean()), offersDirectBooking: n(z.boolean()), founderAffiliated: z.boolean(), synthetic: z.boolean(), archived: z.boolean(), reputation,
+});
+export const memberAgencyListDto = named("MemberAgencyList", z.object({ rows: z.array(memberAgency) }));
+export const memberAgencyPageDto = named("MemberAgencyPage", page(memberAgency));
+export const memberAgencyProfileDto = named("MemberAgencyProfile", memberAgency.extend({ saved: z.boolean(), reviews: n(reviews) }));
+
+const memberModel = z.object({
+  id, slug: text, professionalName: text, country: text, city: n(text), bio: text, experience: text, portfolioUrl: n(text), instagramUrl: n(text), profileImageFileId: n(id),
+  synthetic: z.boolean(), archived: z.boolean(), verifiedWork: z.boolean(), reputation: n(reputation),
+});
+export const memberModelPageDto = named("MemberModelPage", page(memberModel));
+export const memberModelProfileDto = named("MemberModelProfile", memberModel.extend({
+  campaigns: z.array(z.object({ id, title: text, category: jobCategory, year: count, brand: n(text) })), reviews: n(reviews),
+}));
+
+const memberPhotographer = z.object({
+  userId, professionalName: text, country: text, city: n(text), portfolioUrl: text, profileImageFileId: n(id), archived: z.boolean(), hasVerifiedRelationship: z.boolean(),
+});
+export const memberPhotographerPageDto = named("MemberPhotographerPage", page(memberPhotographer));
+export const memberPhotographerProfileDto = named("MemberPhotographerProfile", memberPhotographer.extend({ reputation: n(reputation), reviews }));
+
+const memberBrand = z.object({
+  userId, companyName: text, country: text, website: n(text), representativeName: text, position: text, profileImageFileId: n(id), archived: z.boolean(),
+});
+export const memberBrandPageDto = named("MemberBrandPage", page(memberBrand));
+export const memberBrandProfileDto = named("MemberBrandProfile", memberBrand.extend({ reputation: n(reputation), reviews }));
 
 // --- Privacy ----------------------------------------------------------------
 
@@ -175,3 +232,51 @@ export type ProblemDto = z.output<typeof errorDto>;
 export type FileDto = z.output<typeof fileDto>;
 export type PublicAgencyDto = z.output<typeof publicAgencySummaryDto>;
 export type HealthDto = z.output<typeof healthDto>;
+
+// --- App ---------------------------------------------------------------------
+
+export const blockListDto = named("BlockList", z.object({
+  rows: z.array(z.object({ id, type: z.enum(["agency", "model", "photographer", "brand"]), name: text, blockedAt: timestamp, forWard: n(text) })),
+}));
+export const searchDto = named("SearchResult", z.object({
+  agencies: n(page(memberAgency)), models: n(page(memberModel)), photographers: n(page(memberPhotographer)), brands: n(page(memberBrand)),
+}));
+
+const ownMembership = z.object({
+  id, product: text, status: z.enum(MEMBERSHIP_STATUSES), currentPeriodEnd: n(timestamp), cancelAtPeriodEnd: z.boolean(), store: n(z.enum(["app_store", "play_store"])), freePassId: n(id),
+});
+export const myMembershipListDto = named("MyMembershipList", z.object({ rows: z.array(ownMembership) }));
+export const storePreparationDto = named("StorePreparation", z.object({ productId: text, accountToken: id }));
+export const storeResultDto = named("StoreResult", z.object({ product: text, status: z.enum(MEMBERSHIP_STATUSES), currentPeriodEnd: n(timestamp) }));
+
+export const myApplicationListDto = named("MyApplicationList", z.object({
+  rows: z.array(z.object({
+    id, role: text, status: z.enum(APPLICATION_STATUSES), decisionReason: n(text), createdAt: timestamp, updatedAt: timestamp,
+    events: z.array(z.object({ status: text, message: n(text), at: timestamp })),
+  })),
+}));
+export const myRelationshipListDto = named("MyRelationshipList", z.object({
+  rows: z.array(z.object({
+    id, kind: text, status: text, reason: n(text), startedOn: text, endedOn: n(text), description: text,
+    targetType: z.enum(REVIEW_TARGET_TYPES), targetName: text, targetCity: n(text), targetCountry: n(text), targetSlug: n(text), targetArchived: z.boolean(), hasReview: z.boolean(),
+    files: z.array(z.object({ id, name: text })),
+  })),
+}));
+
+const ownReview = {
+  id, type: z.enum(REVIEW_TARGET_TYPES), targetName: text, status: text, title: n(text), body: text, createdAt: timestamp, replyDeadline: n(timestamp),
+  scores: z.array(z.object({ dimension: text, score: z.number() })), answers: z.array(z.object({ question: text, answer: z.boolean() })),
+};
+export const myReviewsDto = named("MyReviews", z.object({
+  written: z.array(z.object({ ...ownReview, message: n(text), reply: n(text), caseId: n(id), amendmentRequired: z.boolean() })),
+  about: z.array(z.object({ ...ownReview, voice: z.enum(["yes", "no", "guardian_only"]), yourReply: n(z.object({ body: text, status: text, reason: n(text) })), caseId: n(id), openDispute: z.boolean() })),
+}));
+
+export const wardListDto = named("WardList", z.object({
+  rows: z.array(z.object({
+    relationshipId: id, userId, name: text, status: text, visibility: n(z.enum(["private", "members"])), consents: z.record(text, z.boolean()),
+    history: z.array(z.object({ type: text, granted: z.boolean(), at: timestamp })),
+    approvals: z.array(z.object({ id, subject: text, subjectId: id, status: text, createdAt: timestamp })),
+    roles: z.array(text), applications: z.array(z.object({ id, role: text, status: z.enum(APPLICATION_STATUSES) })), memberships: z.array(ownMembership),
+  })),
+}));

@@ -15,6 +15,10 @@ Every conclusion in this document is `proposed — counsel to confirm` until `de
 | Saved and viewed agencies | Contract; legitimate interests | The member asks for a shortlist; aggregate counts help the directory |
 | Support and abuse reports | Contract; legitimate interests; legal obligation | Answering the member and acting on illegal content |
 | Security, rate limits and audit | Legitimate interests; legal obligation where required | Protecting the service and proving decisions |
+| Leaked-password check | Legitimate interests | Known passwords are the easiest way into an account, and only a hash prefix is sent |
+| Block lists | Contract; legitimate interests | The member asks for the block, and it protects members |
+| In-app purchases | Contract; legal obligation | Access depends on the purchase, and accounting law requires records |
+| Phone notification tokens | Contract | The member registers the phone for notifications in the app |
 | Data subject requests | Legal obligation | The GDPR requires a response |
 | Cookies | Strictly necessary or functional | The current cookies are required for sign-in, security or a display choice |
 | Aggregate page views and speed | Legitimate interests | Understanding use and performance without advertising or profiling |
@@ -27,7 +31,7 @@ Proposed approach:
 
 - Do not collect special-category data for its own sake. Ask for the least that proves the point, and let members cover amounts and other people's details.
 - Where sensitive material appears in a dispute, appeal or legal claim, rely on Article 9(2)(f), legal claims.
-- Where a member or guardian deliberately provides sensitive information for a specific optional purpose, record explicit consent under Article 9(2)(a) and use it only for that purpose.
+- Do not rely on explicit consent under Article 9(2)(a): the site never asks for it. A feature that needs it has to collect and record that consent first, and the privacy notice has to be updated before launch of the feature.
 - Otherwise restrict the material, redact it, or refuse the content. Do not use it for profiling or advertising.
 
 Counsel must confirm the condition for each category and whether any Article 9(2)(g) substantial-public-interest condition applies to child protection.

@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/site/json-ld";
 import { policyHeadings, PolicyText } from "@/components/site/policy-text";
 import { PublicTitle, WRAP } from "@/components/site/public-page";
 import { legalDraft } from "@/content/legal";
+import { BG_TITLES, hasBulgarian } from "@/content/legal-bg";
 import { getSettings } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { POLICY_SLUGS, type PolicySlug } from "@/lib/domain/constants";
@@ -27,7 +28,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const slug = (await params).slug as PolicySlug;
   if (!POLICY_SLUGS.includes(slug)) return { robots: { index: false } };
   const [t, row] = await Promise.all([getTranslations("legal"), load(slug)]);
-  return pageMetadata({ title: t(`titles.${slug}`), description: t(`descriptions.${slug}`), path: `/legal/${slug}`, index: row?.legallyReviewed === true, share: { kind: "policy", slug, title: t(`titles.${slug}`) } });
+  return pageMetadata({ title: t(`titles.${slug}`), description: t(`descriptions.${slug}`), path: `/legal/${slug}`, index: row?.legallyReviewed === true, languages: hasBulgarian(slug) ? { en: `/legal/${slug}`, bg: `/legal/${slug}/bg` } : undefined, share: { kind: "policy", slug, title: t(`titles.${slug}`) } });
 }
 
 export default async function LegalPage({ params }: Props) {
@@ -40,6 +41,7 @@ export default async function LegalPage({ params }: Props) {
     <div className={`${WRAP} pb-20`}>
       <JsonLd data={breadcrumbs([{ name: site("home"), path: "/" }, { name: titles(slug), path: `/legal/${slug}` }])} />
       <PublicTitle title={titles(slug)} />
+      {hasBulgarian(slug) ? <p className="mt-4"><Link className="link inline-flex min-h-11 items-center" href={`/legal/${slug}/bg`} hrefLang="bg" lang="bg">Български: {BG_TITLES[slug]}</Link></p> : null}
       <div className="grid gap-x-16 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="max-w-[46rem]">
           <details className="mt-6 border-y border-line py-1 lg:hidden">

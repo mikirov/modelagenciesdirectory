@@ -4,8 +4,8 @@ import { and, eq, gt, inArray, isNull, like, ne, notExists, or, sql } from "driz
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
   accounts, agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandClientProfiles, campaignRecords,
-  dataRequests, files, freePasses, financialReportItems, financialReports, financialReportVersions, guardianApprovals, guardianRelationships, memberships, modelPrivate, modelProfiles, modelReviews,
-  notifications, passkeys, photographerProfiles, photographerReviews, brandReviews, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
+  blocks, dataRequests, files, freePasses, financialReportItems, financialReports, financialReportVersions, guardianApprovals, guardianRelationships, memberships, modelPrivate, modelProfiles, modelReviews,
+  notifications, passkeys, photographerProfiles, photographerReviews, brandReviews, professionalRelationships, pushDevices, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
   userRoles, users, verificationDocuments, verificationRecords, verifications,
 } from "@/lib/db/schema";
 import { getStorage } from "@/lib/files/storage";
@@ -191,6 +191,8 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
     await tx.update(guardianRelationships).set({ status: "withdrawn", withdrawnAt: now }).where(and(links, inArray(guardianRelationships.status, ["invited", "consented", "verified"])));
 
     // Private lists and conversations.
+    await tx.delete(blocks).where(or(eq(blocks.userId, userId), eq(blocks.subjectId, userId)));
+    await tx.delete(pushDevices).where(eq(pushDevices.userId, userId));
     await tx.delete(savedAgencies).where(eq(savedAgencies.userId, userId));
     await tx.delete(agencyViews).where(eq(agencyViews.userId, userId));
     await tx.delete(notifications).where(eq(notifications.userId, userId));

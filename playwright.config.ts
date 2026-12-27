@@ -37,6 +37,11 @@ export default defineConfig({
       SITE_URL: `http://localhost:${PORT}`,
       STRIPE_STUB_PORT: "12998",
       SMTP_HOST: "",
+      STRIPE_PRICE_FREELANCE_MODEL: "",
+      STRIPE_PRICE_REPRESENTED_MODEL: "",
+      STRIPE_PRICE_MOTHER_AGENCY: "",
+      STRIPE_PRICE_PHOTOGRAPHER: "",
+      STRIPE_PRICE_BRAND_CLIENT: "",
     },
   },
 });

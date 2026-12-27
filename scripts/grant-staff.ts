@@ -7,6 +7,7 @@
 import { and, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
+import { databaseSsl } from "../lib/db/ssl";
 import * as schema from "../lib/db/schema";
 import { STAFF_ROLES, type StaffRole } from "../lib/domain/constants";
 import { describeTarget } from "./load-env";
@@ -17,7 +18,7 @@ if (!email || !STAFF_ROLES.includes(role as StaffRole)) {
   process.exit(1);
 }
 console.log(`grant-staff: targeting ${describeTarget()}`);
-const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+const sql = postgres(process.env.DATABASE_URL!, { ...databaseSsl(process.env.DATABASE_URL!), max: 1 });
 const db = drizzle(sql, { schema });
 const [user] = await db.select().from(schema.users).where(and(eq(schema.users.email, email.toLowerCase()), eq(schema.users.emailVerified, true)));
 if (!user) {

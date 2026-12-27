@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { Notice, PageHeader } from "@/components/ui/primitives";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
+import { hiddenFrom } from "@/lib/domain/blocks";
 import { agenciesByIds, type PublicAgency } from "@/lib/domain/agencies";
 import { AGENCY_DIMENSIONS, type JobCategory } from "@/lib/domain/constants";
 import { countryName } from "@/lib/domain/countries";
@@ -17,10 +18,10 @@ export async function generateMetadata(): Promise<Metadata> {
 const DASH = "–";
 
 export default async function ComparePage({ searchParams }: { searchParams: Promise<Query> }) {
-  const { settings } = await requireCapability("save_and_compare");
+  const { actor, settings } = await requireCapability("save_and_compare");
   const ids = [(await searchParams).id ?? []].flat().filter((id) => /^[0-9a-f-]{36}$/.test(id)).slice(0, 4);
   if (ids.length === 0) redirect("/app/saved");
-  const [t, labels, agencies] = await Promise.all([getTranslations("directory"), getTranslations("labels"), agenciesByIds(getDb(), ids, settings)]);
+  const [t, labels, agencies] = await Promise.all([getTranslations("directory"), getTranslations("labels"), hiddenFrom(getDb(), actor).then((hidden) => agenciesByIds(getDb(), ids, settings, hidden))]);
   const score = (value: number | null | undefined) => (value == null ? DASH : value.toFixed(1));
   const rows: Array<{ label: string; value: (agency: PublicAgency) => string; strong?: boolean }> = [
     { label: t("profile.location"), value: (agency) => `${agency.city}, ${countryName(agency.country)}` },

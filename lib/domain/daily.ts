@@ -1,11 +1,12 @@
 import "server-only";
 import { and, eq, isNotNull, lt } from "drizzle-orm";
 import type { Database } from "@/lib/db";
-import { authRateLimits, guardianRelationships, rateLimits, verifications } from "@/lib/db/schema";
+import { authRateLimits, guardianRelationships, rateLimits, sessions, verifications } from "@/lib/db/schema";
 import { reconcileOverdue } from "./billing";
 import { cleanErasedFiles } from "./erasure";
 import { endFreeAccess } from "./free-passes";
 import { releaseAdults } from "./guardians";
+import { reconcileStorePurchases } from "./store-billing";
 import { publishDue } from "./reviews";
 
 const DAY = 86_400_000;
@@ -15,7 +16,10 @@ const STEPS: Record<string, (db: Database) => Promise<number>> = {
   reviewsPublished: publishDue,
   freeAccessEnded: endFreeAccess,
   membershipsChecked: reconcileOverdue,
+  storePurchasesChecked: reconcileStorePurchases,
   rateLimitsDeleted: async (db) => (await db.delete(rateLimits).where(lt(rateLimits.resetAt, new Date())).returning({ key: rateLimits.key })).length,
+  // A phone's push token goes with its session.
+  sessionsDeleted: async (db) => (await db.delete(sessions).where(lt(sessions.expiresAt, new Date())).returning({ id: sessions.id })).length,
   signInLimitsDeleted: async (db) => (await db.delete(authRateLimits).where(lt(authRateLimits.lastRequest, Date.now() - DAY)).returning({ id: authRateLimits.id })).length,
   verificationsDeleted: async (db) => (await db.delete(verifications).where(lt(verifications.expiresAt, new Date())).returning({ id: verifications.id })).length,
   // The invitation stays, so the applicant can send a new one. The old link stops working for good.

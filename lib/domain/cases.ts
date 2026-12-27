@@ -230,6 +230,14 @@ export async function abuseSubject(db: Db, report: Pick<AbuseReport, "subjectTyp
     const [row] = await db.select().from(modelProfiles).where(eq(modelProfiles.id, id)).limit(1);
     return row ? { name: row.professionalName, title: null, text: [row.bio, row.experience].filter(Boolean).join("\n\n"), slug: null, link: row.portfolioUrl, imageId: row.profileImageFileId } : null;
   }
+  if (report.subjectType === "photographer") {
+    const [row] = await db.select().from(photographerProfiles).where(eq(photographerProfiles.userId, id)).limit(1);
+    return row ? { name: row.professionalName, title: null, text: "", slug: null, link: row.portfolioUrl, imageId: row.profileImageFileId } : null;
+  }
+  if (report.subjectType === "brand") {
+    const [row] = await db.select().from(brandClientProfiles).where(eq(brandClientProfiles.userId, id)).limit(1);
+    return row ? { name: row.companyName, title: null, text: "", slug: null, link: row.website, imageId: row.profileImageFileId } : null;
+  }
   const reviewType = report.subjectType === "agency_review" ? "agency" : report.subjectType === "model_review" ? "model" : report.subjectType === "photographer_review" ? "photographer" : report.subjectType === "brand_review" ? "brand" : null;
   const review = reviewType ? await getReview(db, reviewType, id) : null;
   return review ? { name: await targetName(db, review), title: review.title, text: review.body, slug: null, link: null, imageId: null } : null;
@@ -242,6 +250,9 @@ export async function isInvolvedInReport(db: Db, actor: Actor, report: Pick<Abus
   if (report.subjectType === "model") {
     const [row] = await db.select({ userId: modelProfiles.userId }).from(modelProfiles).where(eq(modelProfiles.id, report.subjectId)).limit(1);
     return row !== undefined && (row.userId === actor.userId || (await isGuardianOf(db, actor.userId, row.userId)));
+  }
+  if (report.subjectType === "photographer" || report.subjectType === "brand") {
+    return report.subjectId === actor.userId || (await isGuardianOf(db, actor.userId, report.subjectId));
   }
   const review = await getReview(db, report.subjectType === "agency_review" ? "agency" : "model", report.subjectId);
   return review !== null && isInvolvedInReview(db, actor, review);
@@ -262,7 +273,7 @@ export async function abuseQueue(db: Db, filter: { status?: "open" | "closed"; c
   return { rows, total: total?.n ?? 0 };
 }
 
-export const ABUSE_SUBJECTS = ["agency", "agency_review", "model", "model_review"] as const;
+export const ABUSE_SUBJECTS = ["agency", "agency_review", "model", "model_review", "photographer", "brand"] as const;
 export const ABUSE_CATEGORIES = ["inaccurate", "personal_information", "harassment", "discrimination", "fake", "impersonation", "minor_safety", "other"] as const;
 
 export const caseOperations = [

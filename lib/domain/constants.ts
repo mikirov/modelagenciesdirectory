@@ -42,6 +42,9 @@ export type Product = (typeof PRODUCTS)[number];
 export const LEGACY_PRODUCTS = [...PRODUCTS, "verified_agency"] as const;
 export type LegacyProduct = (typeof LEGACY_PRODUCTS)[number];
 
+/** Consumers have to ask for the service to start within the 14 days (ЗЗП, Article 49(9)). Agencies subscribe for their trade. */
+export const needsStartRequest = (product: Product): boolean => product !== "mother_agency";
+
 export const ROLE_PRODUCT: Record<MemberRole, Product> = {
   freelance_model: "freelance_model",
   represented_model: "represented_model",

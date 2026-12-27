@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, sql, type SQL, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -7,6 +7,7 @@ import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import { brandClientProfiles, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { hiddenFrom } from "./blocks";
 import { adminBrandOperations } from "./admin-profiles";
 import { audit } from "./audit";
 import { DomainError } from "./errors";
@@ -87,7 +88,8 @@ function orderBy(filter: BrandFilter): SQL[] {
 
 export async function searchBrands(db: Db, actor: Actor, settings: Settings, filter: BrandFilter): Promise<{ rows: PublicBrand[]; total: number }> {
   authorize(actor, "browse_brands", settings);
-  const where = and(listedBrand, ...filterConditions(filter));
+  const { userIds } = await hiddenFrom(db, actor);
+  const where = and(listedBrand, ...filterConditions(filter), notInArray(brandClientProfiles.userId, userIds));
   const current = typeof filter.page === "number" ? filter.page : 1;
   const [rows, [total]] = await Promise.all([
     db.select(columns).from(brandClientProfiles).where(where).orderBy(...orderBy(filter)).limit(BRANDS_PER_PAGE).offset((current - 1) * BRANDS_PER_PAGE),
@@ -99,7 +101,7 @@ export async function searchBrands(db: Db, actor: Actor, settings: Settings, fil
 export async function brandByUserId(db: Db, actor: Actor, settings: Settings, userId: string): Promise<PublicBrand | null> {
   authorize(actor, "browse_brands", settings);
   const [row] = await db.select(columns).from(brandClientProfiles)
-    .where(and(eq(brandClientProfiles.userId, userId), visibleBrand)).limit(1);
+    .where(and(eq(brandClientProfiles.userId, userId), visibleBrand, notInArray(brandClientProfiles.userId, (await hiddenFrom(db, actor)).userIds))).limit(1);
   return row ?? null;
 }
 

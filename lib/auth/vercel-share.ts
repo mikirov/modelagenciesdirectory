@@ -7,7 +7,10 @@ interface Claims {
   exp?: number;
 }
 
-function cookieFrom(request: Request | undefined, name: string): string | null {
+/** A request, or the headers of the current one in a server component. */
+type WithHeaders = { headers: Pick<Headers, "get"> };
+
+function cookieFrom(request: WithHeaders | undefined, name: string): string | null {
   const header = request?.headers.get("cookie");
   if (!header) return null;
   for (const part of header.split(";")) {
@@ -45,7 +48,7 @@ function bypassClaims(token: string): Claims | null {
  * again, or a browser without that cookie is stopped by Vercel's sign-in page.
  * This is for staging and previews only.
  */
-export function withVercelShare(url: string, request?: Request): string {
+export function withVercelShare(url: string, request?: WithHeaders): string {
   // The token opens the protected deployment to whoever holds the email. The live site must never hand it out.
   if (process.env.VERCEL_ENV === "production") return url;
   const raw = cookieFrom(request, COOKIE);

@@ -16,7 +16,7 @@ Complete this checklist for each policy version. Keep the completed record with 
 - [ ] The policy does not promise database role revocation unless that product change has shipped.
 - [ ] The policy describes automatic refusal of contact details and appearance comments accurately.
 - [ ] The cookie policy matches the cookies the site actually sets.
-- [ ] The VAT wording states that prices exclude VAT and any applicable VAT is shown before confirmation.
+- [ ] The VAT wording states that consumer prices are shown VAT included, pending the accountant's confirmation of the VAT registration type.
 
 ## Publication
 

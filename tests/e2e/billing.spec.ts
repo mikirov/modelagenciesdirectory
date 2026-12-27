@@ -28,9 +28,11 @@ test("pay after approval, get access, lose it when the subscription ends", async
   await page.goto("/app/agencies");
   await expect(page).toHaveURL(/\/app\/membership/);
 
+  await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.getByRole("link", { name: "Back" }).click();
   await expect(page.getByText("nothing was charged")).toBeVisible();
+  await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.getByRole("button", { name: "Pay" }).click();
   await expect(page).toHaveURL(/\/app\/agencies$/);

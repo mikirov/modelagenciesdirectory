@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, or, sql, type SQL, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -9,6 +9,7 @@ import {
   agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, savedAgencies, users, verificationDocuments,
 } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { NOTHING_HIDDEN, type Hidden } from "./blocks";
 import { adminAgencyOperations } from "./admin-profiles";
 import { audit } from "./audit";
 import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
@@ -66,16 +67,17 @@ const like = (value: string) => `%${value.replace(/[\\%_]/g, "\\$&")}%`;
  * Search results depend only on the filters and, when asked for, on published
  * reviews. Nothing about payment is read here, so it cannot affect the order.
  */
-export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Settings, exact?: { cityNames: string[] }): Promise<{ rows: PublicAgency[]; total: number }> {
+export async function searchAgencies(db: Db, filter: AgencyFilter, settings: Settings, options: { cityNames?: string[]; hidden?: Hidden } = {}): Promise<{ rows: PublicAgency[]; total: number }> {
   const counted = sql.join(COUNTED_REVIEW_STATUSES.map((status) => sql`${status}`), sql`, `);
   const reviewCount = sql`(select count(*) from ${agencyReviews} r where r.agency_id = ${agencyProfiles.id} and r.status in (${counted}))`;
   const average = sql`(select avg(s.score) from ${agencyReviews} r join review_scores s on s.agency_review_id = r.id where r.agency_id = ${agencyProfiles.id} and r.status in (${counted}))`;
   const conditions: Array<SQL | undefined> = [
     eq(agencyProfiles.listed, true),
     isNull(agencyProfiles.archivedAt),
+    notInArray(agencyProfiles.id, options.hidden?.agencyIds ?? []),
     filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q))) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
-    exact ? inArray(agencyProfiles.city, exact.cityNames) : undefined,
+    options.cityNames ? inArray(agencyProfiles.city, options.cityNames) : undefined,
     filter.city ? ilike(agencyProfiles.city, like(filter.city)) : undefined,
     filter.kind ? eq(agencyProfiles.kind, filter.kind) : undefined,
     filter.market ? sql`${filter.market} = any(${agencyProfiles.markets})` : undefined,
@@ -102,14 +104,14 @@ async function withReputation<T extends { id: string }>(db: Db, rows: T[], setti
   return rows.map((row) => ({ ...row, reputation: reputation.get(row.id) ?? emptyReputation("agency") }));
 }
 
-export async function agencyBySlug(db: Db, slug: string, settings: Settings): Promise<PublicAgency | null> {
-  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(eq(agencyProfiles.slug, slug), eq(agencyProfiles.listed, true))).limit(1);
+export async function agencyBySlug(db: Db, slug: string, settings: Settings, hidden: Hidden = NOTHING_HIDDEN): Promise<PublicAgency | null> {
+  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(eq(agencyProfiles.slug, slug), eq(agencyProfiles.listed, true), notInArray(agencyProfiles.id, hidden.agencyIds))).limit(1);
   return (await withReputation(db, rows, settings))[0] ?? null;
 }
 
-export async function agenciesByIds(db: Db, ids: string[], settings: Settings): Promise<PublicAgency[]> {
+export async function agenciesByIds(db: Db, ids: string[], settings: Settings, hidden: Hidden = NOTHING_HIDDEN): Promise<PublicAgency[]> {
   if (ids.length === 0) return [];
-  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(inArray(agencyProfiles.id, ids), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).orderBy(asc(agencyProfiles.name));
+  const rows = await db.select(publicColumns).from(agencyProfiles).where(and(inArray(agencyProfiles.id, ids), notInArray(agencyProfiles.id, hidden.agencyIds), eq(agencyProfiles.listed, true), isNull(agencyProfiles.archivedAt))).orderBy(asc(agencyProfiles.name));
   return withReputation(db, rows, settings);
 }
 

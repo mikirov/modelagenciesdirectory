@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, isNotNull, isNull, not, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, isNotNull, isNull, not, or, sql, type SQL, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -7,6 +7,7 @@ import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import { photographerProfiles, professionalRelationships, userRoles, users } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { hiddenFrom } from "./blocks";
 import { adminPhotographerOperations } from "./admin-profiles";
 import { knownMinor } from "./age";
 import { audit } from "./audit";
@@ -94,12 +95,14 @@ async function page(db: Db, where: SQL | undefined, filter: PhotographerFilter):
 
 export async function searchPhotographers(db: Db, actor: Actor, settings: Settings, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
   authorize(actor, "browse_photographers", settings);
-  return page(db, and(listedProfile, ...filterConditions(filter)), filter);
+  const { userIds } = await hiddenFrom(db, actor);
+  return page(db, and(listedProfile, ...filterConditions(filter), notInArray(photographerProfiles.userId, userIds)), filter);
 }
 
 export async function photographerByUserId(db: Db, actor: Actor, settings: Settings, userId: string): Promise<PublicPhotographer | null> {
   authorize(actor, "browse_photographers", settings);
-  const [row] = await db.select(columns).from(photographerProfiles).where(and(eq(photographerProfiles.userId, userId), visibleProfile)).limit(1);
+  const { userIds } = await hiddenFrom(db, actor);
+  const [row] = await db.select(columns).from(photographerProfiles).where(and(eq(photographerProfiles.userId, userId), visibleProfile, notInArray(photographerProfiles.userId, userIds))).limit(1);
   return row ?? null;
 }
 

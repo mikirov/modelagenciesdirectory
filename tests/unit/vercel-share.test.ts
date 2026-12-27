@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 import { withVercelShare } from "@/lib/auth/vercel-share";
 
 const host = "staging.modelagenciesdirectory.com";
-const token = "y0Dc8UOzqb8pHbSmZCB15GDX5kWWxkPn";
+const token = "SyntheticShareToken0000000000000";
 
 const jwt = (claims: Record<string, unknown>): string =>
   `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify(claims)).toString("base64url")}.signature`;

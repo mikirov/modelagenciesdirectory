@@ -54,12 +54,13 @@ export function AuthForm({
   const [busy, setBusy] = useState(false);
   const [finished, setFinished] = useState(false);
   const top = useRef<HTMLDivElement>(null);
+  const trap = useRef<HTMLInputElement>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const result = await call<{ twoFactorRedirect?: boolean }>(endpoint, { ...extra, ...toBody(fields, values) });
+    const result = await call<{ twoFactorRedirect?: boolean }>(endpoint, { ...extra, ...toBody(fields, values), ...(trap.current?.value ? { website: trap.current.value } : {}) });
     if (!result.ok) {
       setBusy(false);
       setError(result.message);
@@ -94,6 +95,8 @@ export function AuthForm({
       <div ref={top} tabIndex={-1} className="outline-none">
         {error ? <Notice tone="negative" role="alert" title={error} /> : null}
       </div>
+      {/* People never see this field, so only an automated sign-up fills it in. */}
+      {endpoint === "/sign-up/email" ? <div aria-hidden="true" className="sr-only"><input ref={trap} type="text" name="website" tabIndex={-1} autoComplete="off" /></div> : null}
       {fields.map((field) => (
         <Field key={field.name} spec={field} value={values[field.name]} onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
       ))}

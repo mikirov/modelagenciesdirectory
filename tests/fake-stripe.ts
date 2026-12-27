@@ -83,7 +83,7 @@ export class FakeStripe {
       return customer;
     }
     if (method === "POST" && path === "checkout/sessions") {
-      const session: Json = { id: id("cs"), object: "checkout.session", ...body, subscription: null };
+      const session: Json = { id: id("cs"), object: "checkout.session", created: Math.floor(Date.now() / 1000), payment_status: "paid", ...body, subscription: null };
       session.url = `http://localhost:${this.options.port}/pay/${session.id as string}`;
       this.sessions.set(session.id as string, session);
       return session;

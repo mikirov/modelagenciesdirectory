@@ -6,6 +6,7 @@ import { OpForm } from "@/components/form/op-form";
 import { PageHeader, Panel } from "@/components/ui/primitives";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
+import { hiddenFrom } from "@/lib/domain/blocks";
 import { agencyBySlug } from "@/lib/domain/agencies";
 import { isAgencyInviteOnly, isOwnApplicationAgency } from "@/lib/domain/profile-claims";
 
@@ -15,7 +16,7 @@ export default async function ClaimPage({ params }: { params: Promise<{ slug: st
   const { slug } = await params;
   const { actor, settings } = await requireCapability("claim_agency");
   const db = getDb();
-  const agency = await agencyBySlug(db, slug, settings);
+  const agency = await agencyBySlug(db, slug, settings, await hiddenFrom(db, actor));
   if (!agency || agency.claimed || agency.archived || await isAgencyInviteOnly(db, agency.id)
     || await isOwnApplicationAgency(db, agency.id, actor.userId)) notFound();
   const t = await getTranslations("directory");

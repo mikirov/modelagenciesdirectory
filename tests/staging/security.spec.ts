@@ -5,7 +5,7 @@ import { sql } from "../e2e/fixtures";
 
 config({ path: ".env.local", quiet: true });
 
-const PAGES = ["/", "/agencies", "/membership", "/how-it-works", "/sign-in", "/sign-up", "/legal/cookies"];
+const PAGES = ["/", "/agencies", "/membership", "/how-it-works", "/sign-in", "/sign-up", "/withdraw", "/legal/cookies"];
 
 test("no secret reaches a browser: pages, scripts and public API answers", async ({ page, request }) => {
   const known = ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET", "DATABASE_URL", "BETTER_AUTH_SECRET", "SMTP_PASSWORD", "FILE_ENCRYPTION_KEY", "CRON_SECRET", "S3_SECRET_ACCESS_KEY", "GOOGLE_CLIENT_SECRET"]
@@ -37,6 +37,7 @@ test("a declined card leaves the membership unpaid", async ({ page }) => {
   await register(page, email, "Synthetic Declined Card");
   await sql`insert into user_roles (user_id, role, granted_by) select id, 'represented_model', 'staging test' from users where email = ${email}`;
   await page.goto("/app/membership");
+  await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   const form = page.frameLocator("iframe[src*='componentName=paymentForm']");

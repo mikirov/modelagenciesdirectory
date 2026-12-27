@@ -11,6 +11,16 @@ How the site protects accounts, files and decisions. To report a problem, write 
 - Staff cannot decide on their own applications, reviews, reports or agencies.
 - Only three operations work without signing in: reading the directory, one agency, and the online withdrawal (`POST /withdrawals`, which the law requires to work without account access). It allows 5 per hour from one network address and refuses names that carry a link. It sends at most 3 confirmation emails a day to one address and 200 a day in total; past either limit the withdrawal is still recorded and billing staff send the email from Admin > Billing, so nobody can block someone else's withdrawal. It answers only with a receipt, never with account details. `tests/unit/openapi.test.ts` fails if another public operation appears.
 
+- `GET /directory` also works without signing in. It returns the same summaries as the public directory pages: adults who chose to be visible, with name, country and picture, plus the city of an agency.
+
+## Mobile app
+
+- The app uses the same API and the same sessions as the website. Every action is described at `/api/v1/openapi.json`.
+- It signs in at `/api/auth/sign-in/email` with the header `x-mad-client: ios` or `android`, and keeps the `set-auth-token` answer in the Keychain or Keystore. It sends it as `Authorization: Bearer …` and does not send cookies.
+- The second step and passkeys use a short-lived cookie. For those requests the app sends the cookie back with `Origin` set to the site address.
+- The token is a signed reference to a session in the database, not a JWT, so suspending someone, resetting a password or signing out a device ends it at once.
+- Browsers never receive the token. Changes made with a cookie still have to come from our own pages.
+
 ## Accounts
 
 - Passwords have at least 12 characters and are stored as scrypt hashes.
@@ -29,9 +39,14 @@ How the site protects accounts, files and decisions. To report a problem, write 
 ## What reaches the browser
 
 - Every API answer passes through a declared type in `lib/api/dto.ts`. A field that is not listed there is removed, and an answer of the wrong shape is withheld.
+- Public pictures are kept by the delivery network and browsers for up to 5 minutes each, so a hidden profile’s picture can stay reachable for about 10 minutes. Pictures of members under 18 are never kept by the network.
 - Code that reads keys or the database is marked `server-only`, so a build that tried to send it to the browser would fail.
 - `tests/e2e/exposure.spec.ts` plants fake secrets and private details, then searches every file, page and answer that a visitor, a member and a staff member can load.
 - The site sets four cookies and stores nothing else in the browser. `tests/e2e/policies.spec.ts` compares them with the cookie policy.
+
+## Database connection
+
+The connection to a database on another machine is always encrypted (`lib/db/ssl.ts`). Railway signs its own certificate, so the certificate’s owner is not checked. Adding `?sslmode=verify-full` to `DATABASE_URL` turns that check on once a trusted certificate is available.
 
 ## Records
 
@@ -58,3 +73,38 @@ A content security policy with a new code per request blocks scripts that are no
 - Uploaded documents are not scanned for viruses. They are never opened on the server, and browsers show them in a locked-down frame.
 - The content policy allows inline styles, because React needs them.
 - Error tracking is not connected. Errors are in the Vercel logs.
+
+## Sign-up and passwords
+
+- A new or changed password is checked against known leaks with Have I Been Pwned. Only the first five characters of its SHA-1 fingerprint are sent. If the service does not answer, the password is accepted (`lib/auth/breached.ts`).
+- Sign-up has a hidden field that people never see; a request that fills it in is refused. Together with the sign-up rate limit this stops simple bots only. It is not a CAPTCHA.
+- Administration asks for the second sign-in step again 12 hours after the last time, on the same session.
+
+## Error alerts
+
+With `TEAM_EMAIL` set, a server fault emails the team: at most one an hour for each kind and ten a day. The message holds the route and the kind of error, never the error text.
+
+## Backups
+
+`/api/cron/backup` runs nightly once `BACKUP_ENCRYPTION_KEY` is set. It reads every table at one moment, compresses it, encrypts it with AES-256-GCM and keeps 30 days. Use `BACKUP_S3_*` for a bucket apart from the file bucket. The key must also be kept outside Vercel: without it no backup can be read.
+
+Restore into a database that has had the migrations run, as a user who may set `session_replication_role`:
+
+    bun run scripts/restore-backup.ts
+    bun run scripts/restore-backup.ts <key> --into <database url>
+
+Uploaded files are not part of this backup.
+
+## Blocking
+
+A block hides each side's profiles from the other in the signed-in directory and search, and stops either adding work with the other. Published reviews, scores and replies stay. The blocked account is not told. A member under 18 can block; only their guardian can unblock. Public pages for signed-out visitors do not change.
+
+## Push notifications
+
+A phone's token is tied to the session that registered it, so signing out, suspension or erasure removes it. Nothing sends pushes yet.
+
+## In-app purchases
+
+- Apple and Google stay closed until their settings are present. Test purchases count only when explicitly allowed.
+- The app attaches a random id from `/billing/store/prepare` to the purchase. That id, never a caller's claim, decides whose membership changes.
+- Nothing in a store notification is believed. It only names a subscription, which is read again from the store. The Google address also requires a secret token.

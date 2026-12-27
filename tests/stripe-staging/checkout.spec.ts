@@ -41,7 +41,7 @@ test("staging: Stripe sandbox checkout activates the membership", async ({ brows
   await page.getByLabel("Full name").fill("Synthetic Checkout");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByLabel(/I have read and accept/).check();
+  await page.getByLabel(/I accept the terms of use/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
 
@@ -55,6 +55,7 @@ test("staging: Stripe sandbox checkout activates the membership", async ({ brows
   await expect(page.getByText("€5.99 a month")).toBeVisible();
   await page.screenshot({ path: `${shots}/1-price.png`, fullPage: true });
 
+  await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   const form = page.frameLocator("iframe[src*='componentName=paymentForm']");
@@ -95,4 +96,7 @@ test("staging: Stripe sandbox checkout activates the membership", async ({ brows
   await expect(page.getByText("MAD. Represented Model membership")).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: `${shots}/5-billing-portal.png`, fullPage: true });
 
+  await page.goto("/withdraw");
+  await expect(page.getByLabel(/email/i).first()).toBeVisible();
+  await page.screenshot({ path: `${shots}/6-withdraw.png`, fullPage: true });
 });

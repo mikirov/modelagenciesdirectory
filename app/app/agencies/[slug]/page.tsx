@@ -8,6 +8,7 @@ import { ButtonLink } from "@/components/ui/button";
 import { BookmarkIcon } from "@/components/ui/icons";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
+import { hiddenFrom } from "@/lib/domain/blocks";
 import { agencyBySlug, recordView, savedAgencyIds } from "@/lib/domain/agencies";
 import { claimCtaHrefFor } from "@/lib/domain/profile-claim-links";
 import { isAgencyInviteOnly, isOwnApplicationAgency } from "@/lib/domain/profile-claims";
@@ -23,7 +24,7 @@ export default async function MemberAgencyPage({ params }: Props) {
   const { slug } = await params;
   const { actor, settings } = await requireCapability("browse_directory");
   const db = getDb();
-  const agency = await agencyBySlug(db, slug, settings);
+  const agency = await agencyBySlug(db, slug, settings, await hiddenFrom(db, actor));
   if (!agency) notFound();
   const [profileClaimHref, inviteOnly, ownApplicationAgency] = await Promise.all([
     claimCtaHrefFor(db, "agency", slug, actor), isAgencyInviteOnly(db, agency.id), isOwnApplicationAgency(db, agency.id, actor.userId),

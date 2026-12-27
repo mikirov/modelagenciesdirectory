@@ -3,7 +3,11 @@ import type { ReactNode } from "react";
 import { policyBlocks } from "@/lib/domain/policies";
 import { slugify } from "@/lib/domain/slug";
 
-export const policyHeadings = (text: string) => policyBlocks(text).filter((block) => block.startsWith("## ")).map((block) => ({ id: slugify(block.slice(3)), title: block.slice(3) }));
+/** Latin headings keep their existing anchors. Headings without Latin letters, such as Bulgarian ones, keep their own letters. */
+const anchorOf = (heading: string): string =>
+  /[a-z]/i.test(heading) ? slugify(heading) : heading.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 60);
+
+export const policyHeadings = (text: string) => policyBlocks(text).filter((block) => block.startsWith("## ")).map((block) => ({ id: anchorOf(block.slice(3)), title: block.slice(3) }));
 
 const rowOf = (line: string) => line.replace(/^\|\s*|\s*\|$/g, "").split(/\s+\|\s+/);
 
@@ -38,7 +42,7 @@ function inline(text: string): ReactNode {
 export function PolicyText({ text, level = 2, className = "" }: { text: string; level?: 2 | 3; className?: string }) {
   const Heading = level === 2 ? "h2" : "h3";
   const render = (block: string, index: number): ReactNode => {
-    if (block.startsWith("## ")) return <Heading key={index} id={level === 2 ? slugify(block.slice(3)) : undefined} className={level === 2 ? "scroll-mt-20" : "heading text-[1.25rem]"}>{block.slice(3)}</Heading>;
+    if (block.startsWith("## ")) return <Heading key={index} id={level === 2 ? anchorOf(block.slice(3)) : undefined} className={level === 2 ? "scroll-mt-20" : "heading text-[1.25rem]"}>{block.slice(3)}</Heading>;
     const lines = block.split("\n");
     if (lines.every((line) => line.startsWith("- "))) return <ul key={index}>{lines.map((line) => <li key={line}>{inline(line.slice(2))}</li>)}</ul>;
     if (lines.length > 1 && lines.every((line) => line.startsWith("|"))) return <PolicyTable key={index} lines={lines} />;

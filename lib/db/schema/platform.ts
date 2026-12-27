@@ -79,6 +79,8 @@ export const memberships = pgTable("memberships", {
   pastDueSince: at("past_due_since"),
   /** Set while the membership comes from a free invitation instead of a Stripe subscription. */
   freePassId: uuid("free_pass_id").references(() => freePasses.id),
+  /** Set while the membership is paid through a phone's app store. */
+  store: text("store", { enum: ["app_store", "play_store"] }),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [unique("memberships_user_product_unique").on(t.userId, t.product), index("memberships_status_idx").on(t.status)]);

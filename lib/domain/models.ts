@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, ilike, inArray, isNotNull, isNull, or, sql, type SQL, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -9,6 +9,7 @@ import {
   auditLogs, brandAssociations, campaignRecords, files, modelProfiles, modelReviews, professionalRelationships, reviewScores, users,
 } from "@/lib/db/schema";
 import { authorize, type Actor } from "@/lib/permissions/check";
+import { hiddenFrom } from "./blocks";
 import { holdsRole } from "./age";
 import { audit } from "./audit";
 import { adminModelOperations } from "./admin-profiles";
@@ -112,7 +113,8 @@ const pageOffset = (filter: { page?: unknown }) => ((typeof filter.page === "num
 
 export async function searchModels(db: Db, actor: Actor, settings: Settings, filter: ModelFilter) {
   authorize(actor, "browse_models", settings);
-  const where = and(...memberConditions(actor, settings, filter));
+  const { userIds } = await hiddenFrom(db, actor);
+  const where = and(...memberConditions(actor, settings, filter), notInArray(modelProfiles.userId, userIds));
   const [rows, [total]] = await Promise.all([
     db.select(visibleColumns).from(modelProfiles).where(where).orderBy(...orderBy(filter, settings, modelReviewsVisible(settings))).limit(MODELS_PER_PAGE).offset(pageOffset(filter)),
     db.select({ n: count() }).from(modelProfiles).where(where),
@@ -162,7 +164,8 @@ export async function modelCountriesForStaff(db: Db): Promise<string[]> {
 
 export async function modelBySlug(db: Db, actor: Actor, settings: Settings, slug: string): Promise<VisibleModel | null> {
   authorize(actor, "browse_models", settings);
-  const rows = await db.select(visibleColumns).from(modelProfiles).where(and(eq(modelProfiles.slug, slug), shown)).limit(1);
+  const { userIds } = await hiddenFrom(db, actor);
+  const rows = await db.select(visibleColumns).from(modelProfiles).where(and(eq(modelProfiles.slug, slug), shown, notInArray(modelProfiles.userId, userIds))).limit(1);
   return (await attach(db, rows, settings))[0] ?? null;
 }
 

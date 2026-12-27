@@ -4,7 +4,7 @@ import { OpButton } from "@/components/form/op-button";
 import { OpForm } from "@/components/form/op-form";
 import { Badge, Notice, Panel } from "@/components/ui/primitives";
 import type { memberships } from "@/lib/db/schema";
-import { ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
+import { needsStartRequest, ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
 import type { Settings } from "@/lib/domain/settings";
 import { dateFormat } from "@/lib/i18n/format";
 import { formatPrice } from "@/lib/i18n/money";
@@ -27,6 +27,7 @@ export async function MembershipCard({
   const open = status === "none" || status === "pending" || ["cancelled", "expired", "refunded"].includes(status);
   const features = t.raw(`features.${role}`) as string[];
   const body = { product, ...(forWard ? { forUserId: forWard.userId } : {}) };
+  const payLabel = status === "none" || status === "pending" ? t("activate") : t("reactivate");
   return (
     <Panel
       title={forWard ? t("forWard", { name: forWard.name }) : labels(`product.${product}`)}
@@ -49,8 +50,17 @@ export async function MembershipCard({
                 <div>
                   <h3 className="font-semibold">{t("termsTitle")}</h3>
                   <p className="mt-1.5 text-sm text-soft">{t("terms")} <Link className="link" href="/legal/subscriptions">{t("termsLink")}</Link></p>
+                  <p className="mt-1.5 text-sm text-soft">{t("conformity")}</p>
+                  <p className="mt-1.5 text-sm text-soft">
+                    {t.rich("acceptance", {
+                      terms: (chunks) => <Link className="link" href="/legal/terms">{chunks}</Link>,
+                      privacy: (chunks) => <Link className="link" href="/legal/privacy">{chunks}</Link>,
+                    })}
+                  </p>
                 </div>
-                <OpButton action="/api/v1/billing/checkout" body={body} label={status === "none" || status === "pending" ? t("activate") : t("reactivate")} variant="primary" followUrl />
+                {needsStartRequest(product)
+                  ? <OpForm action="/api/v1/billing/checkout" extra={body} submitLabel={payLabel} followUrl fields={[{ name: "startNow", type: "checkbox", label: t("startNow"), required: true }]} />
+                  : <OpButton action="/api/v1/billing/checkout" body={body} label={payLabel} variant="primary" followUrl />}
               </>
             )
           ) : null}
@@ -62,7 +72,8 @@ export async function MembershipCard({
               </div>
             </details>
           ) : null}
-          {["active", "past_due"].includes(status) && !invited && price !== 0 && !(actor.isMinor && !forWard) ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t("manage")} followUrl /> : null}
+          {["active", "past_due"].includes(status) && !invited && !membership?.store && price !== 0 && !(actor.isMinor && !forWard) ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t("manage")} followUrl /> : null}
+          {membership?.store && ["active", "past_due"].includes(status) ? <p>{t(membership.store === "app_store" ? "appStore" : "playStore")}</p> : null}
           <p className="text-sm text-soft">{t("neutral")}</p>
         </div>
       </div>

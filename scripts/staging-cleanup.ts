@@ -7,6 +7,7 @@
  * bun run scripts/staging-cleanup.ts --apply    cancel subscriptions, delete accounts and listings
  */
 import postgres from "postgres";
+import { databaseSsl } from "../lib/db/ssl";
 import Stripe from "stripe";
 import { describeTarget } from "./load-env";
 
@@ -17,7 +18,7 @@ if (apply && !key.startsWith("sk_test_")) {
   process.exit(1);
 }
 console.log(`staging-cleanup: ${apply ? "APPLYING to" : "listing"} ${describeTarget()}`);
-const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
+const sql = postgres(process.env.DATABASE_URL!, { ...databaseSsl(process.env.DATABASE_URL!), max: 1 });
 const stripe = key ? new Stripe(key) : null;
 
 const users = await sql<{ id: string; email: string; created_at: Date; customer_id: string | null }[]>`

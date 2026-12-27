@@ -12,6 +12,7 @@ const errors = {
   role_not_allowed: "Your account type cannot do this.",
   not_configured: "This is not available for your account type yet.",
   guardian_required: "A verified parent or legal guardian has to be in place first.",
+  cannot_block_self: "You cannot block your own account or agency.",
   guardian_only: "Only the parent or legal guardian can do this.",
   staff_only: "You do not have access to this.",
   two_factor_required: "Sign in with your password and code, or with a passkey, before using administration.",
@@ -27,6 +28,7 @@ const errors = {
   too_long: "This is too long. Shorten it.",
   bad_email: "Enter an email address, such as name@example.com.",
   bad_url: "Enter a full web address, starting with https://.",
+  no_links: "Enter your name only, without a web address.",
   bad_date: "Enter a valid date.",
   date_in_future: "This date is in the future.",
   date_order: "The end date is before the start date.",
@@ -106,7 +108,7 @@ const errors = {
 
   // Billing
   price_unconfirmed: "The price for this account type is not confirmed yet, so membership cannot be activated.",
-  price_mismatch: "Checkout is paused because the price at our payment provider is not a monthly price in euros.",
+  price_mismatch: "Checkout is paused because the price at our payment provider is not a monthly price in euros with VAT included.",
   billing_unavailable: "Payments are not available right now. Try again later.",
   already_active: "This membership is already active.",
   pass_unknown: "This invitation code does not work. Check it, or ask us for a new one.",

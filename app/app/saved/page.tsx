@@ -5,6 +5,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState, PageHeader } from "@/components/ui/primitives";
 import { requireCapability } from "@/lib/auth/guards";
 import { getDb } from "@/lib/db";
+import { hiddenFrom } from "@/lib/domain/blocks";
 import { agenciesByIds, savedAgencyIds } from "@/lib/domain/agencies";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -14,7 +15,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function SavedPage() {
   const { actor, settings } = await requireCapability("save_and_compare");
   const db = getDb();
-  const [t, agencies] = await Promise.all([getTranslations("directory.saved"), agenciesByIds(db, await savedAgencyIds(db, actor.userId), settings)]);
+  const [t, agencies] = await Promise.all([getTranslations("directory.saved"), agenciesByIds(db, await savedAgencyIds(db, actor.userId), settings, await hiddenFrom(db, actor))]);
   return (
     <>
       <PageHeader title={t("title")} intro={agencies.length > 0 ? t("intro") : undefined} />

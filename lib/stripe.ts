@@ -58,14 +58,20 @@ async function currentPrice(product: Product): Promise<Stripe.Price | null> {
   return price;
 }
 
-/** Only an active monthly price in euros can be sold: that is what the pages and the terms promise. */
-const sellable = (price: Stripe.Price | null): price is Stripe.Price & { unit_amount: number } =>
-  Boolean(price?.active && price.unit_amount && price.unit_amount > 0 && price.currency === "eur" && price.recurring?.interval === "month" && price.recurring.interval_count === 1);
+/**
+ * Only an active monthly price in euros, with any VAT included, can be sold: that is what the pages and the terms promise.
+ * Consumer law (EU Directive 98/6/EC, Bulgarian Consumer Protection Act) needs the total price, VAT included.
+ * With tax at checkout on, a price marked "exclusive" would add VAT on top of the amount the pages show, so it is refused.
+ * Without tax at checkout, Stripe charges the amount as it is, which is then the total.
+ */
+const sellable = (price: Stripe.Price | null, settings: Settings): price is Stripe.Price & { unit_amount: number } =>
+  Boolean(price?.active && price.unit_amount && price.unit_amount > 0 && price.currency === "eur" && price.recurring?.interval === "month" && price.recurring.interval_count === 1)
+  && (!settings["billing.automatic_tax"] || price?.tax_behavior === "inclusive");
 
 /**
  * What a membership costs, in euro cents, read from Stripe. 0 means free after approval.
  * null means not for sale: closed in the settings, no price in Stripe, or Stripe not reachable.
- * Pages show the same amount that checkout then charges, because both read this one price.
+ * Pages show the same amount that checkout then charges, VAT included, because both read this one price.
  */
 export async function livePrice(settings: Settings, product: Product): Promise<number | null> {
   const mode = saleOf(settings, product);
@@ -73,7 +79,7 @@ export async function livePrice(settings: Settings, product: Product): Promise<n
   if (mode === "closed" || !process.env.STRIPE_SECRET_KEY) return null;
   try {
     const price = await currentPrice(product);
-    return sellable(price) ? price.unit_amount : null;
+    return sellable(price, settings) ? price.unit_amount : null;
   } catch {
     return null; // Shown as "price not confirmed". The rest of the page still works.
   }
@@ -90,7 +96,7 @@ export async function checkedPrice(product: Product, settings: Settings): Promis
   if (saleOf(settings, product) !== "stripe") throw new DomainError("price_unconfirmed");
   const price = await currentPrice(product);
   if (!price) throw new DomainError("billing_unavailable");
-  if (!sellable(price)) throw new DomainError("price_mismatch");
+  if (!sellable(price, settings)) throw new DomainError("price_mismatch");
   return price;
 }
 

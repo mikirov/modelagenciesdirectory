@@ -1,10 +1,12 @@
 import { getTranslations } from "next-intl/server";
+import { headers } from "next/headers";
 import { QueuePages } from "@/components/admin/filters";
 import { OpButton } from "@/components/form/op-button";
 import { OpForm } from "@/components/form/op-form";
 import { CopyButton } from "@/components/ui/copy-button";
 import { Badge, DataTable, EmptyState, PageHeader, Panel, type Tone } from "@/components/ui/primitives";
 import { requireStaff } from "@/lib/auth/staff";
+import { withVercelShare } from "@/lib/auth/vercel-share";
 import { getDb } from "@/lib/db";
 import {
   DEFAULT_FREE_PASS_MONTHS, FREE_PASS_LINK_DAYS, FREE_PASS_MONTHS, FREE_PASS_PAGE_SIZE, freePassList, freePassUrl, type FreePassState,
@@ -21,6 +23,7 @@ export default async function FreeAccessPage({ searchParams }: { searchParams: P
   const [t, common, format, { rows, total }] = await Promise.all([
     getTranslations("admin.freeAccess"), getTranslations("admin.common"), dateFormat(actor), freePassList(getDb(), page),
   ]);
+  const request = { headers: await headers() };
   const lengthOf = (months: number | null) => (months === null ? t("noEnd") : t("months", { months }));
   return (
     <>
@@ -55,7 +58,7 @@ export default async function FreeAccessPage({ searchParams }: { searchParams: P
             {
               key: "actions", header: t("actions"), align: "right", cell: ({ pass, state }) => (
                 <span className="inline-flex flex-wrap justify-end gap-x-4">
-                  {state === "open" ? <CopyButton value={freePassUrl(pass.code)} label={t("copy")} copiedLabel={t("copied")} failedLabel={t("copyFailed")} ariaLabel={`${t("copy")}: ${pass.recipient ?? pass.code}`} variant="tertiary" /> : null}
+                  {state === "open" ? <CopyButton value={withVercelShare(freePassUrl(pass.code), request)} label={t("copy")} copiedLabel={t("copied")} failedLabel={t("copyFailed")} ariaLabel={`${t("copy")}: ${pass.recipient ?? pass.code}`} variant="tertiary" /> : null}
                   {["open", "accepted", "active"].includes(state) ? (
                     <OpButton
                       action={`/api/v1/admin/free-passes/${pass.id}/withdraw`} label={state === "active" ? t("end") : t("withdraw")} variant="tertiary"

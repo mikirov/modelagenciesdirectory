@@ -34,7 +34,8 @@ const nextConfig: NextConfig = {
       { source: "/guardian/:path*", headers: privateHeaders },
       { source: "/agency-invite/:path*", headers: privateHeaders },
       { source: "/invited/:path*", headers: privateHeaders },
-      { source: "/api/:path*", headers: privateHeaders },
+      { source: "/api/((?!media/).*)", headers: privateHeaders },
+      { source: "/api/media/:path*", headers: privateHeaders.filter(({ key }) => key !== "Cache-Control") },
     ];
   },
 };

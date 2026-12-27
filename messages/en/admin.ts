@@ -144,6 +144,6 @@ const admin = {
     decide: "Decide", decideTitle: "Decide this dispute", outcome: "Outcome", rationale: "Rationale", rationaleHelp: "Both sides read this.", basis: "Policy basis", appealDecide: "Decide appeal", appealOutcome: "Appeal outcome", newOutcome: "New outcome for the review", evidence: "Evidence", noEvidence: "No evidence was added.", yours: "You decided the dispute, so someone else has to take the appeal.", statement: "Statement", grounds: "Grounds", review: "The review", none: "No cases are open.",
   },
   abuse: { title: "Abuse reports", intro: "Reports from members. The reporter is not shown to the person they reported.", subject: "About", category: "Problem", details: "Details", reporter: "Reported by", close: "Close report", closeTitle: "Close this report", resolution: "What was done", openSubject: "Open",
-    subjects: { agency: "Agency profile", agency_review: "Agency review", model: "Model profile", model_review: "Model review" } },
+    subjects: { agency: "Agency profile", agency_review: "Agency review", model: "Model profile", model_review: "Model review", photographer: "Photographer profile", brand: "Brand or client profile" } },
 };
 export default admin;

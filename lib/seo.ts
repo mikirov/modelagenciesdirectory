@@ -25,16 +25,18 @@ export const DEFAULT_KEYWORDS = [
 ];
 
 /** Title, description, canonical address and sharing details from one place, so they never disagree. */
-export function pageMetadata({ title, description, path, type = "website", index = true, share, updated, keywords, absoluteTitle = false }: {
+export function pageMetadata({ title, description, path, type = "website", index = true, share, updated, keywords, absoluteTitle = false, languages, locale = "en_GB" }: {
   title: string; description: string; path: string; type?: "website" | "article"; index?: boolean; share?: ShareCard; updated?: string; keywords?: string[]; absoluteTitle?: boolean;
+  /** Other language versions of the same page, for hreflang, such as { en: "/legal/terms", bg: "/legal/terms/bg" }. */
+  languages?: Record<string, string>; locale?: string;
 }): Metadata {
   const image = card(share);
   const text = shorten(description);
   return {
     title: absoluteTitle ? { absolute: title } : title, description: text, keywords: [...new Set([...(keywords ?? []), ...DEFAULT_KEYWORDS])],
-    alternates: { canonical: path },
+    alternates: { canonical: path, ...(languages ? { languages } : {}) },
     openGraph: {
-      title, description: text, url: path, siteName: "MAD. Model Agencies Directory", locale: "en_GB", images: [image],
+      title, description: text, url: path, siteName: "MAD. Model Agencies Directory", locale, images: [image],
       ...(type === "article" ? { type, ...(updated ? { publishedTime: updated, modifiedTime: updated } : {}) } : { type }),
     },
     twitter: { card: "summary_large_image", title, description: text, images: [{ url: image.url, alt: image.alt }] },

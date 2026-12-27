@@ -58,6 +58,7 @@ async function ModelProfile({ own, actor }: { own: OwnModel; actor: Actor }) {
             <p className="mb-4">{visible ? t("visible") : t("hidden")}</p>
             {visible ? <OpButton action="/api/v1/models/me/visibility" body={{ visibility: "private" }} label={t("hide")} /> : actor.isMinor ? null : <OpButton action="/api/v1/models/me/visibility" body={{ visibility: "members" }} label={t("show")} variant="primary" />}
             {actor.isMinor ? <p className="mt-3 text-sm text-soft">{t("guardianControls")}</p> : null}
+            {visible ? <PublicListing profile="model" listed={profile.publicListing} minor={actor.isMinor} label={t("visibility")} /> : null}
           </Panel>
           <Panel title={t("edit")}>
             <OpForm
@@ -123,6 +124,7 @@ async function PhotographerProfile({ profile }: { profile: OwnPhotographer }) {
               ? <OpButton action="/api/v1/photographers/me/visibility" method="PATCH" body={{ visibility: "private" }} label={t("hide")} ariaLabel={`${t("hide")}: ${t("photographerTitle")}`} />
               : <OpButton action="/api/v1/photographers/me/visibility" method="PATCH" body={{ visibility: "members" }} label={t("show")} variant="primary" ariaLabel={`${t("show")}: ${t("photographerTitle")}`} />}
           </div>
+          {visible ? <PublicListing profile="photographer" listed={profile.publicListing} label={t("photographerTitle")} /> : null}
           <OpForm
             action="/api/v1/photographers/me" method="PATCH" submitLabel={t("save")} success={t("saved")}
             fields={[
@@ -153,6 +155,7 @@ async function BrandProfile({ profile }: { profile: OwnBrand }) {
               ? <OpButton action="/api/v1/brands/me/visibility" method="PATCH" body={{ visibility: "private" }} label={t("hide")} ariaLabel={`${t("hide")}: ${t("brandTitle")}`} />
               : <OpButton action="/api/v1/brands/me/visibility" method="PATCH" body={{ visibility: "members" }} label={t("show")} variant="primary" ariaLabel={`${t("show")}: ${t("brandTitle")}`} />}
           </div>
+          {visible ? <PublicListing profile="brand" listed={profile.publicListing} label={t("brandTitle")} /> : null}
           <OpForm
             action="/api/v1/brands/me" method="PATCH" submitLabel={t("save")} success={t("saved")}
             fields={[
@@ -167,5 +170,25 @@ async function BrandProfile({ profile }: { profile: OwnBrand }) {
         </>
       )}
     </Panel>
+  );
+}
+
+/** Opt-out switch for the public directory. Shown only while the profile is visible to members. */
+async function PublicListing({ profile, listed, minor = false, label }: { profile: "model" | "photographer" | "brand"; listed: boolean; minor?: boolean; label: string }) {
+  const t = await getTranslations("profile.own");
+  return (
+    <div className="mt-6 mb-6 border-t border-line pt-5">
+      <h3 className="mb-2 font-semibold">{t("publicTitle")}</h3>
+      {minor ? <p className="text-sm text-soft">{t("publicMinor")}</p> : (
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="max-w-prose">{listed ? t("publicOn") : t("publicOff")}</p>
+          <OpButton
+            action="/api/v1/profiles/me/public-listing" body={{ profile, listed: !listed }}
+            label={listed ? t("publicHide") : t("publicShow")} ariaLabel={`${listed ? t("publicHide") : t("publicShow")}: ${label}`}
+            variant={listed ? "secondary" : "primary"}
+          />
+        </div>
+      )}
+    </div>
   );
 }

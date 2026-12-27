@@ -3,20 +3,24 @@ import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { APIError, createAuthMiddleware, freshSessionMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { twoFactor } from "better-auth/plugins";
+import { bearer, twoFactor } from "better-auth/plugins";
 import { passkey } from "@better-auth/passkey";
-import { and, desc, eq, isNull, ne } from "drizzle-orm";
+import { and, eq, isNull, ne } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
 import { audit } from "@/lib/domain/audit";
+import { acceptPolicies } from "@/lib/domain/consents";
 import { requireEnv, siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
+import { isBreachedPassword } from "./breached";
 import { LAST_PASSKEY_ERROR, removingLastPasskeyNeedsTotp } from "./passkey";
 import { createsStrongSession, sessionAllowed, socialConfig } from "./social";
 import { withVercelShare } from "./vercel-share";
 
 /** We only need to know who someone is, so nothing that opens their Google or Apple account is kept. */
 const withoutTokens = async () => ({ data: { accessToken: null, refreshToken: null, idToken: null, accessTokenExpiresAt: null, refreshTokenExpiresAt: null } });
+
+const NEW_PASSWORD_PATHS = ["/reset-password", "/change-password"];
 
 function passkeyPlugin() {
   const plugin = passkey({ rpName: "MAD.", rpID: new URL(siteUrl()).hostname, registration: { requireSession: true } });
@@ -92,6 +96,13 @@ function createAuth() {
         if (creates && ctx.body?.acceptTerms !== true) {
           throw new APIError("BAD_REQUEST", { code: "TERMS_REQUIRED", message: "Terms must be accepted" });
         }
+        if (ctx.path === "/sign-up/email" && ctx.body?.website) {
+          throw new APIError("BAD_REQUEST", { code: "SIGN_UP_REFUSED", message: "Sign-up refused" });
+        }
+        const chosen = ctx.path === "/sign-up/email" ? ctx.body?.password : NEW_PASSWORD_PATHS.includes(ctx.path) ? ctx.body?.newPassword : undefined;
+        if (typeof chosen === "string" && await isBreachedPassword(chosen)) {
+          throw new APIError("BAD_REQUEST", { code: "PASSWORD_COMPROMISED", message: "This password has appeared in a data breach" });
+        }
         if (ctx.path === "/passkey/delete-passkey") {
           const session = await getSessionFromCtx(ctx);
           const id = ctx.body?.id;
@@ -100,18 +111,19 @@ function createAuth() {
           }
         }
       }),
+      // Entering the code again on a running session does not start a new one, so the time of the second step is renewed here.
+      after: createAuthMiddleware(async (ctx) => {
+        if (!ctx.path.startsWith("/two-factor/verify-") || ctx.context.returned instanceof APIError) return;
+        const current = await getSessionFromCtx(ctx);
+        if (current) await db.update(schema.sessions).set({ secondFactorVerifiedAt: new Date() }).where(eq(schema.sessions.id, current.session.id));
+      }),
     },
     databaseHooks: {
       account: { create: { before: withoutTokens }, update: { before: withoutTokens } },
       user: {
         create: {
           after: async (user) => {
-            for (const slug of ["terms", "privacy"]) {
-              const [policy] = await db.select({ version: schema.policyVersions.version }).from(schema.policyVersions)
-                .where(and(eq(schema.policyVersions.slug, slug), eq(schema.policyVersions.status, "published")))
-                .orderBy(desc(schema.policyVersions.version)).limit(1);
-              await db.insert(schema.consentRecords).values({ userId: user.id, policySlug: slug, policyVersion: policy?.version ?? 0, granted: true });
-            }
+            await acceptPolicies(db, user.id);
             await audit(db, { actorId: user.id, action: "account.create", entityType: "user", entityId: user.id });
           },
         },
@@ -153,7 +165,7 @@ function createAuth() {
       useSecureCookies: siteUrl().startsWith("https://"),
     },
     // Remembering a device would let staff skip the second step, so it lasts one second.
-    plugins: [twoFactor({ issuer: "MAD.", trustDeviceMaxAge: 1 }), passkeyPlugin(), nextCookies()],
+    plugins: [twoFactor({ issuer: "MAD.", trustDeviceMaxAge: 1 }), passkeyPlugin(), bearer({ requireSignature: true }), nextCookies()],
   });
 }
 

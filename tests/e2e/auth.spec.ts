@@ -33,7 +33,7 @@ test("an unconfirmed address cannot sign in, and a wrong password says so", asyn
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Accept the terms and the privacy notice")).toBeVisible();
-  await page.getByLabel(/I have read and accept/).check();
+  await page.getByLabel(/I accept the terms of use/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
   await signIn(page, email);
@@ -105,7 +105,7 @@ test("the combined auth page defaults to sign-in and switches modes with the sam
   await expect(page.getByRole("heading", { level: 1, name: "Create your account" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in with a passkey" })).toHaveCount(0);
   await expect(page.getByLabel("Full name")).toBeVisible();
-  await expect(page.getByLabel(/I have read and accept/)).toBeVisible();
+  await expect(page.getByLabel(/I accept the terms of use/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Create account" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
     "href",
@@ -162,7 +162,7 @@ test("signing up through the combined page lands on the chosen role form", async
   await page.getByLabel("Full name").fill("Synthetic Photographer");
   await page.getByLabel("Email address").fill(email);
   await page.getByLabel("Password").fill(PASSWORD);
-  await page.getByLabel(/I have read and accept/).check();
+  await page.getByLabel(/I accept the terms of use/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page.getByText("Check your inbox")).toBeVisible();
   await page.goto(await mailLink(email, /Confirm your email/));

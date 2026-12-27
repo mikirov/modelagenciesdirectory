@@ -1,6 +1,7 @@
 import type { PolicySlug } from "@/lib/domain/constants";
 import type { Settings } from "@/lib/domain/settings";
 import { entity, entityAddress } from "@/lib/entity";
+import { withdrawalForm } from "./withdrawal-form";
 
 /**
  * Working drafts that describe how the software behaves today. A lawyer has to
@@ -22,7 +23,9 @@ These terms are the agreement between you and MAD. about using this site. They a
 
 MAD. Model Agencies Directory (“MAD.”, “we”) is operated by ${entity.legalName} (“${entity.registeredName}”), company number (UIC) ${entity.uic}, registered at ${entityAddress}. MAD. was founded by VÈLISHE Model Management, a modelling agency. VÈLISHE and its partners are listed, reviewed and moderated by the same rules as everyone else, and their profiles carry a visible notice.
 
-You can reach us at {contact}. This is also the contact point for authorities and for anyone who wants to report illegal content. You can write in English.
+You can reach us at {contact} or by phone at ${entity.phone}. This is also the contact point for authorities and for anyone who wants to report illegal content. You can write in English or Bulgarian. ${entity.vatNumber ? `Our VAT number is ${entity.vatNumber}. ` : ""}The company is entered in the Commercial Register of the Registry Agency of Bulgaria. Consumer protection in Bulgaria is supervised by the Commission for Consumer Protection, and data protection by the Commission for Personal Data Protection.
+
+These terms, the subscription terms and the privacy notice are also available in [Bulgarian](/legal/terms/bg). Both language versions have the same content.
 
 ## What MAD. is, and what it is not
 
@@ -84,7 +87,7 @@ Agencies are listed by name, unless you choose another order: place, reputation 
 
 ## Membership and payment
 
-Some features need a paid membership. Prices are shown in euros and do not include VAT. Any VAT that applies is shown before you confirm, together with the total you will pay at that point. Renewal, cancellation and the right of withdrawal are explained in the subscription terms. Replying to a review, opening a dispute, appealing and claiming a listing are always free.
+Some features need a paid membership. Prices are shown in euros and include VAT where it applies, so the price you see is the total you pay. Renewal, cancellation and the right of withdrawal are explained in the subscription terms. Replying to a review, opening a dispute, appealing and claiming a listing are always free.
 
 ## When a paid membership ends
 
@@ -94,7 +97,7 @@ A cancelled membership runs to the end of the month you have paid for. After tha
 
 You can close your account at any time, under Settings, Privacy. A running membership has to end first, and open disputes have to be decided.
 
-We may limit or suspend an account that breaks these terms. We choose the mildest step that works, and consider how serious the breach is and whether it happened before. We give notice first unless waiting could cause harm or the law does not allow it. Memberships are non-refundable, and if we close an account without a breach on your side we do not refund unused paid time except where the law requires it.
+We may limit or suspend an account that breaks these terms. We choose the mildest step that works, and consider how serious the breach is and whether it happened before. We give notice first unless waiting could cause harm or the law does not allow it. If we close your account without a breach on your side, we refund the paid time that you have not used, in proportion to the days left. Otherwise memberships are non-refundable, except where the law requires a refund.
 
 ## What we are responsible for
 
@@ -102,7 +105,7 @@ We check applications, relationships and reviews with care. We cannot promise th
 
 We try to keep the site available, but it can be interrupted for maintenance or by faults outside our control.
 
-Nothing in these terms limits liability that cannot be limited by law, such as for intent, gross negligence, or injury to life, body or health, and nothing takes away your rights as a consumer. Any further limit on our responsibility is set only where the law allows it and is reviewed by counsel before publication.
+Nothing in these terms limits liability that cannot be limited by law, such as for intent, gross negligence, or injury to life, body or health, and nothing takes away your rights as a consumer. Any further limit on our responsibility is set only where the law allows it.
 
 ## Changes to these terms
 
@@ -111,6 +114,8 @@ We may change these terms when the service, the law or a security need changes. 
 ## Law and disputes
 
 These terms are governed by Bulgarian law. The courts of the place where the controller is registered have jurisdiction, unless the law requires another court. If you are a consumer, you keep the protection of the mandatory rules of the country where you live, and you can bring a case there. For a data protection question, you can also complain to the Commission for Personal Data Protection (CPDP). Please write to {contact} first. Most problems can be solved faster that way.
+
+If you are a consumer, you can also complain to the Commission for Consumer Protection (Комисия за защита на потребителите, KZP), 4A Slaveykov Square, 1000 Sofia, www.kzp.bg, phone 0700 111 22. Its General Conciliation Commission settles consumer disputes out of court and free of charge (alternative dispute resolution). You can ask it at adr.kzp.bg, and we will take part. If you live in another EU country, the European Consumer Centre in your country can help you.
 `,
 
   privacy: `
@@ -123,6 +128,7 @@ This notice explains which personal data MAD. uses, why, who can see it and what
 - Published reviews show the writer’s account type, not their name.
 - There is no advertising, no tracking across sites and no sale of data.
 - You can download your data, correct it or ask for deletion in your account.
+- If your profile is visible to members, your professional name, photo and country are also shown in the public directory. You can hide them there at any time in My profile. Members under 18 are never shown publicly.
 
 ## Who is responsible
 
@@ -139,12 +145,17 @@ ${entity.legalName} (“${entity.registeredName}”), company number (UIC) ${ent
 | Bookings, invoices, payments and deductions that you enter | Your private records, and their verification if you submit them | Contract |
 | Verified reports, without names, in groups | Industry statistics in which nobody can be recognised | Legitimate interests in transparency in the industry |
 | Membership, payment status and Stripe customer number | Giving access to paid features, accounting | Contract; legal obligation for accounting records |
+| If you buy a membership in our phone app: the store, the product, Apple’s or Google’s purchase number, the status and end date, and a random number that links the purchase to your account | Giving access to paid features, accounting | Contract; legal obligation for accounting records |
+| The first five characters of the SHA-1 hash of a new password | Checking whether the password is in a known data leak. We do not store this hash | Legitimate interests in secure accounts |
+| Accounts that you block, and when | Hiding your profiles from each other for signed-in members, and stopping either of you from adding work with the other | Contract; legitimate interests in the safety of members |
+| If you register your phone for notifications in our phone app: the type of phone and its notification token | Being able to send notifications to that phone. We do not send any to phones at present | Contract |
 | Agencies that you save or open | Your shortlist and recent list, and a view count for the agency, shown only from 5 viewers on | Contract; legitimate interests |
 | IP address, browser type, sign-in times, attempts, and a log of important actions | Security, preventing misuse, proving decisions | Legitimate interests in a secure service; legal obligation |
 | Messages to support and reports about content | Answering you and acting on reports | Contract; legitimate interests; legal obligation |
+| Professional name, profile photo and country of an adult model, photographer or brand profile that is visible to members | Showing the member in the public directory, which anyone can see without signing in and search engines can index | Legitimate interests in a useful public directory of the industry. You can object by choosing Hide me from the public directory in My profile |
 | Page views, page speed, referring page, device type and approximate location, measured by Vercel without cookies | Understanding which pages are used and keeping the site fast | Legitimate interests |
 
-You have to give your name, email address, and the application and verification information needed for the role you apply for, because we cannot open or run an account without it. Other answers are your choice.
+You have to give your name, email address, and the application and verification information needed for the role you apply for, because we cannot open or run an account without it. Other answers are your choice. The rows about our phone app apply only if you use it.
 
 ## Lawful bases
 
@@ -152,14 +163,14 @@ We rely on four lawful bases under Article 6 of the GDPR:
 
 - Contract. We process what is needed to open and run your account, provide the features you ask for, and handle your membership.
 - Legal obligation. We keep accounting records, respond to lawful requests from authorities and courts, and meet child protection and consumer law duties.
-- Legitimate interests. We protect the site and its members, verify that applications and working relationships are genuine, publish a trustworthy directory and produce statistics that cannot identify anyone. We have weighed these interests against your rights, and you can object at any time.
+- Legitimate interests. We protect the site and its members, check new passwords against known data leaks, verify that applications and working relationships are genuine, publish a trustworthy directory, list adult members who are visible to members by name, photo and country in the public directory, and produce statistics that cannot identify anyone. We have weighed these interests against your rights, and you can object at any time.
 - Consent. We rely on consent where you or your guardian choose an optional feature, such as making a model profile visible or allowing a young member to use member features. You can withdraw consent at any time; what was done before stays lawful.
 
 Where we rely on legitimate interests, the internal processing record holds the full assessment. We do not use your data for advertising or sell it.
 
 ## Special categories of data
 
-Reviews must not contain health, ethnicity, beliefs, sexuality, private life or similar material, and our rules forbid it. Automatic filters refuse contact details and comments on a model’s appearance before a person sees them; other signals are marked for a human moderator. Some identity documents, evidence, abuse reports, disputes or free text may nevertheless reveal special categories of data. When that happens, we use it only to verify an application or relationship, moderate content, decide a dispute or appeal, or defend a legal claim. We rely on Article 9(2)(f) for disputes, appeals and legal claims, and on your explicit consent under Article 9(2)(a) where you deliberately provide sensitive information for an optional purpose. Our processing record has the full mapping, and counsel confirms it before publication. We do not use special-category data for profiling or advertising.
+Reviews must not contain health, ethnicity, beliefs, sexuality, private life or similar material, and our rules forbid it. Automatic filters refuse contact details and comments on a model’s appearance before a person sees them; other signals are marked for a human moderator. Some identity documents, evidence, abuse reports, disputes or free text may nevertheless reveal special categories of data. When that happens, we use it only to verify an application or relationship, moderate content, decide a dispute or appeal, or defend a legal claim. We rely on Article 9(2)(f) for disputes, appeals and legal claims. Our processing record has the full mapping. We do not use special-category data for profiling or advertising.
 
 ## Where the data comes from
 
@@ -168,6 +179,7 @@ Most of it comes from you. Some comes from others:
 - Another member may name you or your company in a review, a relationship or a document.
 - A young model names a parent or guardian, whom we then invite by email.
 - We may list an agency from public sources, such as its website or a company register.
+- If you buy a membership in our phone app, Apple or Google tell us which product it is, its status and when it ends.
 - If you sign in with Google or Apple, they confirm your name and email address. We keep nothing that opens your account there, and we do not store your picture.
 
 ## Google sign-in
@@ -192,10 +204,12 @@ If we change how we use Google user data, we notify users before the change take
 | Agency listing, published scores | Yes | Yes | Yes | Yes |
 | Text of published reviews | Yes | Yes, with an active membership and subject to the visibility setting | {publicReviews} | Yes |
 | Who wrote a review | Yes | Account type only | Account type only | Yes |
-| Model profile | Yes | If you make it visible | No | Yes |
+| Model, photographer or brand profile | Yes | If you make it visible | Name, photo and country only, if the profile is visible, you are 18 or over and you have not hidden it from the public directory | Yes |
 | Evidence and identity documents | Yes | No | No | Only those who decide on the case |
 | Financial reports | Yes | No | No | Only those who verify them |
 | Date of birth, legal name, guardian | Yes | No | No | Only those who need it |
+
+Your list of blocked accounts is shown to you and, if you are under 18, to your guardian. We do not tell the account that you blocked.
 
 Evidence and identity documents are never shown to the other side in a review, relationship, dispute or appeal. An agency may still guess who wrote a review from what it describes. Keep that in mind when you write.
 
@@ -204,11 +218,13 @@ Evidence and identity documents are never shown to the other side in a review, r
 We use a few service providers. We require them to use data only on our instructions and for the service we ask them to provide.
 
 | Provider | Task | Where |
-| Vercel | Runs the website, delivers pages, and measures page views and page speed in aggregate without cookies | Frankfurt, Germany, with a worldwide network that delivers pages |
-| Railway | Database and encrypted files | Amsterdam, Netherlands |
+| Vercel | Runs the website, delivers pages, keeps technical logs of requests and errors, and measures page views and page speed in aggregate without cookies | Frankfurt, Germany, with a worldwide network that delivers pages |
+| Railway | Database, encrypted files and encrypted backups | Amsterdam, Netherlands |
 | Stripe | Payments. Card details go straight to Stripe and never reach us | EU and other countries |
-| Our email delivery provider | Sends account emails | EU and other countries |
+| Our email delivery provider | Sends account emails, and alerts about faults to our team | EU and other countries |
 | Google, Apple | Sign-in, only if you choose it. They decide themselves how they use your data | Worldwide |
+| Apple App Store, Google Play | Sell the membership, take the payment and handle refunds, only if you buy in our phone app. We ask them about the purchase by its number. They decide themselves how they use your data, and we do not receive your card details | Worldwide |
+| Have I Been Pwned | Checks new passwords against known data leaks. It receives only the first five characters of the password’s SHA-1 hash, from our server, without your name, email address or IP address | Worldwide |
 
 We also give data to authorities or courts when the law obliges us, and to protect someone from serious harm.
 
@@ -224,17 +240,23 @@ Some providers are in the United States or use a worldwide network, so access fr
 | Invitations to guardians | 7 days, and only as long as needed for the purposes described and for any period the law requires |
 | Counters that stop too many attempts | One day, and only as long as needed for the purposes described and for any period the law requires |
 | Account, profile and contact details | Until you ask for deletion, and only as long as needed for the purposes described and for any period the law requires |
-| Identity, business and professional-proof documents | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
-| Applications that were refused or withdrawn | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
-| Relationship and review evidence | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
+| Identity, business and professional-proof documents | 12 months after the decision or the closing of the account, then deleted at the next manual review |
+| Applications that were refused or withdrawn | 12 months after the decision or withdrawal, then deleted at the next manual review |
+| Relationship and review evidence | 12 months after the review decision, the end of the relationship or the end of the case, then deleted at the next manual review |
 | Published reviews and their history | As long as the listing exists, without your name after your account is deleted, and only as long as needed for the purposes described and for any period the law requires |
-| Financial reports and invoices | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
-| Audit log and file access log | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
-| Support cases and notifications | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
-| Data requests | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
-| Backups | The period in our retention schedule, and only as long as needed for the purposes described and for any period the law requires |
+| Submitted financial reports, invoices, payment records and withdrawal requests | 10 years, then deleted at the next manual review |
+| Audit log | As long as we need it to show how decisions were made and to protect the service. Its entries cannot be changed or deleted one by one |
+| File access log | 24 months, then deleted at the next manual review |
+| Support cases | 24 months after the case is closed, then deleted at the next manual review |
+| Notifications | 12 months, then deleted at the next manual review |
+| Data requests | 24 months after the request is closed, then deleted at the next manual review |
+| Membership status | As long as the membership and your account exist |
+| Purchases in our phone app | 10 years, then deleted at the next manual review |
+| Accounts that you block | Until you lift the block, or you or the person you blocked has the account deleted, and only as long as needed for the purposes described and for any period the law requires |
+| Notification token of your phone | Until you sign out on that phone, the app removes it or your account is deleted, and only as long as needed for the purposes described and for any period the law requires |
+| Encrypted backups of the database | 30 days, then deleted when the next nightly backup is made. Data that we have deleted can stay in these copies until then |
 
-The exact period for each row is set in our retention schedule and applied once counsel confirms it. We keep records that the law requires even after an account is deleted, as explained in the data requests policy.
+Where the table says manual review, a person deletes the data. It does not happen automatically, so the data can stay until that review. We keep something longer only while a case or a legal claim needs it, or where the law requires it. We keep records that the law requires even after an account is deleted, as explained in the data requests policy.
 
 ## How we protect it
 
@@ -243,6 +265,9 @@ The exact period for each row is set in our retention schedule and applied once 
 - Staff see only the area they work in, and have to sign in with a second factor.
 - Access follows a server-side permission matrix, and important decisions are written to a log that nobody can change.
 - Sign-in, registration, password resets and codes are rate-limited.
+- A new password that is found in a known data leak is refused.
+- When something fails on the site, our team gets an email that names the part of the site and the kind of fault. It contains no personal data. Technical logs at our hosting provider can contain the address of the page and details of the error.
+- The database is backed up every night. The backups are encrypted. Uploaded files are not part of them.
 
 No system is perfectly safe. If a breach is likely to put you at high risk, we tell you without undue delay, and we tell the authority where the law requires it.
 
@@ -341,7 +366,7 @@ Checkout opens only after we have approved your application. Applying is free, a
 
 ## Price and VAT
 
-Prices are shown in euros and do not include VAT. Any VAT that applies is shown before you confirm, together with the total you will pay at that point. There are no hidden fees.
+Prices are shown in euros and include VAT where it applies. The price you see is the total you pay each month, and checkout shows the same total before you confirm. There are no hidden fees.
 
 ## How the agreement is made
 
@@ -363,19 +388,24 @@ When a cancelled membership reaches the end of the paid month, member-only featu
 
 ## Your right of withdrawal
 
-If you are a consumer in the European Union, you can withdraw from the agreement within 14 days of subscribing, without giving a reason. Send us a clear statement before the 14 days are over, for example by writing to {contact}. You may use this text:
+If you are a consumer in the European Union, you can withdraw from the agreement within 14 days of subscribing, without giving a reason.
 
-“I withdraw from my agreement for a MAD. membership. Subscribed on: … Name: … Email address of the account: … Date: …”
+To withdraw, use [Withdraw from contract here](/withdraw). It is linked at the bottom of every page and under Membership, and works without signing in. Enter your name and the email address of the account, then choose Confirm withdrawal here. We send you a confirmation by email at once, with your statement and the date and time we received it.
 
-We confirm that we have received it by email and pay back what you paid, with the same payment method, within 14 days. If the service started at once at your request, we may keep a share for the days until you withdrew, where the law allows it.
+You can also send us a clear statement in another way before the 14 days are over, for example by writing to {contact}. You may use the model withdrawal form, but you do not have to. Complete and return it only if you wish to withdraw from the contract:
+
+${withdrawalForm("{contact}").map((line) => `- ${line}`).join("\n")}
+
+We confirm that we have received it and pay back what you paid, with the same payment method, within 14 days. If the service started at once at your request, we may keep a share for the days until you withdrew, where the law allows it.
 
 Members who subscribe for their trade or profession, such as agencies, do not have this right by law.
 
 ## Refunds
 
-MAD. memberships are a non-refundable service. A month that has started is not refunded, and no credit or partial refund is given for time not used. We refund only:
+MAD. memberships are a non-refundable service. A month that has started is not refunded, and no credit or partial refund is given for time not used, except as listed here. We refund only:
 
 - a payment taken by mistake or twice
+- the unused days of the paid month, in proportion, if we close your account without a breach on your side
 - any amount that the law requires us to refund
 
 Ask under Help within a reasonable time. Where a refund is due, we pay it with the same payment method. A full refund ends the membership at once. Your statutory rights, including the right of withdrawal described above and rights for faulty digital services, stay as they are.
@@ -394,7 +424,7 @@ Only the verified parent or guardian can subscribe for a young member, and the a
 
 ## Problems
 
-Write to {contact} first. If we cannot agree, the terms of use explain your further options. For a data protection question, you can complain to the Commission for Personal Data Protection (CPDP).
+Write to {contact} first. If we cannot agree, you can complain to the Commission for Consumer Protection (KZP), www.kzp.bg, or ask its General Conciliation Commission to settle the dispute out of court, free of charge, at adr.kzp.bg. The terms of use explain your other options. For a data protection question, you can complain to the Commission for Personal Data Protection (CPDP).
 `,
 
   reviews: `
@@ -639,13 +669,15 @@ Some records stay, without your name:
 - proof of consents, accepted policies and the log of decisions
 - invoices and accounting records, for as long as the law asks
 
-These records are kept only as long as needed for the purposes described and for any period the law requires. The exact periods are in our retention schedule, and the privacy notice explains them.
+These records are kept only as long as needed for the purposes described and for any period the law requires. The privacy notice lists the periods.
 
 If someone else wrote about you, we cannot change their words, but you can dispute the review, and we remove what breaks our rules.
 
 ## If you want removal from the directory
 
 Agencies are listed as businesses. If a listing is wrong, or the agency has closed, tell us and we correct or remove it. If you are a sole trader and the listing shows personal data, you can object to it, and we look at your reasons.
+
+Models, photographers and brands remove themselves from the public directory in My profile with Hide me from the public directory. It takes effect at once. Signed-in members can still see the profile while it is visible to members. To leave the member directory too, choose Hide my profile. Search engines can take some days to drop a page they already found.
 
 ## If you are not satisfied
 

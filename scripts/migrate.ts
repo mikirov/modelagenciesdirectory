@@ -2,6 +2,7 @@
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
 import postgres from "postgres";
+import { databaseSsl } from "../lib/db/ssl";
 import { describeTarget } from "./load-env";
 
 const url = process.env.DATABASE_URL;
@@ -13,7 +14,7 @@ if (!url) {
   process.exit(process.env.VERCEL ? 0 : 1);
 }
 
-const sql = postgres(url, { max: 1, connect_timeout: 20, onnotice: () => {} });
+const sql = postgres(url, { ...databaseSsl(url), max: 1, connect_timeout: 20, onnotice: () => {} });
 try {
   // One deployment at a time: two parallel builds must not race.
   await sql`select pg_advisory_lock(727301)`;

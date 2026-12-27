@@ -4,7 +4,7 @@ const admin = {
     label: "Administration", home: "Overview", queues: "Queues", records: "Records", platform: "Platform", back: "Back to my account",
     applications: "Applications", verification: "Guardian checks", claims: "Claims", relationships: "Relationships", reviews: "Review moderation",
     cases: "Disputes and appeals", reports: "Financial reports", abuse: "Abuse reports", support: "Support", privacy: "Data requests",
-    agencies: "Agencies", models: "Models", photographers: "Photographers", brands: "Brands", users: "People", billing: "Billing", audit: "Audit log", policies: "Policies", settings: "Settings",
+    agencies: "Agencies", models: "Models", photographers: "Photographers", brands: "Brands", users: "People", billing: "Billing", "free-access": "Free access", audit: "Audit log", policies: "Policies", settings: "Settings",
   },
   common: {
     search: "Search", searchHelp: "Name or email", filter: "Apply", status: "Status", role: "Account type", all: "All", submitted: "Submitted", applicant: "Applicant",
@@ -91,7 +91,19 @@ const admin = {
     visibility: "Visibility", account: "Account", claimable: "Claimable", created: "Created", suspended: "Suspended", active: "Active",
     visible: "Visible", hidden: "Hidden",
   },
+  freeAccess: {
+    title: "Free access", intro: "Invite someone to complete their registration without paying. You send them the link; their membership starts by itself once their application is approved.",
+    new: "New invitation", newIntro: "Each link works for one person and has to be accepted within {days} days. The application is still reviewed as usual.",
+    recipient: "Who is it for?", recipientHelp: "They see this name on the invitation.",
+    length: "Free for", lengthHelp: "Counted from the day the membership starts.", months: "{months, plural, one {# month} other {# months}}", noEnd: "No end date",
+    create: "Create link", created: "The link is ready. Copy it from the top of the list below.",
+    none: "No invitations yet", noneBody: "Create the first one above.", for: "For", anyone: "Anyone with the link", member: "Accepted by", until: "Until {date}",
+    actions: "Actions", copy: "Copy link", copied: "Copied", copyFailed: "Could not copy", withdraw: "Withdraw", withdrawTitle: "Withdraw this invitation?", withdrawBody: "The link stops working. Someone who already accepted it has to pay after approval, like everyone else.",
+    end: "End free access", endTitle: "End this free membership now?", endBody: "The member loses access straight away and is told that the membership has ended. They can subscribe to continue.",
+    states: { open: "Not used yet", expired: "Link expired", accepted: "Accepted, waiting for approval", active: "In use", ended: "Ended", withdrawn: "Withdrawn" },
+  },
   billing: {
+    free: "Free access",
     title: "Billing", intro: "Memberships as the payment provider reports them. This area has no access to reviews or moderation.", product: "Membership", period: "Period ends", sync: "Refresh", cancel: "Cancel at period end",
     cancelTitle: "Cancel at the end of the paid period?", cancelBody: "The member keeps access until then.", refund: "Refund and end", refundTitle: "Refund the latest payment in full?", refundBody: "The money goes back to the original card and access ends now. This cannot be undone.",
     ending: "Cancelled, still running", member: "Member",

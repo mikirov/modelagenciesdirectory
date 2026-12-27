@@ -4,7 +4,7 @@ import { and, eq, gt, inArray, isNull, like, ne, notExists, or, sql } from "driz
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
   accounts, agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandClientProfiles, campaignRecords,
-  dataRequests, files, financialReportItems, financialReports, financialReportVersions, guardianApprovals, guardianRelationships, memberships, modelPrivate, modelProfiles, modelReviews,
+  dataRequests, files, freePasses, financialReportItems, financialReports, financialReportVersions, guardianApprovals, guardianRelationships, memberships, modelPrivate, modelProfiles, modelReviews,
   notifications, passkeys, photographerProfiles, photographerReviews, brandReviews, professionalRelationships, reviewAppeals, reviewDisputes, reviewResponses, savedAgencies, sessions, staffRoles, subscriptionRecords, supportCases, twoFactors,
   userRoles, users, verificationDocuments, verificationRecords, verifications,
 } from "@/lib/db/schema";
@@ -78,7 +78,7 @@ export async function erasureBlockers(db: Db, userId: string): Promise<ErrorCode
   const [running] = await db.select({ id: memberships.id }).from(memberships).leftJoin(subscriptionRecords, eq(subscriptionRecords.membershipId, memberships.id)).where(and(
     eq(memberships.userId, userId),
     or(
-      inArray(memberships.status, ["active", "past_due"]),
+      and(inArray(memberships.status, ["active", "past_due"]), isNull(memberships.freePassId)),
       and(eq(memberships.status, "pending"), gt(memberships.updatedAt, new Date(Date.now() - DAY))),
       inArray(subscriptionRecords.stripeStatus, ["active", "trialing", "past_due", "unpaid", "paused"]),
     ),
@@ -181,6 +181,7 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
     const mine = await tx.update(applications).set({ answers: {}, dateOfBirth: null, profileImageFileId: null, decisionReason: null, updatedAt: now }).where(eq(applications.userId, userId)).returning({ id: applications.id });
     if (mine.length) await tx.update(applicationEvents).set({ message: null, internalNote: null }).where(inArray(applicationEvents.applicationId, mine.map((item) => item.id)));
     await tx.update(verificationRecords).set({ reason: null }).where(eq(verificationRecords.userId, userId));
+    await tx.update(freePasses).set({ recipient: null }).where(eq(freePasses.claimedBy, userId));
 
     // As a young member: the guardian's details are no longer needed. As a guardian of someone now grown up: neither are these.
     await tx.update(guardianApprovals).set({ note: null }).where(inArray(guardianApprovals.guardianRelationshipId, sql`(select id from guardian_relationships where minor_user_id = ${userId} or guardian_user_id = ${userId})`));

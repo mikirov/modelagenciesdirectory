@@ -3,6 +3,7 @@ const notifications = {
   application_received: "We received your membership application.",
   application_info_requested: "We need more information to continue with your application.",
   application_approved: "Your application is approved. Activate your membership to continue.",
+  application_approved_free: "Your application is approved and your free membership has started.",
   application_rejected: "A decision has been made on your application.",
   guardian_consented: "Your parent or guardian has given consent. Your application is now with us for review.",
   guardian_declined: "Your parent or guardian did not give consent.",

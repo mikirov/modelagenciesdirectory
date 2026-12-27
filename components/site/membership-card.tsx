@@ -1,6 +1,7 @@
 import { getTranslations } from "next-intl/server";
 import Link from "next/link";
 import { OpButton } from "@/components/form/op-button";
+import { OpForm } from "@/components/form/op-form";
 import { Badge, Notice, Panel } from "@/components/ui/primitives";
 import type { memberships } from "@/lib/db/schema";
 import { ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
@@ -22,6 +23,7 @@ export async function MembershipCard({
   const [t, labels, format, price] = await Promise.all([getTranslations("membership"), getTranslations("labels"), dateFormat(actor), livePrice(settings, product)]);
   const status = price === 0 ? "active" : (membership?.status ?? "none");
   const confirming = returned === "done" && (status === "pending" || status === "none");
+  const invited = price !== 0 && status === "active" && Boolean(membership?.freePassId);
   const open = status === "none" || status === "pending" || ["cancelled", "expired", "refunded"].includes(status);
   const features = t.raw(`features.${role}`) as string[];
   const body = { product, ...(forWard ? { forUserId: forWard.userId } : {}) };
@@ -32,14 +34,15 @@ export async function MembershipCard({
     >
       <div className="grid gap-x-14 gap-y-8 md:grid-cols-[1fr_1.2fr]">
         <div>
-          <p className="figures heading text-[1.75rem]">{price === null ? "" : price === 0 ? t("free") : t("price", { price: formatPrice(price) })}</p>
+          <p className="figures heading text-[1.75rem]">{invited ? t("freeInvited") : price === null ? "" : price === 0 ? t("free") : t("price", { price: formatPrice(price) })}</p>
           <p className="mt-5 font-semibold">{t("includes")}</p>
           <ul className="mt-2 space-y-1.5">{features.map((feature) => <li key={feature} className="border-l-2 border-gold pl-3">{feature}</li>)}</ul>
         </div>
         <div className="space-y-5">
           {confirming ? <Notice role="status">{t("confirming")}</Notice> : returned === "cancelled" && open ? <Notice>{t("cancelledCheckout")}</Notice> : null}
           {status === "past_due" ? <Notice tone="negative">{t("pastDue")}</Notice> : null}
-          {membership?.currentPeriodEnd && ["active", "past_due"].includes(status) ? <p className="figures">{membership.cancelAtPeriodEnd ? t("ends", { date: format.date(membership.currentPeriodEnd) }) : t("renews", { date: format.date(membership.currentPeriodEnd) })}</p> : null}
+          {invited ? <p>{membership?.currentPeriodEnd ? t("freeUntil", { date: format.date(membership.currentPeriodEnd) }) : t("freeNoEnd")}</p> : null}
+          {!invited && membership?.currentPeriodEnd && ["active", "past_due"].includes(status) ? <p className="figures">{membership.cancelAtPeriodEnd ? t("ends", { date: format.date(membership.currentPeriodEnd) }) : t("renews", { date: format.date(membership.currentPeriodEnd) })}</p> : null}
           {price && open && !confirming ? (
             actor.isMinor && !forWard ? <Notice>{t("guardianPays")}</Notice> : (
               <>
@@ -51,7 +54,15 @@ export async function MembershipCard({
               </>
             )
           ) : null}
-          {["active", "past_due"].includes(status) && price !== 0 && !(actor.isMinor && !forWard) ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t("manage")} followUrl /> : null}
+          {open && !confirming && !forWard ? (
+            <details>
+              <summary className="link inline-flex min-h-11 cursor-pointer items-center">{t("haveCode")}</summary>
+              <div className="mt-3">
+                <OpForm action="/api/v1/free-passes/claim" submitLabel={t("useCode")} submitVariant="secondary" followUrl fields={[{ name: "code", label: t("code"), help: t("codeHelp"), required: true, maxLength: 300, autoComplete: "off" }]} />
+              </div>
+            </details>
+          ) : null}
+          {["active", "past_due"].includes(status) && !invited && price !== 0 && !(actor.isMinor && !forWard) ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t("manage")} followUrl /> : null}
           <p className="text-sm text-soft">{t("neutral")}</p>
         </div>
       </div>

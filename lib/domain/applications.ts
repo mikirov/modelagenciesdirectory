@@ -17,10 +17,11 @@ import type { Actor } from "@/lib/permissions/check";
 import { cleanupUnclaimedCreatedAgency, createUnclaimedAgencyFromApplication, createdAgencyIdFromAnswers, MOTHER_AGENCY_SOURCES, representedAgencyIdFromAnswers } from "./application-agencies";
 import { moveApplication } from "./application-state";
 import { audit } from "./audit";
-import { ADULT_AGE, AGENCY_ROLES, MARKETS, MEMBER_ROLES, MODEL_ROLES, type ApplicationStatus, type FilePurpose, type MemberRole } from "./constants";
+import { ADULT_AGE, AGENCY_ROLES, MARKETS, MEMBER_ROLES, MODEL_ROLES, ROLE_PRODUCT, type ApplicationStatus, type FilePurpose, type MemberRole } from "./constants";
 import { ageOn, today } from "./dates";
 import { DomainError, invalidField } from "./errors";
 import { ownFiles } from "./files";
+import { activateFreePass } from "./free-passes";
 import { inviteGuardian } from "./guardians";
 import { notify } from "./notify";
 import type { Settings } from "./settings";
@@ -308,7 +309,7 @@ async function lockApplication(db: Db, id: string) {
 }
 
 async function approveApplication(db: Database, staff: Actor, id: string, agencyId: string | null, internalNote: string | null) {
-  const application = await db.transaction(async (tx) => {
+  const { application, free } = await db.transaction(async (tx) => {
     const row = await lockApplication(tx, id);
     if (!(MEMBER_ROLES as readonly string[]).includes(row.role)) throw new DomainError("not_found");
     if (ownReviewConflict(staff, row.userId)) throw new DomainError("conflict_of_interest");
@@ -362,9 +363,11 @@ async function approveApplication(db: Database, staff: Actor, id: string, agency
       .onConflictDoUpdate({ target: [userRoles.userId, userRoles.role], set: { revokedAt: null, grantedBy: staff.userId, grantedAt: now } });
     await createProfile(tx, row, targetAgencyId, motherAgencyId);
     if (motherAgencyId) await ensureRepresentedRelationship(tx, row, staff, motherAgencyId);
-    return row;
+    return { application: row, free: await activateFreePass(tx, row.userId, ROLE_PRODUCT[rowRole]) };
   });
-  await notify(db, { userId: application.userId, type: "application_approved", href: "/app/membership" });
+  await notify(db, free
+    ? { userId: application.userId, type: "application_approved_free", href: "/app" }
+    : { userId: application.userId, type: "application_approved", href: "/app/membership" });
 }
 
 async function ensureRepresentedRelationship(

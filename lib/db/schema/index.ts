@@ -6,3 +6,4 @@ export * from "./finance";
 export * from "./platform";
 export * from "./claims";
 export * from "./agency-invites";
+export * from "./free-passes";

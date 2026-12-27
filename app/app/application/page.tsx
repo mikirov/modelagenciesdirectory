@@ -9,6 +9,7 @@ import { requireActor } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { AGENCY_INVITE_DAYS, ownerAgencyInviteStatus } from "@/lib/domain/agency-invites";
 import { applicationEventsFor, myApplications } from "@/lib/domain/applications";
+import { waitingFreePass } from "@/lib/domain/free-passes";
 import { dateFormat } from "@/lib/i18n/format";
 import { toneOf } from "@/lib/ui/tones";
 
@@ -19,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function ApplicationPage() {
   const actor = await requireActor();
   const db = getDb();
-  const [t, labels, format, rows] = await Promise.all([getTranslations("apply"), getTranslations("labels"), dateFormat(actor), myApplications(db, actor.userId)]);
+  const [t, labels, format, rows, freePass] = await Promise.all([getTranslations("apply"), getTranslations("labels"), dateFormat(actor), myApplications(db, actor.userId), waitingFreePass(db, actor.userId)]);
   const withEvents = await Promise.all(rows.map(async (row) => {
     const snapshot = typeof row.answers.motherAgencyName === "string" ? row.answers.motherAgencyName
       : typeof row.answers.newAgencyName === "string" ? row.answers.newAgencyName : null;
@@ -51,6 +52,7 @@ export default async function ApplicationPage() {
       <div className="max-w-4xl space-y-6">
         {withEvents.map((row) => {
           const last = row.events.at(-1);
+          const active = row.status === "approved" && (actor.activeRoles as readonly string[]).includes(row.role);
           const agencyName = row.agencyName;
           const inviteCopy = row.invite && row.invite.state !== "eligible" ? ({
             claimed: t("status.invite.claimed"),
@@ -61,7 +63,8 @@ export default async function ApplicationPage() {
           return (
             <Panel key={row.id} title={labels(`role.${row.role}`)} actions={<Badge tone={toneOf(row.status)}>{labels(`application.${row.status}`)}</Badge>}>
               <div className="space-y-6">
-                <p>{t(`status.messages.${row.status}`)}</p>
+                <p>{active ? t("status.approvedActive") : t(`status.messages.${row.status}`)}</p>
+                {freePass && ["draft", "awaiting_guardian", "submitted", "under_review", "info_requested"].includes(row.status) ? <Notice tone="positive" title={t("status.freeTitle")}>{t("status.freeBody")}</Notice> : null}
                 {agencyName ? <p className="text-soft">{t("status.agency", { name: agencyName })}</p> : null}
                 {last?.message && ["info_requested", "rejected"].includes(row.status) ? <Notice tone="caution" title={t("status.from")}>{last.message}</Notice> : null}
                 {row.invite ? (
@@ -79,7 +82,7 @@ export default async function ApplicationPage() {
                   )
                 ) : null}
                 <div className="flex flex-wrap gap-3">
-                  {row.status === "approved" ? <ButtonLink href="/app/membership">{t("status.activate")}</ButtonLink> : null}
+                  {row.status === "approved" ? <ButtonLink href={active ? "/app" : "/app/membership"}>{active ? t("status.openMembership") : t("status.activate")}</ButtonLink> : null}
                   {["draft", "info_requested"].includes(row.status) ? <ButtonLink href={`/app/apply/${row.role}`}>{row.status === "draft" ? t("continue") : t("status.respond")}</ButtonLink> : null}
                   {actor.roles.length === 0 && ["rejected", "withdrawn"].includes(row.status) ? <ButtonLink variant="secondary" href={`/app/apply/${row.role}`}>{t("status.reapply")}</ButtonLink> : null}
                   {row.status === "awaiting_guardian" ? <OpButton action="/api/v1/guardian/invitations/resend" label={t("status.resend")} /> : null}

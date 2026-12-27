@@ -3,11 +3,12 @@ import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { ApplyWizard, type ApplyWizardStrings, type ApplyWizardType } from "@/components/applications/apply-wizard";
 import { ButtonLink } from "@/components/ui/button";
-import { Badge, PageHeader } from "@/components/ui/primitives";
+import { Badge, Notice, PageHeader } from "@/components/ui/primitives";
 import { getSettings, requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { myApplications } from "@/lib/domain/applications";
 import { APPLICATION_TYPES, ROLE_PRODUCT } from "@/lib/domain/constants";
+import { waitingFreePass } from "@/lib/domain/free-passes";
 import { livePrices } from "@/lib/stripe";
 import { formatPrice } from "@/lib/i18n/money";
 import { toneOf } from "@/lib/ui/tones";
@@ -20,13 +21,14 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   const actor = await requireActor();
   const { agency } = await searchParams;
   const [t, labels, settings, mine] = await Promise.all([getTranslations("apply"), getTranslations("labels"), getSettings(), myApplications(getDb(), actor.userId)]);
-  const prices = await livePrices(settings);
+  const [prices, freePass] = await Promise.all([livePrices(settings), waitingFreePass(getDb(), actor.userId)]);
+  const priceText = (price: number | null) => (freePass ? t("priceInvited") : price === null ? t("priceUnconfirmed") : price === 0 ? t("priceFree") : t("priceMonthly", { price: formatPrice(price) }));
   if (actor.roles.length > 0) redirect("/app");
   if (mine.some((item) => !["rejected", "withdrawn"].includes(item.status))) redirect("/app/application");
   const wizardStrings: ApplyWizardStrings = {
-    step: t("wizard.step"), question: t("wizard.question"), intro: t("wizard.intro"),
+    step: t.raw("wizard.step"), question: t("wizard.question"), intro: t("wizard.intro"),
     roleQuestion: t("wizard.roleQuestion"), roleIntro: t("wizard.roleIntro"), continue: t("wizard.continue"),
-    continueAs: t("wizard.continueAs"), back: t("wizard.back"), selected: t("wizard.selected"),
+    continueAs: t.raw("wizard.continueAs"), back: t("wizard.back"), selected: t("wizard.selected"),
   };
   const wizardTypes: ApplyWizardType[] = APPLICATION_TYPES.map((type) => ({
     key: type.key,
@@ -43,7 +45,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
         key: role,
         title: labels(`role.${role}`),
         description: t(`choose.${role}`),
-        price: price === null ? t("priceUnconfirmed") : price === 0 ? t("priceFree") : t("priceMonthly", { price: formatPrice(price) }),
+        price: priceText(price),
         application: application ? { label: labels(`application.${application.status}`), tone: toneOf(application.status) } : undefined,
         href: editable ? `/app/apply/${role}${agency ? `?agency=${encodeURIComponent(agency)}` : ""}` : "/app/application",
         action,
@@ -53,7 +55,8 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
   }));
   return (
     <>
-      <PageHeader title={t("title")} intro={t("intro")} />
+      <PageHeader title={t("title")} intro={freePass ? undefined : t("intro")} />
+      {freePass ? <div className="mb-8"><Notice tone="positive" title={t("invitedTitle")}>{t("invitedBody")}</Notice></div> : null}
       <div className="lg:hidden">
         <ApplyWizard types={wizardTypes} strings={wizardStrings} />
       </div>
@@ -75,7 +78,7 @@ export default async function ApplyPage({ searchParams }: { searchParams: Promis
                   </div>
                   <p className="figures">
                     {application ? <Badge tone={toneOf(application.status)}>{labels(`application.${application.status}`)}</Badge>
-                      : price === null ? t("priceUnconfirmed") : price === 0 ? t("priceFree") : t("priceMonthly", { price: formatPrice(price) })}
+                      : priceText(price)}
                   </p>
                   <ButtonLink
                     variant={application && !editable ? "tertiary" : "secondary"}

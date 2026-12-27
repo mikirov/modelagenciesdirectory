@@ -3,7 +3,7 @@ import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import {
   abuseReports, accounts, agencyClaims, agencyProfiles, agencyReviewAnswers, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandAssociations, brandClientProfiles, brandReviews,
-  campaignRecords, consentRecords, dataRequests, files, financialReportItems, financialReports, financialTransactions, guardianConsents, guardianRelationships, memberships, modelPrivate,
+  campaignRecords, consentRecords, dataRequests, files, freePasses, financialReportItems, financialReports, financialTransactions, guardianConsents, guardianRelationships, memberships, modelPrivate,
   modelProfiles, modelReviews, moderationEvents, notifications, photographerProfiles, photographerReviews, professionalRelationships, relationshipContracts, reviewAppeals, reviewDisputes, reviewResponses, reviewScores, savedAgencies,
   sessions, supportCases, supportMessages, userRoles, users,
 } from "@/lib/db/schema";
@@ -74,6 +74,7 @@ export async function buildExport(db: Db, userId: string, options: { forGuardian
     // Only the kind of sign-in, such as "credential" or "google". Never tokens or the password hash.
     account: { ...person, signInWith: (await db.select({ provider: accounts.providerId }).from(accounts).where(eq(accounts.userId, userId))).map((row) => row.provider), roles },
     memberships: paid,
+    freeInvitations: await db.select({ madeOutTo: freePasses.recipient, months: freePasses.months, acceptedAt: freePasses.claimedAt, startedAt: freePasses.activatedAt, withdrawnAt: freePasses.revokedAt }).from(freePasses).where(eq(freePasses.claimedBy, userId)),
     applications: forms.map(({ id, answers, ...row }) => ({ ...row, answers: withoutGuardian(answers), history: events.filter((event) => event.applicationId === id).map(({ applicationId: _, ...event }) => event) })),
     profile: {
       model: profile ? { ...without(profile, "id"), campaigns: await campaignsOf(db, profile.id) } : null,

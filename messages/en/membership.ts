@@ -5,6 +5,13 @@ const membership = {
   apply: "See your application",
   price: "{price} a month",
   free: "Free for approved members",
+  freeInvited: "Free",
+  freeUntil: "Your membership is free until {date}. We do not have a card for you, so nothing is charged when it ends. You can subscribe then if you want to continue.",
+  freeNoEnd: "Your membership is free, with no end date. There is nothing to pay.",
+  haveCode: "Have an invitation code?",
+  code: "Invitation code",
+  codeHelp: "For example MAD-7K3F-9QXP-2M4T.",
+  useCode: "Use code",
   includes: "Included",
   features: {
     freelance_model: ["Search and compare agencies", "Read published reviews and category scores", "Keep a private shortlist"],

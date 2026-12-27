@@ -92,6 +92,13 @@
       "when": 1797615285902,
       "tag": "0012_contracts_and_pricing",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798362254378,
+      "tag": "0013_free_passes",
+      "breakpoints": true
     }
   ]
 }

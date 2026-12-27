@@ -33,6 +33,7 @@ const nextConfig: NextConfig = {
       { source: "/admin/:path*", headers: privateHeaders },
       { source: "/guardian/:path*", headers: privateHeaders },
       { source: "/agency-invite/:path*", headers: privateHeaders },
+      { source: "/invited/:path*", headers: privateHeaders },
       { source: "/api/:path*", headers: privateHeaders },
     ];
   },

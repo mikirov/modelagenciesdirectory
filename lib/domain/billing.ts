@@ -100,8 +100,14 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
   const periodEnd = item ? new Date(item.current_period_end * 1000) : null;
   const [before] = await tx.select().from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.product, product))).for("update").limit(1);
 
-  // An older, finished subscription must not switch off a newer one.
   const derived = statusFrom(subscription);
+  // Only a running payment replaces free access. Old or unfinished subscriptions leave it alone.
+  if (before?.freePassId && before.status === "active" && derived !== "active") {
+    await tx.update(subscriptionRecords).set({ stripeStatus: subscription.status, updatedAt: new Date() }).where(eq(subscriptionRecords.stripeSubscriptionId, subscriptionId));
+    return { membership: before, changed: false };
+  }
+
+  // An older, finished subscription must not switch off a newer one.
   const ended = ["cancelled", "expired"].includes(derived);
   const alreadyRefunded = before?.status === "refunded" && ended;
   if (before && ended) {
@@ -116,7 +122,7 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
   const status: MembershipStatus = options.refunded || alreadyRefunded ? "refunded" : derived;
   const values = {
     status, currentPeriodEnd: periodEnd, cancelAtPeriodEnd: subscription.cancel_at_period_end || subscription.cancel_at !== null, updatedAt: new Date(),
-    pastDueSince: status === "past_due" ? (before?.pastDueSince ?? new Date()) : null,
+    pastDueSince: status === "past_due" ? (before?.pastDueSince ?? new Date()) : null, freePassId: null,
   };
   const [membership] = await tx.insert(memberships).values({ userId, product, ...values })
     .onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: values }).returning();

@@ -29,6 +29,9 @@ const apply = {
   start: "Start application",
   continue: "Continue application",
   view: "View status",
+  priceInvited: "Free with your invitation",
+  invitedTitle: "Your membership is free",
+  invitedBody: "Choose your account type and send your application. Once it is approved, your membership starts by itself and there is nothing to pay.",
   openAccount: "Open your account",
   wizard: {
     step: "Step {step} of {total}",
@@ -174,6 +177,10 @@ const apply = {
     discardTitle: "Discard this draft?",
     discardBody: "We remove the saved answers. You can start again whenever you like.",
     activate: "Activate membership",
+    openMembership: "Go to your account",
+    approvedActive: "You are approved and your membership is active.",
+    freeTitle: "Your membership is free",
+    freeBody: "It starts by itself as soon as your application is approved. There is nothing to pay.",
     messages: {
       draft: "Your draft is saved. It is not with us yet.",
       awaiting_guardian: "We have sent your parent or guardian a private link. Your application continues once they agree.",

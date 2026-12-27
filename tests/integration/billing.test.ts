@@ -206,3 +206,25 @@ test("every Stripe status maps to one of ours", () => {
   expect([map("active"), map("trialing"), map("past_due"), map("unpaid"), map("paused"), map("incomplete"), map("incomplete_expired"), map("canceled", "cancellation_requested"), map("canceled", "payment_failed")])
     .toEqual(["active", "active", "past_due", "past_due", "past_due", "pending", "expired", "cancelled", "expired"]);
 });
+
+describe("free access beside Stripe", () => {
+  async function freeMemberWithOldSubscription() {
+    const { user, subscription } = await subscriber();
+    await deliver("customer.subscription.created", subscription);
+    const [pass] = await db.insert(schema.freePasses).values({ code: "MAD-TEST-TEST-TEST", createdBy: user, claimedBy: user, activatedAt: new Date(), expiresAt: new Date() }).returning();
+    await db.update(schema.memberships).set({ status: "active", freePassId: pass!.id }).where(eq(schema.memberships.userId, user));
+    return { user, subscription };
+  }
+  test("a late message about an old subscription does not end it", async () => {
+    const { user, subscription } = await freeMemberWithOldSubscription();
+    subscription.status = "canceled";
+    await deliver("customer.subscription.deleted", subscription);
+    expect((await actorFor(user)).activeRoles).toEqual(["represented_model"]);
+  });
+  test("a running payment takes over", async () => {
+    const { user, subscription } = await freeMemberWithOldSubscription();
+    await deliver("customer.subscription.updated", subscription);
+    const [membership] = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, user));
+    expect([membership!.status, membership!.freePassId]).toEqual(["active", null]);
+  });
+});

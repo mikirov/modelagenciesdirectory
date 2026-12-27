@@ -109,6 +109,8 @@ const errors = {
   price_mismatch: "Checkout is paused because the price at our payment provider is not a monthly price in euros.",
   billing_unavailable: "Payments are not available right now. Try again later.",
   already_active: "This membership is already active.",
+  pass_unknown: "This invitation code does not work. Check it, or ask us for a new one.",
+  pass_waiting: "You have already accepted a free membership. It starts when your application is approved.",
   no_subscription: "There is no subscription to manage.",
   bad_signature: "The signature could not be verified.",
 } as const;

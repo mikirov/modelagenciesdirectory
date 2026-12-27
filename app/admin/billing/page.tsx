@@ -1,4 +1,5 @@
 import { getTranslations } from "next-intl/server";
+import Link from "next/link";
 import { QueueFilters, QueuePages } from "@/components/admin/filters";
 import { OpButton } from "@/components/form/op-button";
 import type { FieldSpec } from "@/components/form/types";
@@ -33,10 +34,11 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
       {rows.length === 0 ? <EmptyState title={t("common.none")} /> : (
         <DataTable caption={t("billing.title")} rows={rows} rowKey={(row) => row.membership.id} columns={[
           { key: "member", header: t("billing.member"), cell: (row) => <>{row.name}<span className="block break-all text-sm text-soft">{row.email}</span></> },
-          { key: "product", header: t("billing.product"), cell: (row) => labels(`product.${row.membership.product}`) },
-          { key: "status", header: t("common.status"), cell: (row) => <Badge tone={toneOf(row.membership.status)}>{row.membership.status === "active" && row.membership.cancelAtPeriodEnd ? t("billing.ending") : labels(`membership.${row.membership.status}`)}</Badge> },
+          { key: "product", header: t("billing.product"), cell: (row) => <>{labels(`product.${row.membership.product}`)}{row.membership.freePassId ? <span className="block text-sm text-soft">{t("billing.free")}</span> : null}</> },
+          { key: "status", header: t("common.status"), cell: (row) => <Badge tone={toneOf(row.membership.status)}>{row.membership.status === "active" && row.membership.cancelAtPeriodEnd && !row.membership.freePassId ? t("billing.ending") : labels(`membership.${row.membership.status}`)}</Badge> },
           { key: "end", header: t("billing.period"), cell: (row) => (row.membership.currentPeriodEnd ? format.date(row.membership.currentPeriodEnd) : "") },
           { key: "actions", header: t("common.open"), align: "right", cell: ({ membership }) => {
+            if (membership.freePassId) return <Link className="link" href="/admin/free-access">{t("billing.free")}</Link>;
             const path = `/api/v1/admin/memberships/${membership.id}`;
             return (
               <span className="inline-flex flex-wrap justify-end gap-x-4">

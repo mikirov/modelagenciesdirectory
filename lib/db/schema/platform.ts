@@ -1,6 +1,7 @@
 import { bigint, boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import * as e from "./enums";
 import { users, applications, guardianRelationships } from "./accounts";
+import { freePasses } from "./free-passes";
 import { agencyClaims } from "./profiles";
 
 const at = (name: string) => timestamp(name, { withTimezone: true, mode: "date" });
@@ -76,6 +77,8 @@ export const memberships = pgTable("memberships", {
   currentPeriodEnd: at("current_period_end"),
   cancelAtPeriodEnd: boolean("cancel_at_period_end").notNull().default(false),
   pastDueSince: at("past_due_since"),
+  /** Set while the membership comes from a free invitation instead of a Stripe subscription. */
+  freePassId: uuid("free_pass_id").references(() => freePasses.id),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
 }, (t) => [unique("memberships_user_product_unique").on(t.userId, t.product), index("memberships_status_idx").on(t.status)]);

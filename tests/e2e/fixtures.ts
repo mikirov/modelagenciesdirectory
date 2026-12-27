@@ -12,8 +12,9 @@ export async function grantStaff(email: string, role: StaffRole) {
   await sql`insert into staff_roles (user_id, role, granted_by) select id, ${role}, 'browser test' from users where email = ${email}`;
 }
 
-export async function grantRole(email: string, role: MemberRole) {
+export async function grantRole(email: string, role: MemberRole, options: { paid?: boolean } = {}) {
   await sql`insert into user_roles (user_id, role, granted_by) select id, ${role}, 'browser test' from users where email = ${email}`;
+  if (options.paid === false) return;
   await sql`insert into memberships (user_id, product, status) select id, ${ROLE_PRODUCT[role]}, 'active' from users where email = ${email}`;
 }
 

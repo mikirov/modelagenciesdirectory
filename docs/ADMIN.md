@@ -24,6 +24,8 @@ Open `/admin`. It needs a staff role and two-factor sign-in. You see only the ar
 
 **Applications.** Check identity and professional proof against the answers. Use *Ask for information* before rejecting something that can be fixed. Approval does not charge anybody; the member pays afterwards.
 
+**Free access.** Under *Free access*, a billing administrator creates a link that lets one person register without paying. The link has to be accepted within 90 days. The application is reviewed as usual, and the membership starts by itself on approval, for the chosen number of months. Nothing is charged when it ends. *Withdraw* stops a link that is not in use yet, and *End free access* closes a running membership.
+
 **Guardian checks.** For applicants under 18. Confirm that the guardian is an adult, is who they say, and may act for the young person. Nothing continues without this check. Registration for under 18s is closed until it is opened under Settings, which asks for confirmation of a legal review.
 
 **Agency claims.** Check that the business exists and that the person may speak for it. Claiming is free. *Verified business* says only that: it is no statement about quality.

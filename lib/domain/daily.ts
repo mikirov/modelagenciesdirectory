@@ -4,6 +4,7 @@ import type { Database } from "@/lib/db";
 import { authRateLimits, guardianRelationships, rateLimits, verifications } from "@/lib/db/schema";
 import { reconcileOverdue } from "./billing";
 import { cleanErasedFiles } from "./erasure";
+import { endFreeAccess } from "./free-passes";
 import { releaseAdults } from "./guardians";
 import { publishDue } from "./reviews";
 
@@ -12,6 +13,7 @@ const DAY = 86_400_000;
 /** Names say what was done. Values are always counts, never records. */
 const STEPS: Record<string, (db: Database) => Promise<number>> = {
   reviewsPublished: publishDue,
+  freeAccessEnded: endFreeAccess,
   membershipsChecked: reconcileOverdue,
   rateLimitsDeleted: async (db) => (await db.delete(rateLimits).where(lt(rateLimits.resetAt, new Date())).returning({ key: rateLimits.key })).length,
   signInLimitsDeleted: async (db) => (await db.delete(authRateLimits).where(lt(authRateLimits.lastRequest, Date.now() - DAY)).returning({ id: authRateLimits.id })).length,

@@ -6,8 +6,10 @@ import { DEFAULT_PRICES, lookupKey, PRODUCTS } from "@/lib/domain/constants";
 import { handleWebhook, statusFrom } from "@/lib/domain/billing";
 import { contractMail } from "@/lib/domain/contract-confirmation";
 import { loadSettings } from "@/lib/domain/settings";
+import { syncStorePurchase } from "@/lib/domain/store-billing";
 import { entity, entityAddress } from "@/lib/entity";
 import { livePrice, setStripe } from "@/lib/stripe";
+import { storeProductId } from "@/lib/stores/types";
 import { FakeStripe } from "../fake-stripe";
 import { actorFor, call, db, makeUser, outcome, reset, setSetting } from "./setup";
 
@@ -22,6 +24,7 @@ beforeEach(async () => {
   await reset();
   fake.prices = [];
   fake.refunds = [];
+  fake.sessions.clear();
   for (const product of PRODUCTS) if (DEFAULT_PRICES[product]) fake.addPrice(lookupKey(product), DEFAULT_PRICES[product]!);
   setStripe(new Stripe("sk_test_synthetic", { host: "localhost", port: PORT, protocol: "http" }));
 });
@@ -108,6 +111,78 @@ describe("checkout", () => {
     await setSetting("pricing.photographer", "free");
     expect((await actorFor(user)).activeRoles).toEqual(["photographer"]);
   });
+});
+
+describe("one subscription per member", () => {
+  const openPages = () => [...fake.sessions.values()].filter((session) => session.status === "open");
+  const checkout = (user: string) => call<{ url: string }>(user, "POST", "/billing/checkout", { product: "represented_model", startNow: true });
+
+  test("opening the payment page again closes the earlier one", async () => {
+    const user = await makeUser({ roles: ["represented_model"], paid: false });
+    const first = await checkout(user);
+    const second = await checkout(user);
+    expect(openPages().map((session) => session.url)).toEqual([second.url]);
+    expect(first.url).not.toBe(second.url);
+  });
+
+  test("two payment pages opened at the same moment leave only one that can be paid", async () => {
+    const user = await makeUser({ roles: ["represented_model"], paid: false });
+    await Promise.all([checkout(user), checkout(user)]);
+    expect(openPages()).toHaveLength(1);
+  });
+
+  test("another member's payment page stays open", async () => {
+    const [one, two] = [await makeUser({ roles: ["represented_model"], paid: false }), await makeUser({ roles: ["represented_model"], paid: false })];
+    await checkout(one);
+    await checkout(two);
+    expect(openPages()).toHaveLength(2);
+  });
+
+  test("a payment Stripe has not told us about yet opens access instead of a second payment page", async () => {
+    const { user } = await subscriber();
+    const pages = fake.sessions.size;
+    expect(await outcome(checkout(user))).toBe("already_active");
+    expect(fake.sessions.size).toBe(pages);
+    expect(await statusOf(user)).toBe("active");
+  });
+
+  test("someone whose subscription has ended can subscribe again", async () => {
+    const { user, subscription } = await subscriber();
+    await deliver("customer.subscription.created", subscription);
+    subscription.status = "canceled";
+    await deliver("customer.subscription.deleted", subscription);
+    expect(await outcome(checkout(user))).toBe("ok");
+  });
+
+  test("a member who pays through an app store cannot also pay on the website", async () => {
+    const user = await makeUser({ roles: ["represented_model"] });
+    await db.update(schema.memberships).set({ store: "app_store" }).where(eq(schema.memberships.userId, user));
+    expect(await outcome(checkout(user))).toBe("already_active");
+  });
+
+  test("starting a purchase in the phone app closes the open payment page", async () => {
+    const user = await makeUser({ roles: ["represented_model"], paid: false });
+    await checkout(user);
+    const names = ["APPLE_IAP_ISSUER_ID", "APPLE_IAP_KEY_ID", "APPLE_IAP_PRIVATE_KEY", "APPLE_IAP_BUNDLE_ID"];
+    for (const name of names) process.env[name] = "synthetic";
+    try {
+      await call(user, "POST", "/billing/store/prepare", { store: "app_store", product: "represented_model" });
+    } finally {
+      for (const name of names) delete process.env[name];
+    }
+    expect(openPages()).toHaveLength(0);
+  });
+});
+
+test("a purchase in a phone's app store closes a payment page opened meanwhile", async () => {
+  const user = await makeUser({ roles: ["represented_model"], paid: false });
+  await call(user, "POST", "/billing/checkout", { product: "represented_model", startNow: true });
+  const [account] = await db.insert(schema.storeAccounts).values({ userId: user }).returning();
+  await syncStorePurchase(db, "app_store", "synthetic", async () => ({
+    externalId: "synthetic", productId: storeProductId("represented_model"), status: "active", expiresAt: new Date(Date.now() + 86_400_000), willRenew: true, accountToken: account!.token,
+  }));
+  expect(await statusOf(user)).toBe("active");
+  expect([...fake.sessions.values()].map((session) => session.status)).toEqual(["expired"]);
 });
 
 describe("consumer information", () => {
@@ -245,6 +320,21 @@ describe("webhooks", () => {
     expect(row!.cancelAtPeriodEnd).toBe(true);
   });
 
+  const noticesOf = async (user: string) => (await db.select().from(schema.notifications).where(eq(schema.notifications.userId, user))).map((notice) => notice.type).sort();
+
+  test("cancelling and changing your mind are each confirmed once", async () => {
+    const { user, subscription } = await subscriber();
+    await deliver("customer.subscription.created", subscription);
+    subscription.cancel_at_period_end = true;
+    await deliver("customer.subscription.updated", subscription);
+    await deliver("customer.subscription.updated", subscription);
+    expect(await noticesOf(user)).toEqual(["membership_active", "membership_cancelled"]);
+    subscription.cancel_at_period_end = false;
+    await deliver("customer.subscription.updated", subscription);
+    await deliver("invoice.paid", fake.invoices.find((invoice) => invoice.id === subscription.latest_invoice)!);
+    expect(await noticesOf(user)).toEqual(["membership_active", "membership_cancelled", "membership_resumed"]);
+  });
+
   test("a full refund of the current payment ends access and stops billing. An older one does not", async () => {
     const { user, subscription } = await subscriber();
     await deliver("customer.subscription.created", subscription);
@@ -287,6 +377,14 @@ describe("webhooks", () => {
 });
 
 describe("billing staff", () => {
+  test("a member is told when billing staff cancel for them", async () => {
+    const { user, subscription } = await subscriber();
+    await deliver("customer.subscription.created", subscription);
+    const [membership] = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, user));
+    await call(await makeUser({ staff: ["billing_admin"] }), "POST", `/admin/memberships/${membership!.id}/cancel`, { reason: "Synthetic cancel reason" });
+    const notices = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, user));
+    expect(notices.map((notice) => notice.type)).toContain("membership_cancelled");
+  });
   test("only billing staff can refund, with a reason", async () => {
     const { user, subscription } = await subscriber();
     await deliver("customer.subscription.created", subscription);
@@ -312,7 +410,7 @@ describe("free access beside Stripe", () => {
     const { user, subscription } = await subscriber();
     await deliver("customer.subscription.created", subscription);
     const [pass] = await db.insert(schema.freePasses).values({ code: "MAD-TEST-TEST-TEST", createdBy: user, claimedBy: user, activatedAt: new Date(), expiresAt: new Date() }).returning();
-    await db.update(schema.memberships).set({ status: "active", freePassId: pass!.id }).where(eq(schema.memberships.userId, user));
+    await db.update(schema.memberships).set({ status: "active", freePassId: pass!.id, cancelAtPeriodEnd: true }).where(eq(schema.memberships.userId, user));
     return { user, subscription };
   }
   test("a late message about an old subscription does not end it", async () => {
@@ -326,5 +424,7 @@ describe("free access beside Stripe", () => {
     await deliver("customer.subscription.updated", subscription);
     const [membership] = await db.select().from(schema.memberships).where(eq(schema.memberships.userId, user));
     expect([membership!.status, membership!.freePassId]).toEqual(["active", null]);
+    const notices = await db.select().from(schema.notifications).where(eq(schema.notifications.userId, user));
+    expect(notices.map((notice) => notice.type)).not.toContain("membership_resumed");
   });
 });

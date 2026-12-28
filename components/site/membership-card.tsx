@@ -27,6 +27,8 @@ export async function MembershipCard({
   const open = status === "none" || status === "pending" || ["cancelled", "expired", "refunded"].includes(status);
   const features = t.raw(`features.${role}`) as string[];
   const body = { product, ...(forWard ? { forUserId: forWard.userId } : {}) };
+  const managedHere = ["active", "past_due"].includes(status) && !invited && !membership?.store && price !== 0 && !(actor.isMinor && !forWard);
+  const undoUntil = managedHere && status === "active" && membership?.cancelAtPeriodEnd ? membership.currentPeriodEnd : null;
   const payLabel = status === "none" || status === "pending" ? t("activate") : t("reactivate");
   return (
     <Panel
@@ -72,7 +74,8 @@ export async function MembershipCard({
               </div>
             </details>
           ) : null}
-          {["active", "past_due"].includes(status) && !invited && !membership?.store && price !== 0 && !(actor.isMinor && !forWard) ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t("manage")} followUrl /> : null}
+          {undoUntil ? <p className="text-sm text-soft">{t("undo", { date: format.date(undoUntil) })}</p> : null}
+          {managedHere ? <OpButton action="/api/v1/billing/portal" body={forWard ? { forUserId: forWard.userId } : {}} label={t(undoUntil ? "keep" : "manage")} followUrl /> : null}
           {membership?.store && ["active", "past_due"].includes(status) ? <p>{t(membership.store === "app_store" ? "appStore" : "playStore")}</p> : null}
           <p className="text-sm text-soft">{t("neutral")}</p>
         </div>

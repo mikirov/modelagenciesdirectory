@@ -15,11 +15,14 @@ export type NotificationType = keyof typeof notificationMessages;
  * Notices with an email of their own. Everything else gets the neutral
  * "update" email, which the team can reword in the admin settings.
  */
-const OWN_MAIL: Partial<Record<NotificationType, "applicationReceived" | "applicationApproved" | "applicationApprovedFree" | "applicationRejected">> = {
+const OWN_MAIL: Partial<Record<NotificationType, "applicationReceived" | "applicationApproved" | "applicationApprovedFree" | "applicationRejected" | "membershipCancelled" | "membershipResumed" | "membershipEnded">> = {
   application_received: "applicationReceived",
   application_approved: "applicationApproved",
   application_approved_free: "applicationApprovedFree",
   application_rejected: "applicationRejected",
+  membership_cancelled: "membershipCancelled",
+  membership_resumed: "membershipResumed",
+  membership_ended: "membershipEnded",
 };
 
 export interface Notice {
@@ -60,7 +63,7 @@ export async function notify(db: Db, notice: Notice): Promise<void> {
       to: recipient.email,
       name: recipient.name,
       subject: mailText(`${own}.subject`),
-      body: mailText(`${own}.body`),
+      body: mailText(`${own}.body`, { date: notice.params?.date ?? "" }),
       action: { label: mailText(`${own}.action`), url: `${siteUrl()}${notice.href}` },
     });
     return;

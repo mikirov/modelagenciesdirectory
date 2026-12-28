@@ -11,7 +11,7 @@ import { playStoreConfigured, playStoreSubscription } from "@/lib/stores/google"
 import { storeProductId, STORES, type Store, type StoreSubscription } from "@/lib/stores/types";
 import type { Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
-import { holderFor, tellMember } from "./billing";
+import { closeOpenCheckouts, holderFor, tellMember } from "./billing";
 import { PRODUCTS, ROLE_PRODUCT, type MemberRole, type Product } from "./constants";
 import { DomainError } from "./errors";
 
@@ -82,6 +82,9 @@ export async function syncStorePurchase(db: Database, store: Store, reference: s
   if (!found) return null;
   const result = await db.transaction((tx) => record(tx, store, found));
   if (result) await tellMember(db, result);
+  if (result && found.status === "active") {
+    await closeOpenCheckouts(db, result.userId, result.membership.product).catch((error) => console.error("[stores] open payment pages stayed open:", error instanceof Error ? error.message : "unknown error"));
+  }
   return result;
 }
 
@@ -98,6 +101,7 @@ export async function prepareStorePurchase(db: Database, actor: Actor, store: St
   await approvedProduct(db, userId, product);
   const [current] = await db.select().from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.product, product))).limit(1);
   if (current && !current.freePassId && (current.status === "active" || current.status === "past_due")) throw new DomainError("already_active");
+  await closeOpenCheckouts(db, userId, product);
   return { productId: storeProductId(product), accountToken: await accountToken(db, userId) };
 }
 

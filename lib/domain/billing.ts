@@ -1,6 +1,6 @@
 import "server-only";
 import { and, count, desc, eq, ilike, lt, or, sql } from "drizzle-orm";
-import type Stripe from "stripe";
+import Stripe from "stripe";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
@@ -24,7 +24,7 @@ import { notify, type NotificationType } from "./notify";
 import type { Settings } from "./settings";
 
 type Membership = typeof memberships.$inferSelect;
-type Synced = { membership: Membership; changed: boolean; share?: string };
+type Synced = { membership: Membership; changed: boolean; share?: string; renewal?: "membership_cancelled" | "membership_resumed" };
 
 /** A guardian may pay for the young member they are verified for. Everyone else pays for themselves. */
 export async function holderFor(db: Db, actor: Actor, forUserId: string | null): Promise<string> {
@@ -43,6 +43,29 @@ async function customerFor(db: Db, userId: string, payer: Actor): Promise<string
   return customer.id;
 }
 
+/** Stripe refuses to close a page that was just paid. The subscription it created is then found by `runningSubscription`. */
+export async function closeOpenCheckouts(db: Db, userId: string, product: Membership["product"]): Promise<void> {
+  const [customer] = await db.select().from(stripeCustomers).where(eq(stripeCustomers.userId, userId)).limit(1);
+  if (!customer) return;
+  const { sessions } = getStripe().checkout;
+  for await (const session of sessions.list({ customer: customer.customerId, status: "open", limit: 100 })) {
+    if (session.metadata?.product !== product) continue;
+    try {
+      await sessions.expire(session.id);
+    } catch (error) {
+      if (!(error instanceof Stripe.errors.StripeInvalidRequestError)) throw error;
+    }
+  }
+}
+
+const RUNNING: Stripe.Subscription.Status[] = ["active", "trialing", "past_due", "unpaid", "paused"];
+
+async function runningSubscription(customer: string, product: Product): Promise<string | undefined> {
+  for await (const subscription of getStripe().subscriptions.list({ customer, limit: 100 })) {
+    if (subscription.metadata.product === product && RUNNING.includes(subscription.status)) return subscription.id;
+  }
+}
+
 async function startCheckout(db: Database, actor: Actor, settings: Settings, product: Product, forUserId: string | null, startNow: boolean) {
   if (actor.isMinor && !forUserId && !actor.guardianRelationshipId) throw new DomainError("guardian_required");
   const userId = await holderFor(db, actor, forUserId);
@@ -59,22 +82,29 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   const metadata = { userId, product, ...(share ? { share } : {}) };
   const back = `${siteUrl()}${userId === actor.userId ? "/app/membership" : "/app/guardian"}`;
   const success = userId === actor.userId ? `${siteUrl()}/app/agencies?checkout=done` : `${back}?checkout=done`;
-  const session = await getStripe().checkout.sessions.create({
-    // MAD. is the merchant of record. Accounts that default to Stripe Managed Payments reject products without a tax code.
-    managed_payments: { enabled: false },
-    mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], subscription_data: { metadata },
-    metadata: { ...metadata, payerId: actor.userId, startNow: startNow ? "yes" : "no" },
-    custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
-    success_url: success, cancel_url: `${back}?checkout=cancelled`,
-    ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
-  });
-  if (!session.url) throw new DomainError("billing_unavailable");
-  await db.transaction(async (tx) => {
+  const opened = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`checkout ${userId} ${product}`}))`);
+    await closeOpenCheckouts(tx, userId, product);
+    const running = await runningSubscription(customer, product);
+    if (running) return { synced: await syncSubscription(tx, running) };
+    const session = await getStripe().checkout.sessions.create({
+      // MAD. is the merchant of record. Accounts that default to Stripe Managed Payments reject products without a tax code.
+      managed_payments: { enabled: false },
+      mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], subscription_data: { metadata },
+      metadata: { ...metadata, payerId: actor.userId, startNow: startNow ? "yes" : "no" },
+      custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
+      success_url: success, cancel_url: `${back}?checkout=cancelled`,
+      ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
+    });
+    if (!session.url) throw new DomainError("billing_unavailable");
     await tx.insert(memberships).values({ userId, product }).onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: { status: "pending", updatedAt: new Date() } });
     const accepted = await acceptPolicies(tx, actor.userId);
     await audit(tx, { actorId: actor.userId, action: "billing.checkout_started", entityType: "user", entityId: userId, details: { product, startNow, termsVersion: accepted.terms } });
+    return { url: session.url };
   });
-  return { url: session.url };
+  if (opened.url) return { url: opened.url };
+  await tellMember(db, opened.synced ?? null);
+  throw new DomainError("already_active");
 }
 
 // --- Keeping our records equal to Stripe's ----------------------------------
@@ -152,7 +182,10 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
   await tx.insert(subscriptionRecords).values({ membershipId: membership!.id, stripeSubscriptionId: subscriptionId, ...record }).onConflictDoUpdate({ target: subscriptionRecords.stripeSubscriptionId, set: record });
   const changed = before?.status !== status;
   if (changed) await audit(tx, { actorId: null, action: `membership.${status}`, entityType: "membership", entityId: membership!.id, details: { product, from: before?.status ?? null } });
-  return { membership: membership!, changed, share: subscription.metadata.share };
+  const paidHereBefore = before?.status === "active" && !before.freePassId && !before.store;
+  const renewal = status === "active" && paidHereBefore && before.cancelAtPeriodEnd !== values.cancelAtPeriodEnd
+    ? (values.cancelAtPeriodEnd ? "membership_cancelled" as const : "membership_resumed" as const) : undefined;
+  return { membership: membership!, changed, share: subscription.metadata.share, renewal };
 }
 
 const subscriptionOfInvoice = (invoice: Stripe.Invoice): string | null => {
@@ -237,8 +270,8 @@ export async function handleWebhook(db: Database, body: string, signature: strin
 }
 
 export async function tellMember(db: Db, synced: Synced | null) {
-  const type = synced?.changed ? NOTICES[synced.membership.status] : undefined;
-  if (synced && type) await withShareToken(synced.share, () => notify(db, { userId: synced.membership.userId, type, href: "/app/membership", guardianHref: "/app/guardian" }));
+  const type = synced?.changed ? NOTICES[synced.membership.status] : synced?.renewal;
+  if (synced && type) await withShareToken(synced.share, () => notify(db, { userId: synced.membership.userId, type, href: "/app/membership", guardianHref: "/app/guardian", params: { date: synced.membership.currentPeriodEnd?.toISOString().slice(0, 10) ?? "" } }));
 }
 
 /** Daily safety net for webhooks that never arrived. */
@@ -314,7 +347,7 @@ export const billingOperations = [
       const id = await latestSubscription(db, params.id!);
       await getStripe().subscriptions.update(id, { cancel_at_period_end: true });
       await audit(db, { actorId: actor.userId, asStaff: true, action: "membership.cancel_requested", entityType: "membership", entityId: params.id!, reason: input.reason });
-      await db.transaction((tx) => syncSubscription(tx, id));
+      await tellMember(db, await db.transaction((tx) => syncSubscription(tx, id)));
     },
   }),
   op({

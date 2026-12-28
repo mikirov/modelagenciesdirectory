@@ -1,10 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { E2E_URL } from "../../playwright.config";
 import { DEFAULT_PRICES, lookupKey, PRODUCTS } from "../../lib/domain/constants";
 import { FakeStripe } from "../fake-stripe";
 import { sql } from "./fixtures";
 import { newEmail, newVisitor, register } from "./helpers";
 
-const stripe = new FakeStripe({ port: 12998, secret: "whsec_synthetic", webhookUrl: "http://localhost:3200/api/stripe/webhook" });
+const stripe = new FakeStripe({ port: 12998, secret: "whsec_synthetic", webhookUrl: `${E2E_URL}/api/stripe/webhook` });
 test.beforeAll(async () => {
   for (const product of PRODUCTS) if (DEFAULT_PRICES[product]) stripe.addPrice(lookupKey(product), DEFAULT_PRICES[product]!);
   await stripe.listen();
@@ -12,7 +13,7 @@ test.beforeAll(async () => {
 test.afterAll(() => stripe.close());
 
 test("pay after approval, get access, lose it when the subscription ends", async ({ browser }) => {
-  const page = await (await newVisitor(browser)).newPage();
+  let page = await (await newVisitor(browser)).newPage();
   const email = newEmail("payer");
   await register(page, email);
   await page.goto("/app/agencies");
@@ -34,6 +35,15 @@ test("pay after approval, get access, lose it when the subscription ends", async
   await expect(page.getByText("nothing was charged")).toBeVisible();
   await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
+  const otherTab = await page.context().newPage();
+  await otherTab.goto("/app/membership");
+  await otherTab.getByLabel(/Start my membership now/).check();
+  await otherTab.getByRole("button", { name: "Continue to payment" }).click();
+  await expect(otherTab.getByRole("button", { name: "Pay" })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("This payment page has expired")).toBeVisible();
+  await page.close();
+  page = otherTab;
   await page.getByRole("button", { name: "Pay" }).click();
   await expect(page).toHaveURL(/\/app\/agencies$/);
   await expect(page.getByRole("heading", { name: "Agency directory" })).toBeVisible();
@@ -41,6 +51,14 @@ test("pay after approval, get access, lose it when the subscription ends", async
   await expect(page.getByText("Membership active")).toBeVisible();
 
   const [subscription] = [...stripe.subscriptions.values()].slice(-1);
+  await expect(page.getByRole("button", { name: "Manage or cancel" })).toBeVisible();
+  subscription!.cancel_at_period_end = true;
+  await stripe.send("customer.subscription.updated", subscription!);
+  await page.reload();
+  await expect(page.getByText("Changed your mind?")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Keep my membership" })).toBeVisible();
+  await page.goto("/app/notifications");
+  await expect(page.getByText(/Your membership is cancelled\. You keep access until/)).toBeVisible();
   Object.assign(subscription!, { status: "canceled", cancellation_details: { reason: "cancellation_requested" } });
   await stripe.send("customer.subscription.deleted", subscription!);
   await page.goto("/app/agencies");

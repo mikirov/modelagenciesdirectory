@@ -83,10 +83,22 @@ export class FakeStripe {
       return customer;
     }
     if (method === "POST" && path === "checkout/sessions") {
-      const session: Json = { id: id("cs"), object: "checkout.session", created: Math.floor(Date.now() / 1000), payment_status: "paid", ...body, subscription: null };
+      const session: Json = { id: id("cs"), object: "checkout.session", created: Math.floor(Date.now() / 1000), status: "open", payment_status: "paid", ...body, subscription: null };
       session.url = `http://localhost:${this.options.port}/pay/${session.id as string}`;
       this.sessions.set(session.id as string, session);
       return session;
+    }
+    if (method === "GET" && path === "checkout/sessions") {
+      const { customer, status } = Object.fromEntries(url.searchParams);
+      return list([...this.sessions.values()].filter((session) => session.customer === customer && (!status || session.status === status)));
+    }
+    const [, expiringId] = path.match(/^checkout\/sessions\/(\w+)\/expire$/) ?? [];
+    if (method === "POST" && expiringId) {
+      const session = this.sessions.get(expiringId);
+      return session?.status === "open" ? Object.assign(session, { status: "expired" }) : null;
+    }
+    if (method === "GET" && path === "subscriptions") {
+      return list([...this.subscriptions.values()].filter((subscription) => subscription.customer === url.searchParams.get("customer") && subscription.status !== "canceled"));
     }
     if (method === "POST" && path === "billing_portal/sessions") return { id: id("bps"), object: "billing_portal.session", url: `http://localhost:${this.options.port}/pay/portal` };
     if (method === "GET" && path === "invoices") {
@@ -119,10 +131,14 @@ export class FakeStripe {
       response.writeHead(200, { "content-type": "text/html" });
       return response.end("<h1>Test payment provider</h1>");
     }
+    if (session.status !== "open") {
+      response.writeHead(200, { "content-type": "text/html" });
+      return response.end("<h1>This payment page has expired</h1>");
+    }
     if (method === "POST") {
       const price = this.prices.find((item) => item.id === (session.line_items as Record<string, Json>)["0"]!.price);
       const subscription = this.addSubscription(session.customer as string, (session.subscription_data as { metadata: Json }).metadata, "active", price);
-      session.subscription = subscription.id;
+      Object.assign(session, { status: "complete", subscription: subscription.id });
       await this.send("checkout.session.completed", session);
       response.writeHead(303, { location: session.success_url as string });
       return response.end();

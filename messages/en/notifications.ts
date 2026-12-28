@@ -37,6 +37,8 @@ const notifications = {
   campaign_decided: "A decision has been made on a campaign you added.",
   membership_active: "Your membership is active.",
   membership_past_due: "Your last payment did not go through. Update your payment details to keep access.",
+  membership_cancelled: "Your membership is cancelled. You keep access until the end of the month you paid for.",
+  membership_resumed: "Your membership continues, and the cancellation is undone.",
   membership_ended: "Your membership has ended.",
   support_reply: "Support has replied to your message.",
   data_request_closed: "Your data request has been completed.",

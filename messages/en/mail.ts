@@ -72,6 +72,21 @@ const mail = {
     body: "There is a decision on your membership application. Open your application to read the reason.",
     action: "Open your application",
   },
+  membershipCancelled: {
+    subject: "A change to your MAD. membership",
+    body: "Your membership is cancelled. You keep access until {date}, and nothing more is charged. If you change your mind before then, choose Keep my membership on your membership page.",
+    action: "Open your membership",
+  },
+  membershipResumed: {
+    subject: "A change to your MAD. membership",
+    body: "Your membership continues, and the cancellation is undone. The next payment is on {date}.",
+    action: "Open your membership",
+  },
+  membershipEnded: {
+    subject: "A change to your MAD. membership",
+    body: "Your membership has ended. Your account, reviews and records are still here. If you want to come back, you can subscribe again from your membership page.",
+    action: "Open your membership",
+  },
   newApplication: {
     subject: "New application to review",
     body: "A {role} application was just submitted on MAD. Open it in the admin area to review it.",

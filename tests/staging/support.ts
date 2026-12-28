@@ -3,13 +3,13 @@ import { config } from "dotenv";
 import postgres from "postgres";
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { PASSWORD } from "../e2e/helpers";
-import { STAGING_PREFIX } from "./target";
+import { runPrefix } from "./target";
 
 config({ path: ".env.local", quiet: true, override: false });
 export const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 export const shots = "test-results/staging";
 export const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nsynthetic test document") });
-export const synthetic = (label: string) => `${STAGING_PREFIX}${label}-${randomUUID().slice(0, 8)}@example.test`;
+export const synthetic = (label: string) => `${runPrefix()}${label}-${randomUUID().slice(0, 8)}@example.test`;
 
 export async function stagingContext(browser: Browser, baseURL: string): Promise<BrowserContext> {
   const bypass = process.env.VERCEL_BYPASS;

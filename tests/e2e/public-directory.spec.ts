@@ -8,6 +8,7 @@ import {
   grantRole, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sql,
 } from "./fixtures";
 import { newEmail, newVisitor, register } from "./helpers";
+import { onStaging } from "../staging/target";
 
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
 
@@ -202,6 +203,7 @@ test("the four public directory tabs render summary cards without gated details"
     if (tab.path === "/agencies") expect(html).toContain(agencyCity);
     for (const marker of gated) expect.soft(html, `${tab.path} leaked ${marker}`).not.toContain(marker);
 
+    if (onStaging) continue;
     const image = await request.get(`/api/media/${item.imageId}`);
     expect([image.status(), image.headers()["content-type"]]).toEqual([200, "image/png"]);
   }

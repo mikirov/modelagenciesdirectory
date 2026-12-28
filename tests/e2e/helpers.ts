@@ -3,10 +3,10 @@ import { readdir, readFile } from "node:fs/promises";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import type { CDPSession } from "playwright-core";
 import { sql } from "./fixtures";
-import { onStaging, STAGING_PREFIX, STAGING_URL } from "../staging/target";
+import { onStaging, runPrefix, STAGING_URL } from "../staging/target";
 
 export const PASSWORD = "synthetic-long-password";
-export const newEmail = (label: string) => `${onStaging ? STAGING_PREFIX : ""}${label}-${randomUUID().slice(0, 8)}@example.test`;
+export const newEmail = (label: string) => `${onStaging ? runPrefix() : ""}${label}-${randomUUID().slice(0, 8)}@example.test`;
 
 /** Each visitor gets their own address, so rate limits do not leak between tests. */
 export function newVisitor(browser: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<BrowserContext> {

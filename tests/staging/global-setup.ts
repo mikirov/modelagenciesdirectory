@@ -1,11 +1,13 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import postgres from "postgres";
+import { databaseSsl } from "../../lib/db/ssl";
 import { BYPASS_STATE, SETTINGS_BACKUP, STAGING_URL, stagingDatabaseUrl } from "./target";
 
-const AUTH_PATHS = ["/sign-up/email", "/sign-in/email", "/request-password-reset", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/two-factor/enable"];
+const AUTH_PATHS = ["/sign-up/email", "/passkey/check", "/passkey/generate-authenticate-options", "/passkey/verify-authentication", "/get-session", "/sign-in/email", "/request-password-reset", "/two-factor/verify-totp", "/two-factor/verify-backup-code", "/two-factor/enable"];
 
 /** Vercel trades the bypass secret for a cookie that only the staging host receives, so Stripe and Google never see it. */
 export default async function globalSetup() {
+  if (!process.env.STRIPE_SECRET_KEY?.startsWith("sk_test_")) throw new Error("STRIPE_SECRET_KEY must be the sandbox key.");
   const bypass = process.env.VERCEL_BYPASS;
   if (!bypass) throw new Error("VERCEL_BYPASS must be set to the staging deployment-protection bypass secret.");
   const response = await fetch(`${STAGING_URL}/api/health`, { redirect: "manual", headers: { "x-vercel-protection-bypass": bypass, "x-vercel-set-bypass-cookie": "true" } });
@@ -21,7 +23,7 @@ export default async function globalSetup() {
 
   // Behind Vercel every test shares this machine's address, so the sign-up limit (10 an hour) would stop the run.
   // Only the sign-in and anonymous withdrawal counters are cleared, and only while the tests run.
-  const sql = postgres(stagingDatabaseUrl(), { max: 1 });
+  const sql = postgres(stagingDatabaseUrl(), { ...databaseSsl(stagingDatabaseUrl()), max: 1 });
   const relax = () => Promise.all([
     sql`delete from auth_rate_limits where split_part(key, '|', 2) = any(${AUTH_PATHS})`,
     sql`delete from rate_limits where key like 'POST /withdrawals %'`,

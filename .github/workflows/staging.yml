@@ -1,0 +1,43 @@
+name: Staging tests
+
+on:
+  push:
+    branches: [staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  statuses: read
+
+# One run at a time: every run shares the staging database. A run is never cancelled halfway, so it always cleans up.
+concurrency:
+  group: staging-tests
+  cancel-in-progress: false
+
+jobs:
+  live:
+    if: github.ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    environment: staging-tests
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps chromium
+      - name: Wait until staging serves this commit
+        run: bun run scripts/wait-for-staging.ts
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+      - name: Test staging
+        run: bun run test:staging
+        env:
+          VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          BETTER_AUTH_SECRET: ${{ secrets.STAGING_BETTER_AUTH_SECRET }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SANDBOX_KEY }}

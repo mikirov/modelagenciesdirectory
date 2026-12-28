@@ -27,6 +27,7 @@ To open `/admin`: register, confirm the address, run `bun run admin:grant you@ex
 | `bun run test` | Fast tests without a database |
 | `bun run test:integration` | Tests against a database with "test" in its name (`TEST_DATABASE_URL`) |
 | `bun run test:e2e` | Browser tests. Run `bun run build` first |
+| `bun run test:staging` | Browser tests against the deployed staging site. CI runs them after each push to `staging` |
 | `bun run typecheck`, `bun run lint` | Static checks |
 | `bun run db:generate` | Creates a migration after a schema change |
 | `bun run stripe:setup` | Creates the products, prices and portal in Stripe |

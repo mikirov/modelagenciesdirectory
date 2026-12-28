@@ -22,7 +22,7 @@ const ERROR_ALIASES: Record<string, string> = {
   AbortError: "AUTH_CANCELLED",
 };
 
-export function PasskeyPanel({ isStaff, twoFactorEnabled }: { isStaff: boolean; twoFactorEnabled: boolean }) {
+export function PasskeyPanel({ isStaff, twoFactorEnabled, next }: { isStaff: boolean; twoFactorEnabled: boolean; next?: string }) {
   const t = useTranslations("auth.passkeys");
   const errors = useTranslations("auth.passkeys.errors");
   const ui = useTranslations("ui");
@@ -71,6 +71,12 @@ export function PasskeyPanel({ isStaff, twoFactorEnabled }: { isStaff: boolean; 
       if (result.error || !result.data) {
         const code = result.error && "code" in result.error ? (result.error as { code?: string }).code : undefined;
         setError(errorMessage(code));
+        return;
+      }
+      if (next) {
+        // Adding a passkey does not verify the session. The second step asks for it once.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.assign(`/two-factor?next=${encodeURIComponent(next)}`);
         return;
       }
       setPasskeyName("");

@@ -29,7 +29,7 @@ const app = {
     title: "Settings",
     tabs: { label: "Settings sections", profile: "Account", security: "Security", privacy: "Privacy" },
     securityTitle: "Security",
-    required: "To open administration, sign in with your password and code or with a passkey. If you have not set one up yet, turn on two-factor sign-in below.",
+    required: "Administration needs a second sign-in step. Set up a passkey or turn on two-factor sign-in below, and you will continue to administration.",
     device: "{device}, signed in {date}",
     current: "This device",
   },

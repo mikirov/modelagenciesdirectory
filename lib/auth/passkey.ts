@@ -12,6 +12,11 @@ export async function emailHasPasskey(db: Db, email: string): Promise<boolean> {
   return Boolean(row);
 }
 
+export async function hasPasskey(db: Db, userId: string): Promise<boolean> {
+  const [row] = await db.select({ id: passkeys.id }).from(passkeys).where(eq(passkeys.userId, userId)).limit(1);
+  return Boolean(row);
+}
+
 export const LAST_PASSKEY_ERROR = "LAST_PASSKEY_REQUIRES_TOTP";
 
 export async function removingLastPasskeyNeedsTotp(db: Db, userId: string, passkeyId: string): Promise<boolean> {

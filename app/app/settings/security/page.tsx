@@ -8,6 +8,7 @@ import { SessionActions, TwoFactorPanel } from "@/components/auth/security-panel
 import { SettingsTabs } from "@/components/site/settings-tabs";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice, PageHeader, Panel } from "@/components/ui/primitives";
+import { safeNext } from "@/lib/auth/next-path";
 import { getAuth } from "@/lib/auth/server";
 import { requireActor } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
@@ -27,7 +28,9 @@ function describeDevice(agent: string | null): string | null {
 
 export default async function SecurityPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
   const actor = await requireActor();
-  const { required } = await searchParams;
+  const query = await searchParams;
+  const required = Boolean(query.required) && actor.staffRoles.length > 0 && !actor.secondFactorVerified;
+  const next = required ? safeNext(query.next, "/admin") : undefined;
   const [t, s, format, current] = await Promise.all([
     getTranslations("auth"), getTranslations("app.settings"), dateFormat(actor),
     getAuth().api.getSession({ headers: await headers() }),
@@ -41,15 +44,15 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
       <PageHeader title={s("title")} />
       <SettingsTabs current="security" />
       <div className="space-y-6">
-        {required && !actor.secondFactorVerified ? <Notice tone="caution" title={s("required")} /> : null}
+        {required ? <Notice tone="caution" title={s("required")} /> : null}
         <Panel
           title={<span className="flex flex-wrap items-center gap-3">{t("security.passkeysTitle")}<span className="rounded-full bg-ink px-2.5 py-0.5 text-[0.6875rem] font-semibold tracking-[0.12em] text-on-ink">{t("security.recommended")}</span></span>}
           intro={t("security.passkeysIntro")}
           className="ring-2 ring-gold"
         >
-          <PasskeyPanel isStaff={actor.staffRoles.length > 0} twoFactorEnabled={actor.twoFactorEnabled} />
+          <PasskeyPanel isStaff={actor.staffRoles.length > 0} twoFactorEnabled={actor.twoFactorEnabled} next={next} />
         </Panel>
-        <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
+        <Panel title={t("security.twoFactorTitle")} intro={t("security.twoFactorIntro")}>{hasPassword ? <TwoFactorPanel enabled={actor.twoFactorEnabled} next={next} /> : <p className="text-soft">{t("social.needsPassword")}</p>}</Panel>
         <Panel title={t("security.passwordTitle")}>
           {hasPassword ? <div className="max-w-md">
             <AuthForm

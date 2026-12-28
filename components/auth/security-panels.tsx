@@ -9,7 +9,7 @@ import { Notice } from "@/components/ui/primitives";
 import { renderSVG } from "uqr";
 import { useAuthCall } from "./auth-form";
 
-export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
+export function TwoFactorPanel({ enabled, next }: { enabled: boolean; next?: string }) {
   const t = useTranslations("auth.security");
   const a = useTranslations("auth");
   const ui = useTranslations("ui");
@@ -38,7 +38,10 @@ export function TwoFactorPanel({ enabled }: { enabled: boolean }) {
   const finish = () =>
     run(async () => {
       const result = await call("/two-factor/verify-totp", { code: code.replace(/\s/g, "") });
-      if (result.ok) {
+      if (result.ok && next) {
+        // A full load, so that no redirect remembered from before the code was entered is reused.
+        window.location.assign(next);
+      } else if (result.ok) {
         setSetup(null);
         setPassword("");
         router.refresh();

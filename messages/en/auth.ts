@@ -67,6 +67,7 @@ const auth = {
     stepUpTitle: "Finish signing in",
     stepUpIntro: "Use your passkey to finish signing in.",
     stepUpOther: "Use your password and code instead",
+    stepUpSetUpCode: "Set up an authenticator app instead",
   },
   security: {
     passwordTitle: "Password",

@@ -1,6 +1,6 @@
 # Administration and moderation
 
-Open `/admin`. It needs a staff role and two-factor sign-in. You see only the areas your role covers.
+Open `/admin`. It needs a staff role and two-factor sign-in. The first time, you are taken to the security settings to set up an authenticator app or a passkey, and then straight on to the page you wanted. You see only the areas your role covers.
 
 | Role | Works on |
 |---|---|

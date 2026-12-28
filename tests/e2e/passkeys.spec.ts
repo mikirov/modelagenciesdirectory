@@ -105,7 +105,7 @@ test("staff passkey sign-in opens admin while a password-only session stays lock
   await addPasskey(page, "Staff sign-in key");
 
   await page.goto("/admin");
-  await expect(page).toHaveURL(/\/app\/settings\/security\?required=1$/);
+  await expect(page).toHaveURL(/\/two-factor\?next=%2Fadmin$/);
 
   await page.context().clearCookies();
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/admin")}`);

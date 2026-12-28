@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,7 @@ function messageKey(message?: string): string | undefined {
   return undefined;
 }
 
-export function PasskeyStepUp({ next }: { next: string }) {
+export function PasskeyStepUp({ next, setupHref }: { next: string; setupHref?: string }) {
   const t = useTranslations("auth.twoFactor");
   const passkeys = useTranslations("auth.passkeys");
   const errors = useTranslations("auth.passkeys.errors");
@@ -79,9 +80,11 @@ export function PasskeyStepUp({ next }: { next: string }) {
         {passkeys("signIn")}
       </Button>
       <p>
-        <Button type="button" variant="tertiary" disabled={busy !== null} onClick={() => void signInAnotherWay()}>
-          {t("stepUpOther")}
-        </Button>
+        {setupHref ? <Link className="link" href={setupHref}>{t("stepUpSetUpCode")}</Link> : (
+          <Button type="button" variant="tertiary" disabled={busy !== null} onClick={() => void signInAnotherWay()}>
+            {t("stepUpOther")}
+          </Button>
+        )}
       </p>
     </div>
   );

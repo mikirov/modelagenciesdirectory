@@ -171,6 +171,29 @@ test("signing up through the combined page lands on the chosen role form", async
   await expect(page.getByRole("button", { name: "Submit application" })).toBeVisible();
 });
 
+test("the password can be shown and hidden while signing up, signing in and choosing a new one", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  async function checkToggle(label: string) {
+    const field = page.getByLabel(label);
+    await field.fill(PASSWORD);
+    await expect(field).toHaveAttribute("type", "password");
+    await page.getByRole("button", { name: "Show password" }).click();
+    await expect(field).toHaveAttribute("type", "text");
+    await expect(field).toHaveValue(PASSWORD);
+    await page.getByRole("button", { name: "Hide password" }).click();
+    await expect(field).toHaveAttribute("type", "password");
+    await expect(field).toHaveValue(PASSWORD);
+  }
+  await page.goto("/auth?mode=sign-up");
+  await checkToggle("Password");
+  await page.goto("/auth?mode=sign-in");
+  await page.getByLabel("Email address").fill(newEmail("toggle"));
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await checkToggle("Password");
+  await page.goto("/reset-password?token=synthetic");
+  await checkToggle("New password");
+});
+
 test("signing in through the combined page returns to the chosen destination", async ({ browser }) => {
   const email = newEmail("combined-sign-in");
   await register(await (await newVisitor(browser)).newPage(), email, "Synthetic Returning");

@@ -3,6 +3,7 @@
 import type { ApiResponse } from "@/lib/api/types";
 import { useTranslations } from "next-intl";
 import { useId, useRef, useState } from "react";
+import { EyeIcon, EyeOffIcon } from "@/components/ui/icons";
 import { callApi } from "./api";
 import type { FieldSpec, UploadedFile } from "./types";
 
@@ -23,6 +24,7 @@ export function Field({
 }) {
   const t = useTranslations("ui");
   const id = useId();
+  const [revealed, setRevealed] = useState(false);
   const helpId = spec.help ? `${id}-help` : undefined;
   const errorId = error ? `${id}-error` : undefined;
   const describedBy = [helpId, errorId].filter(Boolean).join(" ") || undefined;
@@ -180,18 +182,25 @@ export function Field({
         <div className="relative">
           <input
             {...common}
-            type={INPUT_TYPES[type] ?? "text"}
+            type={revealed ? "text" : (INPUT_TYPES[type] ?? "text")}
             inputMode={type === "money" ? "decimal" : type === "code" ? "numeric" : undefined}
             autoComplete={type === "code" ? "one-time-code" : (spec.autoComplete ?? "off")}
+            {...(type === "password" ? { autoCapitalize: "none", autoCorrect: "off", spellCheck: false } : {})}
             maxLength={spec.maxLength}
             min={spec.min}
             max={spec.max}
             value={(value as string) ?? ""}
             onChange={(event) => onChange(event.target.value)}
-            className={`control ${type === "money" || type === "number" || type === "code" ? "figures" : ""} ${spec.suffix ? "!pr-14" : ""}`}
+            className={`control ${type === "money" || type === "number" || type === "code" ? "figures" : ""} ${spec.suffix || type === "password" ? "!pr-14" : ""}`}
           />
           {spec.suffix ? (
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-soft">{spec.suffix}</span>
+          ) : null}
+          {type === "password" ? (
+            <button type="button" aria-controls={id} onClick={() => setRevealed(!revealed)} className="absolute inset-y-0 right-0 flex w-12 cursor-pointer items-center justify-center rounded-control text-soft hover:text-ink">
+              {revealed ? <EyeOffIcon /> : <EyeIcon />}
+              <span className="sr-only">{revealed ? t("hidePassword") : t("showPassword")}</span>
+            </button>
           ) : null}
         </div>
       )}

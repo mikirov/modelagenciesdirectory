@@ -7,6 +7,8 @@ const ui = {
   characters: "{used} of {max} characters",
   scoreOf: "{score} out of 5",
   removeFile: "Remove",
+  showPassword: "Show password",
+  hidePassword: "Hide password",
   uploading: "Uploading",
   imageRules: "Up to 4 MB. We remove location data from the picture.",
   fileRules: "PDF, JPG, PNG or WebP, up to 4 MB each. Files are encrypted and stay private.",

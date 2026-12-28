@@ -37,6 +37,10 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
   await page.goto("/app");
   await expect(page).toHaveURL(/\/app\/apply$/);
   await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Application/, /Notifications/, /Menu/]);
+  await page.getByRole("button", { name: "Model", exact: true }).click();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await page.getByRole("button", { name: "Continue as Model" }).click();
+  await page.getByRole("button", { name: "Freelance model", exact: true }).click();
   await expect(page.getByRole("link", { name: "Start application: Freelance model", exact: true })).toBeVisible();
 
   await activate(email, "represented_model");
@@ -154,7 +158,7 @@ test("the member shell logo and the dashboard directory link open the public dir
   await expect(page).toHaveURL(/\/agencies$/);
 });
 
-test("a freelance model sees the shortlist, and no review or report controls", async ({ browser }) => {
+test("a freelance model sees the shortlist and the way to a first review, and no report controls", async ({ browser }) => {
   const page = await (await newVisitor(browser, phone)).newPage();
   const email = newEmail("freelance-home");
   await register(page, email, "Synthetic Freelance Member");
@@ -163,5 +167,6 @@ test("a freelance model sees the shortlist, and no review or report controls", a
   await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Models/, /Notifications/, /Menu/]);
   await expect(page.getByRole("heading", { name: "Saved agencies" })).toBeVisible();
   const links = await page.locator("a").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
-  expect(links.filter((href) => /\/app\/(reviews|reports|relationships)/.test(href ?? ""))).toEqual([]);
+  expect(links).toContain("/app/relationships");
+  expect(links.filter((href) => href?.startsWith("/app/reports"))).toEqual([]);
 });

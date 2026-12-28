@@ -51,7 +51,7 @@ const MOST_STEPS = 5;
 /**
  * What to do next, most urgent first: what others wait for, then what has a
  * consequence, then first steps. Every step is limited to what the role may do,
- * so a freelance model is never pointed to writing reviews or reports.
+ * so a freelance model is never pointed to financial reports.
  * Applications have their own panel on the page, with their next step.
  */
 export async function nextSteps(db: Db, actor: Actor, settings: Settings, wardModelIds: string[] = []): Promise<Step[]> {

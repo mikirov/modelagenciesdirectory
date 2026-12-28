@@ -7,7 +7,7 @@ import { OpButton } from "@/components/form/op-button";
 import { Badge, Details, EmptyState, Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb } from "@/lib/db";
-import { ABUSE_CATEGORIES, ABUSE_PER_PAGE, type ABUSE_SUBJECTS, abuseQueue, abuseSubject, isInvolvedInReport, type AbuseSubject } from "@/lib/domain/cases";
+import { ABUSE_CATEGORIES, ABUSE_PER_PAGE, type ABUSE_SUBJECTS, abuseQueue, abuseSubject, isInvolvedInReport, reportedReviewType, type AbuseSubject } from "@/lib/domain/cases";
 import { namesOf } from "@/lib/domain/names";
 import { dateFormat } from "@/lib/i18n/format";
 import { canStaff, type Actor } from "@/lib/permissions/check";
@@ -16,7 +16,8 @@ import { toneOf } from "@/lib/ui/tones";
 
 /** A page this person can really open. Agencies are public; a model profile is shown in the report itself. */
 function subjectHref(actor: Actor, type: string, id: string, subject: AbuseSubject): string | null {
-  if (type === "agency_review" || type === "model_review") return canStaff(actor, "moderation") ? `/admin/reviews/${type === "agency_review" ? "agency" : "model"}/${id}` : null;
+  const reviewType = reportedReviewType(type);
+  if (reviewType) return canStaff(actor, "moderation") ? `/admin/reviews/${reviewType}/${id}` : null;
   if (type === "agency") return canStaff(actor, "claims") ? `/admin/agencies/${id}` : subject.slug && `/agencies/${subject.slug}`;
   return null;
 }

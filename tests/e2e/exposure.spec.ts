@@ -20,7 +20,8 @@ test("the files sent to every browser hold no secrets, no server settings and no
   expect(text, "the search really covers our own code").toContain("/api/v1/files");
   expect(foundSecrets(text)).toEqual([]);
   // Only names of settings. Even without a value, they would mean server code was bundled for the browser.
-  const settings = [...(await readFile(".env.example", "utf8")).matchAll(/^([A-Z0-9_]+)=/gm)].map((match) => match[1]!).filter((name) => name !== "SITE_URL");
+  // The sign-in library's own browser code reads BETTER_AUTH_SECRET by name; foundSecrets above looks for its value.
+  const settings = [...(await readFile(".env.example", "utf8")).matchAll(/^([A-Z0-9_]+)=/gm)].map((match) => match[1]!).filter((name) => !["SITE_URL", "BETTER_AUTH_SECRET"].includes(name));
   expect(settings.length).toBeGreaterThan(15);
   expect(settings.filter((name) => text.includes(name))).toEqual([]);
   for (const server of ["drizzle-orm", "model_private", "wrapped_key", "date_of_birth"]) expect(text, server).not.toContain(server);

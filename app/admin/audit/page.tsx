@@ -13,7 +13,7 @@ const PATH = "/admin/audit";
 /** Records with a page of their own in administration. */
 const PAGES: Record<string, (id: string) => string> = {
   user: (id) => `/admin/users/${id}`, application: (id) => `/admin/applications/${id}`, agency: (id) => `/admin/agencies/${id}`, dispute: (id) => `/admin/cases/${id}`,
-  agency_review: (id) => `/admin/reviews/agency/${id}`, model_review: (id) => `/admin/reviews/model/${id}`, setting: () => "/admin/settings", notification_template: () => "/admin/settings",
+  agency_review: (id) => `/admin/reviews/agency/${id}`, model_review: (id) => `/admin/reviews/model/${id}`, photographer_review: (id) => `/admin/reviews/photographer/${id}`, brand_review: (id) => `/admin/reviews/brand/${id}`, setting: () => "/admin/settings", notification_template: () => "/admin/settings",
 };
 const shown = (value: unknown): string => (value === null ? "null" : typeof value === "object" ? JSON.stringify(value) : String(value));
 

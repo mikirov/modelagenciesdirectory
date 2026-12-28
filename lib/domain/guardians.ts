@@ -6,8 +6,8 @@ import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
-  agencyReviews, applications, financialReports, guardianApprovals, guardianConsents, guardianRelationships, memberships, modelProfiles,
-  professionalRelationships, userRoles, users, verificationDocuments, verificationRecords,
+  agencyReviews, applications, brandReviews, financialReports, guardianApprovals, guardianConsents, guardianRelationships, memberships, modelProfiles, modelReviews,
+  photographerReviews, professionalRelationships, userRoles, users, verificationDocuments, verificationRecords,
 } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/env";
 import { hashToken, newToken } from "@/lib/files/crypto";
@@ -111,6 +111,13 @@ export async function needsGuardian(db: Db, actor: Actor, consent: ConsentType):
   return true;
 }
 
+/** The approval stores "agency_review" for every kind of review, so the id is looked up in each table. */
+async function moveWaitingReviews(tx: Transaction, which: { id: string } | { reviewerId: string }, values: { status: "submitted" | "withdrawn"; submittedAt?: Date }) {
+  for (const table of [agencyReviews, modelReviews, photographerReviews, brandReviews]) {
+    await tx.update(table).set(values).where(and("id" in which ? eq(table.id, which.id) : eq(table.reviewerId, which.reviewerId), eq(table.status, "awaiting_guardian")));
+  }
+}
+
 export async function askGuardian(tx: Transaction, actor: Actor, subject: "relationship" | "agency_review" | "financial_report", subjectId: string) {
   await tx.insert(guardianApprovals).values({ guardianRelationshipId: actor.guardianRelationshipId!, subject, subjectId });
 }
@@ -154,7 +161,7 @@ async function decideApproval(db: Database, actor: Actor, approvalId: string, ap
       await tx.update(professionalRelationships).set(approved ? { status: "pending" } : { status: "rejected", reason: note })
         .where(and(eq(professionalRelationships.id, id), eq(professionalRelationships.status, "awaiting_guardian")));
     } else if (approval.subject === "agency_review") {
-      await tx.update(agencyReviews).set({ status: approved ? "submitted" : "withdrawn", submittedAt: new Date() }).where(and(eq(agencyReviews.id, id), eq(agencyReviews.status, "awaiting_guardian")));
+      await moveWaitingReviews(tx, { id }, { status: approved ? "submitted" : "withdrawn", submittedAt: new Date() });
     } else {
       await tx.update(financialReports).set(approved ? { status: "submitted", submittedAt: new Date() } : { status: "draft", reason: note })
         .where(and(eq(financialReports.id, id), eq(financialReports.status, "awaiting_guardian")));
@@ -180,7 +187,7 @@ export async function releaseAdults(db: Database): Promise<number> {
       if (!gone) return;
       const id = approval.subjectId;
       if (approval.subject === "relationship") await tx.update(professionalRelationships).set({ status: "pending" }).where(and(eq(professionalRelationships.id, id), eq(professionalRelationships.status, "awaiting_guardian")));
-      else if (approval.subject === "agency_review") await tx.update(agencyReviews).set({ status: "submitted", submittedAt: new Date() }).where(and(eq(agencyReviews.id, id), eq(agencyReviews.status, "awaiting_guardian")));
+      else if (approval.subject === "agency_review") await moveWaitingReviews(tx, { id }, { status: "submitted", submittedAt: new Date() });
       else await tx.update(financialReports).set({ status: "submitted", submittedAt: new Date() }).where(and(eq(financialReports.id, id), eq(financialReports.status, "awaiting_guardian")));
       await audit(tx, { actorId: null, action: "guardian.ended", entityType: approval.subject, entityId: id });
       released += 1;
@@ -279,7 +286,7 @@ export const guardianOperations = [
         // Nobody is left to approve what was waiting, so it must not wait for ever.
         const minor = relationship.minorUserId;
         await tx.update(professionalRelationships).set({ status: "rejected" }).where(and(eq(professionalRelationships.userId, minor), eq(professionalRelationships.status, "awaiting_guardian")));
-        await tx.update(agencyReviews).set({ status: "withdrawn" }).where(and(eq(agencyReviews.reviewerId, minor), eq(agencyReviews.status, "awaiting_guardian")));
+        await moveWaitingReviews(tx, { reviewerId: minor }, { status: "withdrawn" });
         await tx.update(financialReports).set({ status: "draft" }).where(and(eq(financialReports.userId, minor), eq(financialReports.status, "awaiting_guardian")));
         await tx.update(modelProfiles).set({ visibility: "private" }).where(eq(modelProfiles.userId, minor));
         const open = await tx.select().from(applications).where(and(eq(applications.userId, relationship.minorUserId), inArray(applications.status, ["submitted", "under_review", "info_requested"])));

@@ -7,8 +7,8 @@ import * as dto from "@/lib/api/dto";
 import * as f from "@/lib/api/fields";
 import type { Database, Db } from "@/lib/db";
 import {
-  accounts, agencyClaims, agencyInvites, agencyProfiles, agencyRepresentatives, agencyReviews, applications, brandClientProfiles, campaignRecords, files,
-  memberships, modelPrivate, modelProfiles, modelReviews, photographerProfiles, profileClaimDocuments, profileClaims,
+  accounts, agencyClaims, agencyInvites, agencyProfiles, agencyRepresentatives, agencyReviews, applications, brandClientProfiles, brandReviews, campaignRecords, files,
+  memberships, modelPrivate, modelProfiles, modelReviews, photographerProfiles, photographerReviews, profileClaimDocuments, profileClaims,
   professionalRelationships, reviewAppeals, reviewDisputes, reviewEvidence, reviewResponses, sessions, subscriptionRecords, userRoles, users,
 } from "@/lib/db/schema";
 import { PROFILE_CLAIM_TARGET_TYPES, type ProfileClaimTargetType } from "@/lib/db/schema/claims";
@@ -309,6 +309,8 @@ async function relationshipDuplicate(tx: Db, claimantId: string, source: Relatio
     source.agencyId === null ? isNull(professionalRelationships.agencyId) : eq(professionalRelationships.agencyId, source.agencyId),
     source.targetAgencyId === null ? isNull(professionalRelationships.targetAgencyId) : eq(professionalRelationships.targetAgencyId, source.targetAgencyId),
     source.targetModelId === null ? isNull(professionalRelationships.targetModelId) : eq(professionalRelationships.targetModelId, source.targetModelId),
+    source.targetPhotographerId === null ? isNull(professionalRelationships.targetPhotographerId) : eq(professionalRelationships.targetPhotographerId, source.targetPhotographerId),
+    source.targetBrandId === null ? isNull(professionalRelationships.targetBrandId) : eq(professionalRelationships.targetBrandId, source.targetBrandId),
     isNull(professionalRelationships.archivedAt),
     sql`${professionalRelationships.status} <> 'rejected'`,
   )).limit(1);
@@ -331,6 +333,8 @@ async function movePlaceholderHistory(tx: Db, placeholderId: string, claimantId:
   }
   await tx.update(agencyReviews).set({ reviewerId: claimantId }).where(eq(agencyReviews.reviewerId, placeholderId));
   await tx.update(modelReviews).set({ reviewerId: claimantId }).where(eq(modelReviews.reviewerId, placeholderId));
+  await tx.update(photographerReviews).set({ reviewerId: claimantId }).where(eq(photographerReviews.reviewerId, placeholderId));
+  await tx.update(brandReviews).set({ reviewerId: claimantId }).where(eq(brandReviews.reviewerId, placeholderId));
   await tx.update(files).set({ ownerId: claimantId }).where(eq(files.ownerId, placeholderId));
   await tx.update(reviewResponses).set({ authorId: claimantId }).where(eq(reviewResponses.authorId, placeholderId));
   await tx.update(reviewDisputes).set({ openedBy: claimantId }).where(eq(reviewDisputes.openedBy, placeholderId));
@@ -370,6 +374,8 @@ async function hasBlockingPlaceholderReferences(db: Db, userId: string): Promise
     union all select 'professional_relationships' where exists (select 1 from professional_relationships where user_id = ${userId} or decided_by = ${userId})
     union all select 'agency_reviews' where exists (select 1 from agency_reviews where reviewer_id = ${userId})
     union all select 'model_reviews' where exists (select 1 from model_reviews where reviewer_id = ${userId})
+    union all select 'photographer_reviews' where exists (select 1 from photographer_reviews where reviewer_id = ${userId})
+    union all select 'brand_reviews' where exists (select 1 from brand_reviews where reviewer_id = ${userId})
     union all select 'review_responses' where exists (select 1 from review_responses where author_id = ${userId} or decided_by = ${userId})
     union all select 'review_disputes' where exists (select 1 from review_disputes where opened_by = ${userId} or assigned_to = ${userId} or decided_by = ${userId})
     union all select 'review_appeals' where exists (select 1 from review_appeals where opened_by = ${userId} or decided_by = ${userId})
@@ -476,12 +482,14 @@ async function mergeOrTransferPhotographer(tx: Db, claimantId: string, target: P
       visibility,
       claimable: false,
     }).where(eq(photographerProfiles.userId, claimantId));
-    await tx.delete(photographerProfiles).where(eq(photographerProfiles.userId, target.userId));
     outcome = "merged";
   } else {
-    await tx.update(photographerProfiles).set({ userId: claimantId, visibility, claimable: false }).where(eq(photographerProfiles.userId, target.userId));
+    await tx.insert(photographerProfiles).values({ ...target, userId: claimantId, visibility, claimable: false });
     outcome = "transferred";
   }
+  await tx.update(photographerReviews).set({ photographerId: claimantId }).where(eq(photographerReviews.photographerId, target.userId));
+  await tx.update(professionalRelationships).set({ targetPhotographerId: claimantId }).where(eq(professionalRelationships.targetPhotographerId, target.userId));
+  await tx.delete(photographerProfiles).where(eq(photographerProfiles.userId, target.userId));
   const duplicateRelationshipsArchived = await movePlaceholderHistory(tx, target.userId, claimantId);
   const placeholderDeleted = await retirePlaceholder(tx, target.userId, claimantId);
   return { outcome, survivorId: claimantId, duplicateRelationshipsArchived, placeholderDeleted };
@@ -502,12 +510,14 @@ async function mergeOrTransferBrand(tx: Db, claimantId: string, target: BrandRow
       visibility,
       claimable: false,
     }).where(eq(brandClientProfiles.userId, claimantId));
-    await tx.delete(brandClientProfiles).where(eq(brandClientProfiles.userId, target.userId));
     outcome = "merged";
   } else {
-    await tx.update(brandClientProfiles).set({ userId: claimantId, visibility, claimable: false }).where(eq(brandClientProfiles.userId, target.userId));
+    await tx.insert(brandClientProfiles).values({ ...target, userId: claimantId, visibility, claimable: false });
     outcome = "transferred";
   }
+  await tx.update(brandReviews).set({ brandId: claimantId }).where(eq(brandReviews.brandId, target.userId));
+  await tx.update(professionalRelationships).set({ targetBrandId: claimantId }).where(eq(professionalRelationships.targetBrandId, target.userId));
+  await tx.delete(brandClientProfiles).where(eq(brandClientProfiles.userId, target.userId));
   const duplicateRelationshipsArchived = await movePlaceholderHistory(tx, target.userId, claimantId);
   const placeholderDeleted = await retirePlaceholder(tx, target.userId, claimantId);
   return { outcome, survivorId: claimantId, duplicateRelationshipsArchived, placeholderDeleted };

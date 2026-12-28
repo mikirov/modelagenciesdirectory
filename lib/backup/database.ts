@@ -36,10 +36,19 @@ export async function writeDatabase(sql: postgres.Sql, archive: Archive): Promis
       const stream = await tx.unsafe(`copy public.${quoted(table.name)} (${table.columns.map(quoted).join(", ")}) from stdin`).writable();
       await pipeline(Readable.from([table.rows]), stream);
     }
+    // Materialized, because Postgres may otherwise look for the sequence of a system table first, which fails the restore.
     await tx.unsafe(`
-      select setval(pg_get_serial_sequence(format('public.%I', c.table_name), c.column_name), coalesce(x.max, 1), x.max is not null)
-      from information_schema.columns c,
-        lateral (select (xpath('/row/max/text()', query_to_xml(format('select max(%I) from public.%I', c.column_name, c.table_name), false, true, '')))[1]::text::bigint as max) x
-      where c.table_schema = 'public' and pg_get_serial_sequence(format('public.%I', c.table_name), c.column_name) is not null`);
+      with site_columns as materialized (
+        select c.table_name, c.column_name from information_schema.columns c
+        join pg_tables t on t.schemaname = 'public' and t.tablename = c.table_name
+        where c.table_schema = 'public'
+      ), counters as materialized (
+        select table_name, column_name, pg_get_serial_sequence(format('public.%I', table_name), column_name) as sequence from site_columns
+      ), numbered as materialized (
+        select * from counters where sequence is not null
+      )
+      select setval(n.sequence, coalesce(x.max, 1), x.max is not null)
+      from numbered n,
+        lateral (select (xpath('/row/max/text()', query_to_xml(format('select max(%I) from public.%I', n.column_name, n.table_name), false, true, '')))[1]::text::bigint as max) x`);
   });
 }

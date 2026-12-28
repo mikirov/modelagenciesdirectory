@@ -772,6 +772,34 @@ describe("profile claim decisions", () => {
     });
   });
 
+  test("a photographer or brand that was already reviewed can be claimed, with or without a profile of one's own", async () => {
+    for (const type of ["photographer", "brand"] as const) {
+      const [profiles, reviews, target, makeTarget, role] = type === "photographer"
+        ? [schema.photographerProfiles, schema.photographerReviews, "targetPhotographerId", makePhotographerTarget, "photographer"] as const
+        : [schema.brandClientProfiles, schema.brandReviews, "targetBrandId", makeBrandTarget, "brand_client"] as const;
+      for (const ownProfile of [false, true]) {
+        const placeholder = await makePlaceholder(role);
+        await makeTarget(placeholder);
+        const reviewer = await makeUser({ roles: ["represented_model"] });
+        const [relationship] = await db.insert(schema.professionalRelationships).values({
+          userId: reviewer, role: "represented_model", [target]: placeholder, kind: "booking", startedOn: "2025-01-01", description: "Synthetic verified relationship.", status: "verified",
+        }).returning();
+        const text = { reviewerId: reviewer, reviewerRole: "represented_model" as const, relationshipId: relationship!.id, title: "Synthetic review", body: "Synthetic review body.", status: "published" as const };
+        if (type === "photographer") await db.insert(schema.photographerReviews).values({ ...text, photographerId: placeholder });
+        else await db.insert(schema.brandReviews).values({ ...text, brandId: placeholder });
+
+        const person = await makeUser();
+        if (ownProfile) await makeTarget(person, { claimable: false });
+        const claim = await submitClaim(person, type, placeholder);
+        expect([type, ownProfile, await outcome(decideClaim(staff, claim.id, { approve: true }))]).toEqual([type, ownProfile, "ok"]);
+        expect((await db.select().from(schema.professionalRelationships).where(eq(schema.professionalRelationships.id, relationship!.id)))[0]).toMatchObject({ [target]: person });
+        expect((await db.select().from(reviews).where(eq(reviews.relationshipId, relationship!.id)))[0]).toMatchObject({ [`${type}Id`]: person, status: "published" });
+        expect(await db.$count(profiles, eq(profiles.userId, person))).toBe(1);
+        expect(await db.$count(schema.users, eq(schema.users.id, placeholder))).toBe(0);
+      }
+    }
+  });
+
   test("copies a missing private row and keeps minor model profiles private", async () => {
     const target = await makeModelTarget(await makePlaceholder(), { dateOfBirth: "2012-06-01", visibility: "members" });
     const [existing] = await db.insert(schema.modelProfiles).values({

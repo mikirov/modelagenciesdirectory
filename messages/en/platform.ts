@@ -57,7 +57,7 @@ const platform = {
     system: "System", asStaff: "As staff", clear: "Clear filters", times: "Times are shown in {zone}.", allOf: "Everything about this record",
     entities: {
       abuse_report: "Abuse report", agency: "Agency", agency_review: "Agency review", appeal: "Appeal", application: "Application", campaign: "Campaign", claim: "Agency claim", data_request: "Data request", dispute: "Dispute", file: "File", financial_report: "Financial report",
-      guardian_relationship: "Guardian", membership: "Membership", checkout: "Checkout", model: "Model profile", model_review: "Model review", notification_template: "Notification email", policy: "Policy", profile_claim: "Profile claim", relationship: "Relationship", response: "Reply", brand: "Brand profile", photographer: "Photographer profile", setting: "Setting", support_case: "Support case", user: "Account", verification: "Check",
+      guardian_relationship: "Guardian", membership: "Membership", checkout: "Checkout", model: "Model profile", model_review: "Model review", notification_template: "Notification email", policy: "Policy", profile_claim: "Profile claim", relationship: "Relationship", response: "Reply", brand: "Brand profile", brand_review: "Brand review", photographer: "Photographer profile", photographer_review: "Photographer review", setting: "Setting", support_case: "Support case", user: "Account", verification: "Check",
     },
     actions: {
       abuse: { close: "Abuse report closed", report: "Abuse reported" },

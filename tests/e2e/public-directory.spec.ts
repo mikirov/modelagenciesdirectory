@@ -44,6 +44,7 @@ const mark = (label: string) => `SECRET-${label}-${randomUUID().slice(0, 8)}`;
 
 let visible: Array<{ path: string; href: string; name: string; country: string; imageId: string }>;
 let gated: string[];
+let agencyCity: string;
 let hidden: Array<{ path: string; name: string; href: string; emptyTitle: string }>;
 let archived: Array<{ path: string; href: string; name: string; imageId: string }>;
 let privateBrand: { href: string; name: string; imageId: string };
@@ -55,7 +56,7 @@ test.beforeAll(async () => {
   const agencyName = `Synthetic Agency ${randomUUID().slice(0, 6)}`;
   const agency = await sampleAgency("mother", agencyName);
   const agencyImage = await imageFile(agencyOwner.id, "agency_logo");
-  const agencyCity = mark("CITY-AGENCY");
+  agencyCity = `Synthetic City ${randomUUID().slice(0, 8)}`;
   const agencyDescription = mark("DESCRIPTION-AGENCY");
   await sql`update agency_profiles set logo_file_id = ${agencyImage}, city = ${agencyCity}, description = ${agencyDescription}, country = 'IT' where id = ${agency.id}`;
 
@@ -89,7 +90,7 @@ test.beforeAll(async () => {
     { path: "/photographers", href: `/photographers/${photographer.userId}`, name: photographer.name, country: "FR", imageId: photographerImage },
     { path: "/brands", href: `/brands/${brand.userId}`, name: brand.name, country: "DE", imageId: brandImage },
   ];
-  gated = [agencyCity, agencyDescription, modelCity, modelBio, portfolio, photographerCity, website, representative, position];
+  gated = [agencyDescription, modelCity, modelBio, portfolio, photographerCity, website, representative, position];
 
   const privateOwner = await person("private-model");
   const privateModel = await sampleModelProfile(privateOwner.email, { visibility: "private" });
@@ -98,6 +99,8 @@ test.beforeAll(async () => {
   const suspendedOwner = await person("suspended-model");
   const suspendedModel = await sampleModelProfile(suspendedOwner.email);
   await sql`update users set suspended_at = now() where id = ${suspendedOwner.id}`;
+  const rolelessOwner = await person("roleless-model");
+  const rolelessModel = await sampleModelProfile(rolelessOwner.email, { withRole: false });
   const rolelessBrandOwner = await person("roleless-brand");
   const rolelessBrand = await sampleBrandProfile(rolelessBrandOwner.email);
 
@@ -141,6 +144,7 @@ test.beforeAll(async () => {
     { path: "/models", name: privateModel.name, href: `/models/${privateModel.slug}`, emptyTitle: "No model matches this search" },
     { path: "/models", name: minorModel.name, href: `/models/${minorModel.slug}`, emptyTitle: "No model matches this search" },
     { path: "/models", name: suspendedModel.name, href: `/models/${suspendedModel.slug}`, emptyTitle: "No model matches this search" },
+    { path: "/models", name: rolelessModel.name, href: `/models/${rolelessModel.slug}`, emptyTitle: "No model matches this search" },
     { path: "/brands", name: rolelessBrand.name, href: `/brands/${rolelessBrand.userId}`, emptyTitle: "No brand matches this search" },
     { path: "/brands", name: privateBrandProfile.name, href: privateBrand.href, emptyTitle: "No brand matches this search" },
   ];
@@ -150,7 +154,7 @@ const CARD_KINDS = { "/agencies": "agency", "/models": "model", "/photographers"
 const cardPath = (directory: string, href: string) => `/og/${CARD_KINDS[directory as keyof typeof CARD_KINDS]}/${href.split("/").pop()}`;
 
 const TABS = [
-  { label: "Agencies", path: "/agencies", heading: "Agency directory", metaTitle: "Model agency directory: search by name and country", emptyTitle: "No agency matches this search" },
+  { label: "Agencies", path: "/agencies", heading: "Agency directory", metaTitle: "Model agency directory: search by name, city and country", emptyTitle: "No agency matches this search" },
   { label: "Models", path: "/models", heading: "Model directory", metaTitle: "Model directory: search models by name and country", emptyTitle: "No model matches this search" },
   { label: "Photographers", path: "/photographers", heading: "Photographer directory", metaTitle: "Photographer directory: search photographers by name and country", emptyTitle: "No photographer matches this search" },
   { label: "Brands", path: "/brands", heading: "Brand directory", metaTitle: "Brand directory: search brands and clients by name and country", emptyTitle: "No brand matches this search" },
@@ -195,6 +199,7 @@ test("the four public directory tabs render summary cards without gated details"
     expect(html).toContain(item.name);
     expect(html).toContain(`/api/media/${item.imageId}`);
     expect(html).toContain(countryName(item.country));
+    if (tab.path === "/agencies") expect(html).toContain(agencyCity);
     for (const marker of gated) expect.soft(html, `${tab.path} leaked ${marker}`).not.toContain(marker);
 
     const image = await request.get(`/api/media/${item.imageId}`);

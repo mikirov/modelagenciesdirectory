@@ -219,6 +219,8 @@ export interface AbuseSubject {
   imageId: string | null;
 }
 
+export const reportedReviewType = (subjectType: string): ReviewType | null => REVIEW_TYPES.find((type) => subjectType === `${type}_review`) ?? null;
+
 /** What the report is about, as members see it. Null when it no longer exists. */
 export async function abuseSubject(db: Db, report: Pick<AbuseReport, "subjectType" | "subjectId">): Promise<AbuseSubject | null> {
   const id = report.subjectId;
@@ -238,7 +240,7 @@ export async function abuseSubject(db: Db, report: Pick<AbuseReport, "subjectTyp
     const [row] = await db.select().from(brandClientProfiles).where(eq(brandClientProfiles.userId, id)).limit(1);
     return row ? { name: row.companyName, title: null, text: "", slug: null, link: row.website, imageId: row.profileImageFileId } : null;
   }
-  const reviewType = report.subjectType === "agency_review" ? "agency" : report.subjectType === "model_review" ? "model" : report.subjectType === "photographer_review" ? "photographer" : report.subjectType === "brand_review" ? "brand" : null;
+  const reviewType = reportedReviewType(report.subjectType);
   const review = reviewType ? await getReview(db, reviewType, id) : null;
   return review ? { name: await targetName(db, review), title: review.title, text: review.body, slug: null, link: null, imageId: null } : null;
 }
@@ -254,7 +256,8 @@ export async function isInvolvedInReport(db: Db, actor: Actor, report: Pick<Abus
   if (report.subjectType === "photographer" || report.subjectType === "brand") {
     return report.subjectId === actor.userId || (await isGuardianOf(db, actor.userId, report.subjectId));
   }
-  const review = await getReview(db, report.subjectType === "agency_review" ? "agency" : "model", report.subjectId);
+  const reviewType = reportedReviewType(report.subjectType);
+  const review = reviewType ? await getReview(db, reviewType, report.subjectId) : null;
   return review !== null && isInvolvedInReview(db, actor, review);
 }
 
@@ -273,8 +276,11 @@ export async function abuseQueue(db: Db, filter: { status?: "open" | "closed"; c
   return { rows, total: total?.n ?? 0 };
 }
 
-export const ABUSE_SUBJECTS = ["agency", "agency_review", "model", "model_review", "photographer", "brand"] as const;
+export const ABUSE_SUBJECTS = ["agency", "agency_review", "model", "model_review", "photographer", "photographer_review", "brand", "brand_review"] as const;
 export const ABUSE_CATEGORIES = ["inaccurate", "personal_information", "harassment", "discrimination", "fake", "impersonation", "minor_safety", "other"] as const;
+const ACCOUNT_SUBJECTS: readonly string[] = ["photographer", "brand"];
+const abuseReportInput = z.object({ subjectType: f.choice(ABUSE_SUBJECTS), subjectId: z.string().trim().min(1).max(200), category: f.choice(ABUSE_CATEGORIES), body: f.text(2000, 10) })
+  .refine(({ subjectType, subjectId }) => ACCOUNT_SUBJECTS.includes(subjectType) || f.uuid.safeParse(subjectId).success, { path: ["subjectId"], message: f.code("not_found") });
 
 export const caseOperations = [
   op({
@@ -340,7 +346,7 @@ export const caseOperations = [
   }),
   op({
     method: "POST", path: "/abuse-reports", tag: "Safety", summary: "Report content to moderators", auth: "user", output: dto.createdDto, limit: { max: 20, windowSeconds: 86_400 },
-    input: z.object({ subjectType: f.choice(ABUSE_SUBJECTS), subjectId: f.uuid, category: f.choice(ABUSE_CATEGORIES), body: f.text(2000, 10) }),
+    input: abuseReportInput,
     handler: async ({ db, actor, input }) => {
       const [row] = await db.insert(abuseReports).values({ reporterId: actor.userId, ...input }).returning({ id: abuseReports.id });
       await audit(db, { actorId: actor.userId, action: "abuse.report", entityType: "abuse_report", entityId: row!.id, details: { category: input.category } });

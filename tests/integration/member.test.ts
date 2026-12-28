@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { and, eq, sql } from "drizzle-orm";
 import { GET as dailyRoute } from "@/app/api/cron/daily/route";
 import { schema } from "@/lib/db";
-import { AGENCY_DIMENSIONS, ERASED_DOMAIN, MODEL_DIMENSIONS, type MemberRole } from "@/lib/domain/constants";
+import { AGENCY_DIMENSIONS, BRAND_DIMENSIONS, ERASED_DOMAIN, MODEL_DIMENSIONS, PHOTOGRAPHER_DIMENSIONS, type MemberRole } from "@/lib/domain/constants";
 import { runDaily } from "@/lib/domain/daily";
 import { layoutFor, nextSteps, reportTotals } from "@/lib/domain/dashboard";
 import { cleanErasedFiles } from "@/lib/domain/erasure";
@@ -11,7 +11,7 @@ import { isClaimableOwner, isClaimableTarget, resolveClaimTarget } from "@/lib/d
 import { dataSubjects } from "@/lib/domain/privacy";
 import { loadSettings } from "@/lib/domain/settings";
 import { getStorage } from "@/lib/files/storage";
-import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload, uploadImage } from "./setup";
+import { actorFor, agencyAnswers, call, db, makeAgency, makeBrand, makeModel, makePhotographer, makeUser, outcome, reset, setSetting, upload, uploadImage } from "./setup";
 
 let admin: string, helper: string, verifier: string, moderator: string;
 beforeEach(async () => {
@@ -31,8 +31,9 @@ const erase = (id: string, by = admin, confirm = true) => call<{ filesDeleted: n
 const review = (dimensions: readonly string[], marker: string) => ({
   title: `Synthetic title ${marker}`, body: `Synthetic review text ${marker}, written by an automated test. It describes the work and nothing else.`, truthful: true,
   scores: Object.fromEntries(dimensions.map((dimension) => [dimension, 4])),
+  ...(dimensions === AGENCY_DIMENSIONS ? { answers: agencyAnswers } : {}),
 });
-async function relate(userId: string, target: { agencyId?: string; modelId?: string }, verify = true) {
+async function relate(userId: string, target: { agencyId?: string; modelId?: string; photographerId?: string; brandId?: string }, verify = true) {
   const { id } = await call<{ id: string }>(userId, "POST", "/relationships", { ...target, kind: "booking", startedOn: "2026-01-10", endedOn: "2026-02-10", description: "Synthetic booking PRIVATE-DESCRIPTION.", files: [await upload(userId, "relationship")] });
   if (verify) await call(verifier, "POST", `/admin/relationships/${id}/decide`, { status: "verified" });
   return id;
@@ -90,13 +91,12 @@ describe("home", () => {
     ]);
   });
 
-  test("freelance models are never pointed to reviews or reports", async () => {
+  test("freelance models can document work, but are never pointed to financial reports", async () => {
     const user = await makeUser({ roles: ["freelance_model"] });
     await makeModel(user);
     const steps = await nextSteps(db, await actorFor(user), await loadSettings(db));
-    expect(steps.length).toBeGreaterThan(0);
-    expect(steps.some((step) => ["review", "relationship", "findModels", "report", "amend", "evidence"].includes(step.key))).toBe(false);
-    expect(layoutFor(["freelance_model"])).not.toContain("reviews");
+    expect(steps.map((step) => step.key)).toContain("relationship");
+    expect(steps.map((step) => step.key)).not.toContain("report");
     expect(layoutFor(["freelance_model"])).not.toContain("totals");
   });
 
@@ -301,7 +301,7 @@ describe("deleting an account", () => {
 
     const statusOf = async (reviewId: string) => (await db.select().from(schema.agencyReviews).where(eq(schema.agencyReviews.id, reviewId)))[0]!.status;
     expect([await statusOf(mine.id), await statusOf(waiting.id)]).toEqual(["published", "withdrawn"]);
-    expect(await db.$count(schema.reviewScores)).toBe(8 + 8 + 6);
+    expect(await db.$count(schema.reviewScores)).toBe(2 * AGENCY_DIMENSIONS.length + MODEL_DIMENSIONS.length);
     expect(await db.$count(schema.modelReviews, eq(schema.modelReviews.id, about.id))).toBe(1);
     expect((await db.select().from(schema.modelProfiles))[0]).toMatchObject({ visibility: "private", professionalName: "Former member", bio: "", portfolioUrl: null });
     const reports = await db.select().from(schema.financialReports);
@@ -346,6 +346,49 @@ describe("deleting an account", () => {
     expect(await outcome(call(staff, "POST", `/admin/profile-claims/${claim!.id}/decide`, { approve: true }))).toBe("wrong_state");
     expect((await db.select().from(schema.modelProfiles).where(eq(schema.modelProfiles.id, model.id)))[0]).toMatchObject({ userId: user, claimable: true });
     expect(await db.select().from(schema.userRoles).where(eq(schema.userRoles.userId, claimant))).toEqual([]);
+  });
+
+  test("a photographer or brand that others worked with and reviewed can be deleted, and those reviews stay", async () => {
+    await setSetting("reviews.reply_window_days", 0);
+    const writer = await makeUser({ roles: ["represented_model"] });
+    for (const type of ["photographer", "brand"] as const) {
+      const name = `Erasable ${type} person`;
+      const user = await (type === "photographer" ? makePhotographer : makeBrand)({ name });
+      const target = type === "photographer" ? { photographerId: user } : { brandId: user };
+      const { id } = await call<{ id: string }>(writer, "POST", "/reviews", { relationshipId: await relate(writer, target), ...review(type === "photographer" ? PHOTOGRAPHER_DIMENSIONS : BRAND_DIMENSIONS, `KEPT ${type}`) });
+      await call(moderator, "POST", `/admin/reviews/${type}/${id}/moderate`, { action: "approve" });
+      await db.update(schema.memberships).set({ status: "expired" }).where(eq(schema.memberships.userId, user));
+      expect([type, await outcome(erase((await ask(user, { kind: "deletion" })).id))]).toEqual([type, "ok"]);
+
+      const profiles = type === "photographer" ? schema.photographerProfiles : schema.brandClientProfiles;
+      const [profile] = await db.select().from(profiles).where(eq(profiles.userId, user));
+      expect(profile).toMatchObject({ visibility: "private", publicListing: false, claimable: false, country: "ZZ" });
+      for (const trace of [name, "portfolio.example.test", "brand.example.test", "Paris", "Director"]) expect(JSON.stringify(profile)).not.toContain(trace);
+      const reviews = type === "photographer" ? schema.photographerReviews : schema.brandReviews;
+      expect((await db.select({ status: reviews.status }).from(reviews).where(eq(reviews.id, id)))[0]!.status).toBe("published");
+    }
+  });
+
+  test("a photographer or brand nobody worked with leaves no profile behind", async () => {
+    for (const user of [await makePhotographer(), await makeBrand()]) {
+      await db.update(schema.memberships).set({ status: "expired" }).where(eq(schema.memberships.userId, user));
+      await erase((await ask(user, { kind: "deletion" })).id);
+    }
+    expect([await db.$count(schema.photographerProfiles), await db.$count(schema.brandClientProfiles)]).toEqual([0, 0]);
+  });
+
+  test("evidence for a reported photographer or brand review stays until the report is closed", async () => {
+    await setSetting("reviews.reply_window_days", 0);
+    for (const type of ["photographer", "brand"] as const) {
+      const user = await makeUser({ roles: ["represented_model"] });
+      const target = type === "photographer" ? { photographerId: await makePhotographer() } : { brandId: await makeBrand() };
+      const { id } = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId: await relate(user, target), ...review(type === "photographer" ? PHOTOGRAPHER_DIMENSIONS : BRAND_DIMENSIONS, "D") });
+      const [report] = await db.insert(schema.abuseReports).values({ reporterId: moderator, subjectType: `${type}_review`, subjectId: id, category: "fake", body: "Synthetic abuse report." }).returning();
+      await db.update(schema.memberships).set({ status: "expired" }).where(eq(schema.memberships.userId, user));
+      expect([type, await erase((await ask(user, { kind: "deletion" })).id)]).toEqual([type, { filesDeleted: 0, filesHeld: 1 }]);
+      await db.update(schema.abuseReports).set({ status: "closed" }).where(eq(schema.abuseReports.id, report!.id));
+      expect(await cleanErasedFiles(db)).toBe(1);
+    }
   });
 
   test("an account that only ever used Google can ask, and its sign-in is removed", async () => {
@@ -419,7 +462,8 @@ describe("deleting an account", () => {
       applicationId, agencyId, tokenHash: "hash-erasure-task-2", expiresAt: new Date(Date.now() + 86_400_000),
     });
     const { id } = await ask(user, { kind: "deletion" });
-    expect(await erase(id)).toEqual({ filesDeleted: 3, filesHeld: 0 });
+    expect(await erase(id)).toEqual({ filesDeleted: 2, filesHeld: 0 });
+    expect(await db.$count(schema.files, and(eq(schema.files.ownerId, user), sql`deleted_at is null`))).toBe(0);
     const [erasedApplication] = await db.select().from(schema.applications).where(eq(schema.applications.id, applicationId));
     expect(erasedApplication).toMatchObject({ status: "withdrawn", answers: {} });
     const [agency] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agencyId));

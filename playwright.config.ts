@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 import { existsSync } from "node:fs";
 
 const PORT = Number(process.env.E2E_PORT ?? 3200);
+export const E2E_URL = `http://localhost:${PORT}`;
 export const E2E_DATABASE_URL = process.env.E2E_DATABASE_URL ?? "postgres://mad:mad@localhost:5432/mad_e2e";
 // Set when browsers are installed outside Playwright's own cache.
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM;
@@ -24,17 +25,17 @@ export default defineConfig({
   workers: 2,
   reporter: [["list"]],
   use: {
-    baseURL: `http://localhost:${PORT}`,
+    baseURL: E2E_URL,
     trace: "retain-on-failure",
     launchOptions: executablePath && existsSync(executablePath) ? { executablePath } : {},
   },
   webServer: {
     command: `bunx next start -p ${PORT}`,
-    url: `http://localhost:${PORT}/api/health`,
+    url: `${E2E_URL}/api/health`,
     reuseExistingServer: false,
     env: {
       ...SERVER_SECRETS,
-      SITE_URL: `http://localhost:${PORT}`,
+      SITE_URL: E2E_URL,
       STRIPE_STUB_PORT: "12998",
       SMTP_HOST: "",
       STRIPE_PRICE_FREELANCE_MODEL: "",

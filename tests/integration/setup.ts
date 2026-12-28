@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { getDb, schema } from "@/lib/db";
-import { ROLE_PRODUCT, type MemberRole, type StaffRole } from "@/lib/domain/constants";
+import { AGENCY_YES_NO_QUESTIONS, ROLE_PRODUCT, type MemberRole, type StaffRole } from "@/lib/domain/constants";
 import { loadSettings } from "@/lib/domain/settings";
 import { loadActor } from "@/lib/permissions/load-actor";
 
@@ -52,6 +52,23 @@ export async function makeModel(userId: string, dateOfBirth = "1999-05-05") {
   await db.insert(schema.modelPrivate).values({ modelProfileId: model!.id, dateOfBirth });
   return model!;
 }
+
+export async function makePhotographer(options: { name?: string } = {}) {
+  const userId = await makeUser({ roles: ["photographer"], name: options.name });
+  await db.insert(schema.photographerProfiles).values({ userId, professionalName: options.name ?? "Sample Photographer", country: "FR", city: "Paris", portfolioUrl: "https://portfolio.example.test" });
+  return userId;
+}
+
+export async function makeBrand(options: { name?: string } = {}) {
+  const userId = await makeUser({ roles: ["brand_client"], name: options.name });
+  await db.insert(schema.brandClientProfiles).values({
+    userId, companyName: options.name ?? "Sample Brand", country: "FR", website: "https://brand.example.test", representativeName: options.name ?? "Sample Representative", position: "Director",
+  });
+  return userId;
+}
+
+/** An agency review needs an answer to every yes or no question. */
+export const agencyAnswers = Object.fromEntries(AGENCY_YES_NO_QUESTIONS.map((question) => [question, true]));
 
 interface SimulatedSession {
   secondFactorVerified?: boolean;

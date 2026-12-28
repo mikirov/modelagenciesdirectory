@@ -20,9 +20,9 @@ async function makePhotographerProfile(owner: string) {
   return image;
 }
 
-describe("a minor who also holds the photographer role", () => {
-  test("is hidden from both photographer directories and their portrait is not public", async () => {
-    const minor = await makeUser({ roles: ["freelance_model", "photographer"] });
+describe("a minor whose role is photographer", () => {
+  test("with a model profile from before is hidden from both photographer directories and their portrait is not public", async () => {
+    const minor = await makeUser({ roles: ["photographer"] });
     const model = await makeModel(minor, minorBirth());
     // The guardian hid the model profile; the photographer profile was left visible.
     await db.update(schema.modelProfiles).set({ visibility: "private" }).where(eq(schema.modelProfiles.id, model.id));

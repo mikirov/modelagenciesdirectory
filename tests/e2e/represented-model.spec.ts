@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { E2E_URL } from "../../playwright.config";
 import { grantRole, grantStaff, pdf, sampleAgency, sql } from "./fixtures";
 import { newEmail, newVisitor, PASSWORD, register, turnOnTwoFactor } from "./helpers";
 
@@ -193,7 +194,8 @@ test("represented model creating a new agency can generate, copy and replace the
   const linkInput = page.getByLabel("Invite link");
   await expect(linkInput).toBeVisible();
   const firstUrl = await linkInput.inputValue();
-  expect(firstUrl).toMatch(/^http:\/\/localhost:3200\/agency-invite\/[A-Za-z0-9_-]+$/);
+  const inviteLink = new RegExp(`^${E2E_URL}/agency-invite/[A-Za-z0-9_-]+$`);
+  expect(firstUrl).toMatch(inviteLink);
   await expect(page.getByText(/^Works until /)).toBeVisible();
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByText("Link copied.")).toBeVisible();
@@ -209,7 +211,7 @@ test("represented model creating a new agency can generate, copy and replace the
   await expect(linkInput).not.toHaveValue(firstUrl);
   const secondUrl = await linkInput.inputValue();
   expect(secondUrl).not.toBe(firstUrl);
-  expect(secondUrl).toMatch(/^http:\/\/localhost:3200\/agency-invite\/[A-Za-z0-9_-]+$/);
+  expect(secondUrl).toMatch(inviteLink);
 
   const visitor = await (await newVisitor(browser)).newPage();
   await visitor.goto(`/agency-invite/${token}`);

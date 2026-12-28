@@ -31,19 +31,14 @@ describe("the database refuses what the application should never attempt", () =>
 
   const text = { title: "Synthetic", body: "Synthetic review body" };
 
-  test("agency review by a photographer", async () => {
-    expect(await refusal(db.insert(schema.agencyReviews).values({ ...text, reviewerId: memberId, reviewerRole: "photographer", agencyId, relationshipId }))).toBe("agency_review_direction");
+  test("an agency reviewing itself", async () => {
+    expect(await refusal(db.insert(schema.agencyReviews).values({ ...text, reviewerId: memberId, reviewerRole: "mother_agency", reviewerAgencyId: agencyId, agencyId, relationshipId }))).toBe("agency_review_not_own");
   });
-  test("agency review by a freelance model", async () => {
-    expect(await refusal(db.insert(schema.agencyReviews).values({ ...text, reviewerId: memberId, reviewerRole: "freelance_model", agencyId, relationshipId }))).toBe("agency_review_direction");
-  });
-  test("model review by a represented model", async () => {
-    expect(await refusal(db.insert(schema.modelReviews).values({ ...text, reviewerId: memberId, reviewerRole: "represented_model", modelId, relationshipId }))).toBe("model_review_direction");
-  });
-  test("relationship with two targets, or the wrong kind of target", async () => {
+  test("relationship with two targets, none, or the member's own agency", async () => {
     const base = { userId: memberId, kind: "booking" as const, startedOn: "2026-01-01", description: "Synthetic" };
-    expect(await refusal(db.insert(schema.professionalRelationships).values({ ...base, role: "mother_agency", targetAgencyId: agencyId, targetModelId: modelId }))).toMatch(/relationship_/);
-    expect(await refusal(db.insert(schema.professionalRelationships).values({ ...base, role: "photographer", targetAgencyId: agencyId }))).toBe("relationship_direction");
+    expect(await refusal(db.insert(schema.professionalRelationships).values({ ...base, role: "mother_agency", targetAgencyId: agencyId, targetModelId: modelId }))).toBe("relationship_one_target");
+    expect(await refusal(db.insert(schema.professionalRelationships).values({ ...base, role: "photographer" }))).toBe("relationship_one_target");
+    expect(await refusal(db.insert(schema.professionalRelationships).values({ ...base, role: "mother_agency", agencyId, targetAgencyId: agencyId }))).toBe("relationship_not_own_agency");
   });
   test("one live review per relationship, conduct-only categories, scores 1 to 5", async () => {
     const values = { ...text, reviewerId: memberId, reviewerRole: "represented_model" as const, agencyId, relationshipId };

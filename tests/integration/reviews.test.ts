@@ -1,15 +1,18 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { AGENCY_DIMENSIONS, MODEL_DIMENSIONS } from "@/lib/domain/constants";
+import { AGENCY_DIMENSIONS, BRAND_DIMENSIONS, MEMBER_ROLES, MODEL_DIMENSIONS, PHOTOGRAPHER_DIMENSIONS } from "@/lib/domain/constants";
+import { releaseAdults } from "@/lib/domain/guardians";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { publishDue } from "@/lib/domain/reviews";
-import { call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload } from "./setup";
+import { agencyAnswers, call, db, makeAgency, makeBrand, makeModel, makePhotographer, makeUser, outcome, reset, setSetting, upload } from "./setup";
 
 const scores = (dimensions: readonly string[], value = 4) => Object.fromEntries(dimensions.map((dimension) => [dimension, value]));
 const text = { title: "Synthetic review title", body: "Synthetic review text written by an automated test. It describes the work and nothing else.", truthful: true };
-const agencyReview = { ...text, scores: scores(AGENCY_DIMENSIONS) };
+const agencyReview = { ...text, scores: scores(AGENCY_DIMENSIONS), answers: agencyAnswers };
 const modelReview = { ...text, scores: scores(MODEL_DIMENSIONS) };
+const photographerReview = { ...text, scores: scores(PHOTOGRAPHER_DIMENSIONS) };
+const brandReview = { ...text, scores: scores(BRAND_DIMENSIONS) };
 
 let moderator: string, verifier: string, judge: string, judge2: string;
 beforeEach(async () => {
@@ -20,7 +23,8 @@ beforeEach(async () => {
   judge2 = await makeUser({ staff: ["case_reviewer"] });
 });
 
-async function relate(userId: string, target: { agencyId?: string; modelId?: string }, verify = true) {
+interface Target { agencyId?: string; modelId?: string; photographerId?: string; brandId?: string }
+async function relate(userId: string, target: Target, verify = true) {
   const { id } = await call<{ id: string }>(userId, "POST", "/relationships", { ...target, kind: "booking", startedOn: "2026-01-10", endedOn: "2026-02-10", description: "Synthetic booking for an automated test.", files: [await upload(userId, "relationship")] });
   if (verify) await call(verifier, "POST", `/admin/relationships/${id}/decide`, { status: "verified" });
   return id;
@@ -38,24 +42,24 @@ const visible = (agencyId: string) => publishedReviews(db, "agency", agencyId);
 
 describe("who can document and review what", () => {
   test("every role, through the real API", async () => {
-    const local = await makeAgency("mother"), mother = await makeAgency("mother");
-    const model = await makeModel(await makeUser({ roles: ["represented_model"] }));
-    const attempt = async (role: Parameters<typeof makeUser>[0] extends infer _ ? "freelance_model" | "represented_model" | "mother_agency" | "mother_agency" | "photographer" | "brand_client" : never, target: { agencyId?: string; modelId?: string }) => {
+    const targets: Target[] = [
+      { agencyId: (await makeAgency("mother")).id }, { modelId: (await makeModel(await makeUser({ roles: ["represented_model"] }))).id },
+      { photographerId: await makePhotographer() }, { brandId: await makeBrand() },
+    ];
+    for (const role of MEMBER_ROLES) {
       const user = await makeUser({ roles: [role] });
-      return outcome(relate(user, target, false));
-    };
-    expect(await attempt("freelance_model", { agencyId: local.id })).toBe("role_not_allowed");
-    expect(await attempt("freelance_model", { modelId: model.id })).toBe("role_not_allowed");
-    expect(await attempt("represented_model", { agencyId: local.id })).toBe("ok");
-    expect(await attempt("represented_model", { agencyId: mother.id })).toBe("ok");
-    expect(await attempt("represented_model", { modelId: model.id })).toBe("role_not_allowed");
-    expect(await attempt("mother_agency", { agencyId: local.id })).toBe("role_not_allowed");
-    expect(await attempt("mother_agency", { agencyId: mother.id })).toBe("role_not_allowed");
-    expect(await attempt("mother_agency", { modelId: model.id })).toBe("ok");
-    for (const role of ["photographer", "brand_client"] as const) {
-      expect(await attempt(role, { agencyId: local.id })).toBe("role_not_allowed");
-      expect(await attempt(role, { modelId: model.id })).toBe("ok");
+      for (const target of targets) expect([role, target, await outcome(relate(user, target, false))]).toEqual([role, target, "ok"]);
     }
+  });
+
+  test("nobody documents work with themselves or their own agency", async () => {
+    const owner = await makeUser({ roles: ["mother_agency"] });
+    const model = await makeUser({ roles: ["represented_model"] });
+    const [photographer, brand] = [await makePhotographer(), await makeBrand()];
+    expect(await outcome(relate(owner, { agencyId: (await makeAgency("mother", owner)).id }, false))).toBe("own_organisation");
+    expect(await outcome(relate(model, { modelId: (await makeModel(model)).id }, false))).toBe("own_organisation");
+    expect(await outcome(relate(photographer, { photographerId: photographer }, false))).toBe("own_organisation");
+    expect(await outcome(relate(brand, { brandId: brand }, false))).toBe("own_organisation");
   });
 
   test("a review needs the member's own, verified relationship, and only one per relationship", async () => {
@@ -209,6 +213,24 @@ describe("disputes and appeals", () => {
   });
 });
 
+describe("reporting content", () => {
+  test("every profile and every review can be reported, and nobody closes a report about their own review", async () => {
+    const photographer = await makePhotographer(), brand = await makeBrand();
+    const report = (subjectType: string, subjectId: string) => outcome(call(judge, "POST", "/abuse-reports", { subjectType, subjectId, category: "fake", body: "Synthetic abuse report." }));
+    expect(await report("photographer", photographer)).toBe("ok");
+    expect(await report("brand", brand)).toBe("ok");
+    for (const [type, target, body] of [["photographer", { photographerId: photographer }, photographerReview], ["brand", { brandId: brand }, brandReview]] as const) {
+      const writer = await makeUser({ roles: ["represented_model"], staff: ["content_moderator"] });
+      const { id } = await call<{ id: string }>(writer, "POST", "/reviews", { relationshipId: await relate(writer, target), ...body });
+      const { id: reportId } = await call<{ id: string }>(judge, "POST", "/abuse-reports", { subjectType: `${type}_review`, subjectId: id, category: "fake", body: "Synthetic abuse report." });
+      const close = (by: string) => outcome(call(by, "POST", `/admin/abuse-reports/${reportId}/close`, { resolution: "Synthetic resolution of the report." }));
+      expect(await close(writer)).toBe("conflict_of_interest");
+      expect(await close(moderator)).toBe("ok");
+    }
+    expect(await report("photographer", "x".repeat(300))).not.toBe("ok");
+  });
+});
+
 describe("evidence files", () => {
   test("only the owner and the right reviewers can open them, and every attempt is logged", async () => {
     const { owner, model } = await setup();
@@ -254,11 +276,55 @@ describe("members under 18", () => {
     expect(await outcome(approve(user))).toBe("not_found");
     await approve(guardian);
     await call(verifier, "POST", `/admin/relationships/${relationshipId}/decide`, { status: "verified" });
+    expect(await outcome(call(user, "POST", "/reviews", { relationshipId, ...agencyReview, answers: {} }))).toBe("invalid:answers=answers_incomplete");
     const { id } = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId, ...agencyReview });
     expect(await statusOf(id)).toBe("awaiting_guardian");
     expect(await outcome(moderate(id, "approve"))).toBe("wrong_state");
     await approve(guardian);
     expect(await statusOf(id)).toBe("submitted");
+  });
+
+  async function waitingReviews(user: string, guardian: string) {
+    const targets = [
+      { type: "model", target: { modelId: (await makeModel(await makeUser({ roles: ["represented_model"] }))).id }, body: modelReview, table: schema.modelReviews },
+      { type: "photographer", target: { photographerId: await makePhotographer() }, body: photographerReview, table: schema.photographerReviews },
+      { type: "brand", target: { brandId: await makeBrand() }, body: brandReview, table: schema.brandReviews },
+    ];
+    return Promise.all(targets.map(async ({ type, target, body, table }) => {
+      const relationshipId = await relate(user, target, false);
+      const [approval] = await db.select().from(schema.guardianApprovals).where(eq(schema.guardianApprovals.subjectId, relationshipId));
+      await call(guardian, "POST", `/guardian/approvals/${approval!.id}/decide`, { approve: true });
+      await call(verifier, "POST", `/admin/relationships/${relationshipId}/decide`, { status: "verified" });
+      const { id } = await call<{ id: string }>(user, "POST", "/reviews", { relationshipId, ...body });
+      const [reviewApproval] = await db.select().from(schema.guardianApprovals).where(eq(schema.guardianApprovals.subjectId, id));
+      const status = async () => (await db.select({ status: table.status }).from(table).where(eq(table.id, id)))[0]!.status;
+      return { type, status, decide: (approve: boolean) => call(guardian, "POST", `/guardian/approvals/${reviewApproval!.id}/decide`, { approve }) };
+    }));
+  }
+
+  test("the guardian's answer moves a review about a model, photographer or brand as well", async () => {
+    for (const approve of [true, false]) {
+      const { user, guardian } = await minor(["reviews"]);
+      for (const review of await waitingReviews(user, guardian)) {
+        expect([review.type, await review.status()]).toEqual([review.type, "awaiting_guardian"]);
+        await review.decide(approve);
+        expect([review.type, await review.status()]).toEqual([review.type, approve ? "submitted" : "withdrawn"]);
+      }
+    }
+  });
+
+  test("no review keeps waiting for a guardian who withdrew, or once the member is 18", async () => {
+    const left = await minor(["reviews"]);
+    const abandoned = await waitingReviews(left.user, left.guardian);
+    const [link] = await db.select().from(schema.guardianRelationships).where(eq(schema.guardianRelationships.minorUserId, left.user));
+    await call(left.guardian, "POST", `/guardian/relationships/${link!.id}/withdraw`, {});
+    for (const review of abandoned) expect([review.type, await review.status()]).toEqual([review.type, "withdrawn"]);
+
+    const grown = await minor(["reviews"]);
+    const released = await waitingReviews(grown.user, grown.guardian);
+    await db.update(schema.modelPrivate).set({ dateOfBirth: "1999-05-05" }).where(eq(schema.modelPrivate.modelProfileId, grown.model.id));
+    expect(await releaseAdults(db)).toBe(3);
+    for (const review of released) expect([review.type, await review.status()]).toEqual([review.type, "submitted"]);
   });
 
   test("the guardian replies to a review about a young model, not the young model", async () => {

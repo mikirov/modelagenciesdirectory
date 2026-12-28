@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { and, eq, gt, inArray, isNull, like, ne, notExists, or, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNull, like, ne, notExists, or, sql, type SQL } from "drizzle-orm";
 import type { Database, Db, Transaction } from "@/lib/db";
 import {
   accounts, agencyClaims, agencyPrivate, agencyProfiles, agencyRepresentatives, agencyReviews, agencyViews, applicationEvents, applications, bookingRecords, brandClientProfiles, campaignRecords,
@@ -26,14 +26,15 @@ import { defaultSettings } from "./settings";
  * Deleting an account on request.
  *
  * REMOVED: sessions, passwords, passkeys, two-factor records and open email links; the
- * private profile tables (date of birth, legal name, photographer and brand
- * profiles); answers, dates of birth and messages of applications; campaigns;
+ * private profile tables (date of birth, legal name); photographer and brand
+ * profiles nobody else's records point to; answers, dates of birth and messages of applications; campaigns;
  * the contact details of the guardian; saved and viewed agencies;
  * notifications; support conversations; unfinished financial reports; and every
  * file, unless it is evidence in a case that is still open.
  *
  * REPLACED: name, email address, and the public fields of the model profile,
- * which is also hidden. Free text the person wrote in records that stay
+ * which is also hidden. The same for a photographer or brand profile that
+ * others documented work with or reviewed. Free text the person wrote in records that stay
  * (relationships, claims, booking references, notes on deductions).
  *
  * KEPT, linked only to an account without a name:
@@ -174,8 +175,7 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
         motherAgencyId: null, profileImageFileId: null, visibility: "private", claimable: false, updatedAt: now,
       }).where(eq(modelProfiles.id, profile.id));
     }
-    await tx.delete(photographerProfiles).where(eq(photographerProfiles.userId, userId));
-    await tx.delete(brandClientProfiles).where(eq(brandClientProfiles.userId, userId));
+    await removeWorkProfiles(tx, userId, removed);
     await leaveAgencies(tx, userId, { removed, closed, now, staffId: staff.userId });
 
     const mine = await tx.update(applications).set({ answers: {}, dateOfBirth: null, profileImageFileId: null, decisionReason: null, updatedAt: now }).where(eq(applications.userId, userId)).returning({ id: applications.id });
@@ -216,6 +216,21 @@ export async function eraseAccount(db: Database, staff: Actor, request: { reques
 }
 
 const neutralAddress = () => `former-${randomUUID()}@${ERASED_DOMAIN}`;
+
+/** Reviews and relationships of others point to these profiles. Where there are any, an empty hidden profile stays. */
+async function removeWorkProfiles(tx: Transaction, userId: string, removed: string) {
+  const name = memberText("erased.name");
+  const hidden = { country: "ZZ", profileImageFileId: null, visibility: "private" as const, publicListing: false, claimable: false };
+  const kept = async (relationship: SQL, review: SQL) => Boolean((await tx.execute<{ kept: boolean }>(sql`select exists (${relationship}) or exists (${review}) as kept`))[0]?.kept);
+
+  if (await kept(sql`select 1 from professional_relationships where target_photographer_id = ${userId}`, sql`select 1 from photographer_reviews where photographer_id = ${userId}`)) {
+    await tx.update(photographerProfiles).set({ ...hidden, professionalName: name, city: null, portfolioUrl: "" }).where(eq(photographerProfiles.userId, userId));
+  } else await tx.delete(photographerProfiles).where(eq(photographerProfiles.userId, userId));
+
+  if (await kept(sql`select 1 from professional_relationships where target_brand_id = ${userId}`, sql`select 1 from brand_reviews where brand_id = ${userId}`)) {
+    await tx.update(brandClientProfiles).set({ ...hidden, companyName: name, website: null, representativeName: removed, position: removed }).where(eq(brandClientProfiles.userId, userId));
+  } else await tx.delete(brandClientProfiles).where(eq(brandClientProfiles.userId, userId));
+}
 
 async function closeReports(tx: Transaction, userId: string, staffId: string, text: { removed: string; closed: string; now: Date }) {
   // Drafts nobody else has seen. One that was sent before has a version, which cannot be removed.
@@ -269,11 +284,14 @@ async function filesInOpenCases(db: Db, userId: string): Promise<string[]> {
     left join review_disputes appealed on appealed.id = own_appeal.dispute_id
     left join agency_reviews ar on ar.relationship_id = e.relationship_id or ar.id in (e.agency_review_id, own_dispute.agency_review_id, appealed.agency_review_id)
     left join model_reviews mr on mr.relationship_id = e.relationship_id or mr.id in (e.model_review_id, own_dispute.model_review_id, appealed.model_review_id)
+    left join photographer_reviews pr on pr.relationship_id = e.relationship_id or pr.id in (e.photographer_review_id, own_dispute.photographer_review_id, appealed.photographer_review_id)
+    left join brand_reviews br on br.relationship_id = e.relationship_id or br.id in (e.brand_review_id, own_dispute.brand_review_id, appealed.brand_review_id)
     where f.owner_id = ${userId} and f.deleted_at is null and (
       exists (select 1 from review_disputes d left join review_appeals a on a.dispute_id = d.id
-        where (d.agency_review_id = ar.id or d.model_review_id = mr.id) and (d.status <> 'decided' or a.status <> 'decided'))
+        where (d.agency_review_id = ar.id or d.model_review_id = mr.id or d.photographer_review_id = pr.id or d.brand_review_id = br.id) and (d.status <> 'decided' or a.status <> 'decided'))
       or exists (select 1 from abuse_reports r where r.status <> 'closed'
-        and ((r.subject_type = 'agency_review' and r.subject_id = ar.id::text) or (r.subject_type = 'model_review' and r.subject_id = mr.id::text)))
+        and ((r.subject_type = 'agency_review' and r.subject_id = ar.id::text) or (r.subject_type = 'model_review' and r.subject_id = mr.id::text)
+          or (r.subject_type = 'photographer_review' and r.subject_id = pr.id::text) or (r.subject_type = 'brand_review' and r.subject_id = br.id::text)))
     )`);
   return rows.map((row) => row.id);
 }

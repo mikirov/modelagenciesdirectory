@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { AGENCY_DIMENSIONS } from "@/lib/domain/constants";
+import { AGENCY_DIMENSIONS, MEMBER_ROLES } from "@/lib/domain/constants";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { myRelationships, relationshipForStaff, relationshipQueue, reviewTarget } from "@/lib/domain/relationships";
 import { reputationOf } from "@/lib/domain/reputation";
-import { actorFor, call, db, makeAgency, makeModel, makeUser, outcome, reset, setSetting, upload } from "./setup";
+import { actorFor, agencyAnswers, call, db, makeAgency, makeBrand, makeModel, makePhotographer, makeUser, outcome, reset, setSetting, upload } from "./setup";
 
 const reason = "Synthetic reason for an automated test.";
 const description = "Synthetic relationship for an automated test.";
@@ -82,7 +82,7 @@ describe("creating relationships as an administrator", () => {
     });
   });
 
-  test("rejects invalid subjects, targets, directions, dates, agency choices and missing evidence ownership", async () => {
+  test("rejects invalid subjects, targets, roles, dates, agency choices and missing evidence ownership", async () => {
     const subject = await makeUser({ roles: ["represented_model"] });
     const email = await emailOf(subject);
     const agency = await makeAgency("mother");
@@ -111,10 +111,8 @@ describe("creating relationships as an administrator", () => {
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, targetModelId: unknownId })))).toBe("not_found");
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail: photographerEmail, role: "photographer", targetModelId: archivedModel.id })))).toBe("not_found");
 
-    const freelance = await makeUser({ roles: ["freelance_model"] });
-    expect(await outcome(createAs(verifier, relationBody({ subjectEmail: await emailOf(freelance), role: "freelance_model", targetAgencyId: agency.id })))).toBe("relationship_direction");
-    expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, role: "represented_model", targetModelId: model.id })))).toBe("relationship_direction");
-    expect(await outcome(createAs(verifier, relationBody({ subjectEmail: photographerEmail, role: "photographer", targetAgencyId: agency.id })))).toBe("relationship_direction");
+    expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, role: "freelance_model", targetAgencyId: agency.id })))).toBe("invalid:subjectEmail=bad_choice");
+    expect(await outcome(createAs(verifier, relationBody({ subjectEmail: photographerEmail, role: "represented_model", targetAgencyId: agency.id })))).toBe("invalid:subjectEmail=bad_choice");
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, role: "nonsense", targetAgencyId: agency.id })))).toBe("invalid:role=bad_choice");
 
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, targetAgencyId: agency.id, startedOn: "2026-02-10", endedOn: "2026-01-10" })))).toBe("invalid:endedOn=date_order");
@@ -129,6 +127,17 @@ describe("creating relationships as an administrator", () => {
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, targetAgencyId: agency.id, files: [foreignFile] })))).toBe("invalid:files=bad_file");
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail: email, targetAgencyId: agency.id, files: [wrongPurpose] })))).toBe("invalid:files=bad_file");
     expect(await db.select().from(schema.professionalRelationships)).toHaveLength(0);
+  });
+
+  test("every member role can have a relationship with every kind of target", async () => {
+    const targets = [
+      { targetAgencyId: (await makeAgency("mother")).id }, { targetModelId: (await makeModel(await makeUser({ roles: ["represented_model"] }))).id },
+      { targetPhotographerId: await makePhotographer() }, { targetBrandId: await makeBrand() },
+    ];
+    for (const role of MEMBER_ROLES) {
+      const subjectId = await makeUser({ roles: [role] });
+      for (const target of targets) expect([role, target, await outcome(createAs(verifier, relationBody({ subjectId, role, ...target })))]).toEqual([role, target, "ok"]);
+    }
   });
 
   test("status and reason rules control audit and subject notifications", async () => {
@@ -267,7 +276,7 @@ describe("editing relationships as an administrator", () => {
     const archivedAgency = await makeAgency("mother");
     await db.update(schema.agencyProfiles).set({ archivedAt: new Date() }).where(eq(schema.agencyProfiles.id, archivedAgency.id));
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { targetAgencyId: archivedAgency.id, reason }))).toBe("not_found");
-    expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: await emailOf(photographerSubject), role: "photographer", reason }))).toBe("relationship_direction");
+    expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: await emailOf(photographerSubject), role: "represented_model", reason }))).toBe("invalid:subjectEmail=bad_choice");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { subjectEmail: "nobody@example.test", reason }))).toBe("invalid:subjectEmail=bad_choice");
     expect(await outcome(call(verifier, "PATCH", `/admin/relationships/${id}`, { agencyId: agency.id, reason }))).toBe("invalid:agencyId=own_organisation");
 
@@ -365,7 +374,7 @@ describe("archiving and restoring relationships", () => {
     const scores = Object.fromEntries(AGENCY_DIMENSIONS.map((dimension) => [dimension, 4]));
     const reviewBody = {
       relationshipId: id, title: "Synthetic review title",
-      body: "Synthetic review body written by an automated test. It describes the work and nothing else.", scores, truthful: true,
+      body: "Synthetic review body written by an automated test. It describes the work and nothing else.", scores, answers: agencyAnswers, truthful: true,
     };
     expect(await outcome(call(subject, "POST", "/reviews", reviewBody))).toBe("relationship_required");
     expect(await outcome(createAs(verifier, relationBody({ subjectEmail, targetAgencyId: agency.id })))).toBe("ok");
@@ -487,7 +496,7 @@ describe("relationship data integrity", () => {
     const scores = Object.fromEntries(AGENCY_DIMENSIONS.map((dimension) => [dimension, 4]));
     const { id: reviewId } = await call<{ id: string }>(subject, "POST", "/reviews", {
       relationshipId: id, title: "Synthetic review title",
-      body: "Synthetic review body written by an automated test. It describes the work and nothing else.", scores, truthful: true,
+      body: "Synthetic review body written by an automated test. It describes the work and nothing else.", scores, answers: agencyAnswers, truthful: true,
     });
     await call(moderator, "POST", `/admin/reviews/agency/${reviewId}/moderate`, { action: "approve" });
     expect(await publishedReviews(db, "agency", agency.id)).toMatchObject([{ id: reviewId, status: "published" }]);

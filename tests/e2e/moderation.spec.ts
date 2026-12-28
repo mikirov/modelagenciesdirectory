@@ -1,5 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { AGENCY_YES_NO_QUESTIONS, DIMENSIONS_BY_TARGET } from "../../lib/domain/constants";
 import { grantStaff, pdf, sampleAgency, setSetting, sql } from "./fixtures";
 import { newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 
@@ -22,7 +22,7 @@ async function decide(page: Page, button: string, fill?: (dialog: ReturnType<Pag
 test("a review goes from evidence to publication, then through a dispute", async ({ browser }) => {
   test.setTimeout(180_000);
   const agency = await sampleAgency("mother");
-  const title = `Synthetic review ${randomUUID().slice(0, 6)}`;
+  const title = `Review of ${agency.name}`;
   await setSetting("visibility.public_agency_reviews", "full");
 
   const [model, owner, staff, visitor] = await Promise.all([1, 2, 3, 4].map(async () => (await newVisitor(browser)).newPage())) as [Page, Page, Page, Page];
@@ -65,11 +65,19 @@ test("a review goes from evidence to publication, then through a dispute", async
   // The review, and its approval.
   await model.reload();
   await model.getByRole("link", { name: "Write review" }).click();
-  await model.getByLabel("Title").fill(title);
-  for (const group of await model.getByRole("radiogroup").all()) await group.getByText("2", { exact: true }).click();
-  await model.getByLabel("Your review").fill("Synthetic review text written by an automated test. It describes the work and nothing else.");
+  await expect(model.getByRole("heading", { name: `Contract with ${agency.name}` })).toBeVisible();
+  await model.getByLabel("How much did you earn?").fill("1200");
+  await model.getByRole("button", { name: "Continue to rating" }).click();
+  const total = DIMENSIONS_BY_TARGET.agency.length + AGENCY_YES_NO_QUESTIONS.length + 1;
+  for (let question = 1; question < total; question++) {
+    await expect(model.getByText(`Question ${question} of ${total}`)).toBeVisible();
+    await expect(model.getByRole("button", { name: "Next", exact: true })).toBeDisabled();
+    await model.getByRole("radio", { name: question <= DIMENSIONS_BY_TARGET.agency.length ? "2 out of 5" : "No", exact: true }).click();
+    await model.getByRole("button", { name: "Next", exact: true }).click();
+  }
+  await model.getByLabel("Leave a review").and(model.getByRole("textbox")).fill("Synthetic review text written by an automated test. It describes the work and nothing else.");
   await model.getByLabel(/This is my own professional experience/).check();
-  await model.getByRole("button", { name: "Send to moderation" }).click();
+  await model.getByRole("button", { name: "Submit for review", exact: true }).click();
   await expect(model.getByText("Review under moderation").first()).toBeVisible();
 
   await staff.goto("/admin/reviews");

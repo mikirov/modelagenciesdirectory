@@ -39,7 +39,7 @@ async function placeholder(label: string, role?: MemberRole) {
 async function claimableModel(options: {
   name?: string; claimable?: boolean; archived?: boolean; visibility?: "private" | "members"; ownerId?: string;
 } = {}) {
-  const ownerId = options.ownerId ?? (await placeholder("model-owner")).id;
+  const ownerId = options.ownerId ?? (await placeholder("model-owner", "freelance_model")).id;
   const name = options.name ?? `Synthetic Claimable Model ${suffix()}`;
   const slug = `claim-model-${suffix()}`;
   const [row] = await sql<{ id: string }[]>`insert into model_profiles (user_id, slug, professional_name, country, city, visibility, synthetic, claimable, archived_at)

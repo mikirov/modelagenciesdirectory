@@ -40,7 +40,7 @@ export async function sampleAgency(kind: "mother" = "mother", name = `${onStagin
 
 export async function sampleModelProfile(
   ownerEmail: string,
-  options: { city?: string; showCity?: boolean; visibility?: "private" | "members"; dateOfBirth?: string } = {},
+  options: { city?: string; showCity?: boolean; visibility?: "private" | "members"; dateOfBirth?: string; withRole?: boolean } = {},
 ) {
   const name = `Synthetic Model ${randomUUID().slice(0, 6)}`;
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
@@ -49,6 +49,10 @@ export async function sampleModelProfile(
     from users where email = ${ownerEmail} returning id, slug, professional_name as name`;
   const model = row as { id: string; slug: string; name: string };
   await sql`insert into model_private (model_profile_id, date_of_birth) values (${model.id}, ${options.dateOfBirth ?? "1990-01-01"})`;
+  if (options.withRole ?? true) {
+    await sql`insert into user_roles (user_id, role, granted_by) select id, 'freelance_model', 'browser test' from users u
+      where email = ${ownerEmail} and not exists (select 1 from user_roles r where r.user_id = u.id and r.revoked_at is null)`;
+  }
   return model;
 }
 

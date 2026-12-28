@@ -32,7 +32,7 @@ function passkeyPlugin() {
   return plugin;
 }
 
-function createAuth() {
+export function createAuth() {
   const db = getDb();
   return betterAuth({
     appName: "MAD.",

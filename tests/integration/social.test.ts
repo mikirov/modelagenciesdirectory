@@ -36,9 +36,12 @@ function token(email: string, options: { sub?: string; verified?: boolean; audie
   return `${body}.${sign("sha256", Buffer.from(body), google.privateKey).toString("base64url")}`;
 }
 
+/** The shared instance keeps the providers of its first use, which another test file may have caused. */
+let ownAuth: ReturnType<typeof import("@/lib/auth/server").createAuth> | null = null;
+const socialAuth = async () => (ownAuth ??= (await import("@/lib/auth/server")).createAuth());
+
 async function authRequest(path: string, options: { method?: string; body?: unknown; cookie?: string } = {}) {
-  const { getAuth } = await import("@/lib/auth/server");
-  const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth${path}`, {
+  const response = await (await socialAuth()).handler(new Request(`http://localhost:3000/api/auth${path}`, {
     method: options.method ?? "POST",
     headers: { origin: "http://localhost:3000", ...(options.cookie ? { cookie: options.cookie } : {}), ...(options.body !== undefined ? { "content-type": "application/json" } : {}) },
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
@@ -318,8 +321,7 @@ describe("signing in with Google or Apple", () => {
     await post("/sign-up/email", { name: "Synthetic", email: confirmingEmail, password, acceptTerms: true });
     const confirming = await userBy(confirmingEmail);
     const token = await signJWT({ email: confirmingEmail, userId: confirming!.id }, process.env.BETTER_AUTH_SECRET!, 3600);
-    const { getAuth } = await import("@/lib/auth/server");
-    const response = await getAuth().handler(new Request(`http://localhost:3000/api/auth/verify-email?token=${encodeURIComponent(token)}`, { method: "GET" }));
+    const response = await (await socialAuth()).handler(new Request(`http://localhost:3000/api/auth/verify-email?token=${encodeURIComponent(token)}`, { method: "GET" }));
     expect(response.status).toBe(200);
     const afterConfirm = await db.select().from(schema.sessions);
     expect(afterConfirm).toHaveLength(1);

@@ -95,7 +95,7 @@ const reviews = {
   wizard: {
     step: "Question {current} of {total}", back: "Back", next: "Next", yes: "Yes", no: "No",
     starLabel: "{value} out of 5", leaveReview: "Leave a review", commentHelp: "Say what happened at work. Leave out names, contact details and anything you cannot support.",
-    publish: "Publish", truthful: "This is my own professional experience. Nobody paid me or offered me anything for this review.", working: "Publishing",
+    publish: "Submit for review", truthful: "This is my own professional experience. Nobody paid me or offered me anything for this review.", working: "Submitting",
   },
   write: {
     title: "Review {name}",

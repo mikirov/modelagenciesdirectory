@@ -139,7 +139,7 @@ async function abuseFlags(db: Db, actor: Actor, type: ReviewType, targetId: stri
   const recent = new Date(Date.now() - 48 * 3_600_000);
   const text = normalise(body);
   for (const kind of REVIEW_TYPES) {
-    const rows = await db.select({ body: tableOf(kind).body }).from(tableOf(kind)).where(or(eq(tableOf(kind).reviewerId, actor.userId), eq(targetOf(kind), targetId))).limit(500);
+    const rows = await db.select({ body: tableOf(kind).body }).from(tableOf(kind)).where(or(eq(tableOf(kind).reviewerId, actor.userId), kind === type ? eq(targetOf(kind), targetId) : undefined)).limit(500);
     if (rows.some((row) => normalise(row.body) === text)) flags.push("copied");
   }
   const [burst] = await db.select({ n: count() }).from(tableOf(type)).where(and(eq(targetOf(type), targetId), gte(tableOf(type).submittedAt, recent)));

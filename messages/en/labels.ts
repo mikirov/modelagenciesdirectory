@@ -56,7 +56,7 @@ const labels = {
     withdrawn: "Consent withdrawn",
   },
   approval: { pending: "Waiting for you", approved: "Approved", declined: "Declined" },
-  approvalSubject: { relationship: "Professional relationship", agency_review: "Agency review", financial_report: "Financial report" },
+  approvalSubject: { relationship: "Professional relationship", agency_review: "Review", financial_report: "Financial report" },
   consent: {
     account: "Having a MAD. account",
     data_processing: "Processing of personal data as described in the privacy notice",

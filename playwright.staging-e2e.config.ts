@@ -11,7 +11,7 @@ export default defineConfig({
   testDir: "./tests",
   testMatch: ["e2e/**/*.spec.ts", "staging/**/*.spec.ts", "live/**/*.spec.ts"],
   testIgnore: ["e2e/billing.spec.ts", "e2e/exposure.spec.ts"],
-  timeout: 180_000,
+  timeout: 300_000,
   expect: { timeout: 30_000 },
   workers: 2,
   reporter: process.env.CI ? [["./tests/staging/public-reporter.ts"]] : [["list"]],

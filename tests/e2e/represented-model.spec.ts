@@ -2,7 +2,7 @@ import { createHash, randomUUID } from "node:crypto";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
 import { E2E_URL } from "../../playwright.config";
-import { onStaging, STAGING_URL } from "../staging/target";
+import { onStaging, runPrefix, STAGING_URL } from "../staging/target";
 import { grantRole, grantStaff, pdf, sampleAgency, sql } from "./fixtures";
 import { newEmail, newVisitor, PASSWORD, register, turnOnTwoFactor } from "./helpers";
 
@@ -99,7 +99,7 @@ async function approveApplication(admin: Page, name: string) {
 
 async function seedInviteFixture(state: "valid" | "expired" | "used" | "archived" | "claimed" = "valid") {
   const ownerId = `invite-owner-${randomUUID()}`;
-  await sql`insert into users (id, name, email, email_verified) values (${ownerId}, 'Synthetic Invite Owner', ${`${ownerId}@example.test`}, true)`;
+  await sql`insert into users (id, name, email, email_verified) values (${ownerId}, 'Synthetic Invite Owner', ${`${onStaging ? runPrefix() : ""}${ownerId}@example.test`}, true)`;
   const name = `Invite Fixture Agency ${suffix()}`;
   const [agency] = await sql<{ id: string; slug: string }[]>`insert into agency_profiles (slug, name, kind, country, city, description, markets, listed, synthetic, claimable, claimed_at, archived_at)
     values (${`invite-fixture-${suffix()}`}, ${name}, 'mother', 'IT', 'Milan', 'Synthetic invite fixture agency.', '{runway,editorial}', true, true, true,

@@ -43,7 +43,14 @@ describe("removing what a staging run created", () => {
     expect(application).toEqual({ decided_by: null, assigned_to: null });
   });
 
-  test("never matches an address outside example.test", async () => {
+  test("removes placeholder owners a run seeded, and keeps to the given time", async () => {
+    const seeded = await makeUser();
+    await db.update(schema.users).set({ email: "staging-e2e-aaaaaa-owner@unclaimed.invalid" }).where(eq(schema.users.id, seeded));
+    expect(await removeTestAccounts(sql, null, "%", { from: new Date(0), to: new Date(1) })).toMatchObject({ accounts: 0 });
+    expect(await removeTestAccounts(sql, null, "staging-e2e-aaaaaa-%")).toMatchObject({ accounts: 1 });
+  });
+
+  test("never matches an address outside the reserved test domains", async () => {
     const id = await makeUser();
     await db.update(schema.users).set({ email: "staging-e2e-person@example.com" }).where(eq(schema.users.id, id));
     expect(await removeTestAccounts(sql, null, "%")).toMatchObject({ accounts: 0 });

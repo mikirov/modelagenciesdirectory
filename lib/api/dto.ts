@@ -255,6 +255,23 @@ export const myApplicationListDto = named("MyApplicationList", z.object({
     events: z.array(z.object({ status: text, message: n(text), at: timestamp })),
   })),
 }));
+export const myApplicationDto = named("MyApplication", z.object({
+  id, role: text, status: z.enum(APPLICATION_STATUSES), decisionReason: n(text), dateOfBirth: n(day), answers: z.record(text, z.unknown()),
+  existingAgencyId: n(id), profileImageFileId: n(id), files: z.array(z.object({ id, name: text, size: z.number().int(), purpose: text })),
+}));
+const ownListing = { visibility: z.enum(["private", "members"]), publicListing: z.boolean(), archived: z.boolean(), country: text, imageFileId: n(id) };
+export const myProfileDto = named("MyProfile", z.object({
+  model: n(z.object({
+    ...ownListing, id, slug: text, professionalName: text, city: n(text), showCity: z.boolean(), bio: text, experience: text, portfolioUrl: n(text), instagramUrl: n(text),
+    campaigns: z.array(z.object({ id, title: text, brand: n(text), category: z.enum(JOB_CATEGORIES), year: z.number().int(), status: text, reason: n(text) })),
+  })),
+  photographer: n(z.object({ ...ownListing, professionalName: text, city: n(text), portfolioUrl: text })),
+  brand: n(z.object({ ...ownListing, companyName: text, website: n(text), representativeName: text, position: text })),
+  agencies: z.array(z.object({
+    id, slug: text, name: text, country: text, city: text, description: text, markets: z.array(text), website: n(text), instagram: n(text), logoFileId: n(id),
+    offersOnStay: n(z.boolean()), offersDirectBooking: n(z.boolean()), businessVerified: z.boolean(), archived: z.boolean(),
+  })),
+}));
 export const myRelationshipListDto = named("MyRelationshipList", z.object({
   rows: z.array(z.object({
     id, kind: text, status: text, reason: n(text), startedOn: text, endedOn: n(text), description: text,
@@ -279,4 +296,12 @@ export const wardListDto = named("WardList", z.object({
     approvals: z.array(z.object({ id, subject: text, subjectId: id, status: text, createdAt: timestamp })),
     roles: z.array(text), applications: z.array(z.object({ id, role: text, status: z.enum(APPLICATION_STATUSES) })), memberships: z.array(ownMembership),
   })),
+}));
+export const guardianApprovalDto = named("GuardianApproval", z.object({
+  id, subject: text, status: text, createdAt: timestamp, wardName: text,
+  work: n(z.object({ kind: text, targetName: text, startedOn: day, endedOn: n(day), description: text, files: z.array(z.object({ id, name: text })) })),
+  review: n(z.object({
+    type: z.enum(REVIEW_TARGET_TYPES), targetName: text, title: n(text), body: text, scores: ownReview.scores, answers: ownReview.answers, files: z.array(z.object({ id, name: text })),
+  })),
+  report: n(z.object(reportFields)),
 }));

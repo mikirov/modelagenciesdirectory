@@ -1,13 +1,82 @@
 import "server-only";
+import { and, eq } from "drizzle-orm";
 import { op } from "@/lib/api/define";
 import * as dto from "@/lib/api/dto";
+import type { Db } from "@/lib/db";
+import { guardianApprovals, guardianRelationships, professionalRelationships, users } from "@/lib/db/schema";
+import type { Actor } from "@/lib/permissions/check";
+import { managedAgencies } from "./agencies";
+import { isUnder18 } from "./age";
 import { membershipsOf } from "./billing";
-import { applicationEventsFor, myApplications } from "./applications";
+import { ownBrandProfile } from "./brands";
+import { applicationEventsFor, attachedFiles, myApplications } from "./applications";
+import { DomainError } from "./errors";
 import { wardsOf } from "./guardians";
-import { myRelationships, relationshipEvidence } from "./relationships";
-import { myReviews, reviewExtras, reviewsAbout, speaksForTarget, targetName, amendmentRequired, type ReviewRow } from "./reviews";
+import { ownProfile } from "./models";
+import { ownPhotographerProfile } from "./photographers";
+import { myRelationships, relationshipEvidence, reviewTarget } from "./relationships";
+import { loadReport } from "./reports";
+import { getReview, myReviews, REVIEW_TYPES, reviewExtras, reviewsAbout, speaksForTarget, targetName, amendmentRequired, type ReviewRow } from "./reviews";
+
+const listing = (row: { visibility: "private" | "members"; publicListing: boolean; archivedAt: Date | null; profileImageFileId: string | null }) => ({
+  visibility: row.visibility, publicListing: row.publicListing, archived: row.archivedAt !== null, imageFileId: row.profileImageFileId,
+});
+
+async function myProfile(db: Db, actor: Actor) {
+  const [model, photographer, brand, agencies] = await Promise.all([ownProfile(db, actor), ownPhotographerProfile(db, actor), ownBrandProfile(db, actor), managedAgencies(db, actor)]);
+  return {
+    model: model && {
+      ...model.profile, ...listing(model.profile),
+      campaigns: model.campaigns.map(({ campaign, brand: name }) => ({ ...campaign, brand: name })),
+    },
+    photographer: photographer && { ...photographer, ...listing(photographer) },
+    brand: brand && { ...brand, ...listing(brand) },
+    agencies: agencies.map((agency) => ({ ...agency, businessVerified: agency.businessVerifiedAt !== null, archived: agency.archivedAt !== null })),
+  };
+}
+
+async function guardianApproval(db: Db, actor: Actor, id: string) {
+  const [row] = await db.select({ approval: guardianApprovals, minorUserId: guardianRelationships.minorUserId, wardName: users.name }).from(guardianApprovals)
+    .innerJoin(guardianRelationships, eq(guardianRelationships.id, guardianApprovals.guardianRelationshipId))
+    .innerJoin(users, eq(users.id, guardianRelationships.minorUserId))
+    .where(and(eq(guardianApprovals.id, id), eq(guardianRelationships.guardianUserId, actor.userId), eq(guardianRelationships.status, "verified"))).limit(1);
+  if (!row || !(await isUnder18(db, row.minorUserId))) throw new DomainError("not_found");
+  const { subject, subjectId } = row.approval;
+  const nothing = { work: null, review: null, report: null };
+  const base = { id, subject, status: row.approval.status, createdAt: row.approval.createdAt, wardName: row.wardName, ...nothing };
+
+  if (subject === "financial_report") return { ...base, report: (await loadReport(db, subjectId))?.data ?? null };
+  if (subject === "relationship") {
+    const [work] = await db.select().from(professionalRelationships).where(eq(professionalRelationships.id, subjectId)).limit(1);
+    if (!work) return base;
+    const type = work.targetAgencyId ? "agency" : work.targetModelId ? "model" : work.targetPhotographerId ? "photographer" : "brand";
+    const targetId = (work.targetAgencyId ?? work.targetModelId ?? work.targetPhotographerId ?? work.targetBrandId)!;
+    const [about, files] = await Promise.all([reviewTarget(db, type, targetId), relationshipEvidence(db, [work.id])]);
+    return { ...base, work: { ...work, targetName: about?.name ?? "", files } };
+  }
+  const review = (await Promise.all(REVIEW_TYPES.map((type) => getReview(db, type, subjectId)))).find((item) => item !== null);
+  if (!review) return base;
+  const [extras, name, files] = await Promise.all([reviewExtras(db, review), targetName(db, review), relationshipEvidence(db, [review.relationshipId])]);
+  return { ...base, review: { type: review.type, targetName: name, title: review.title, body: review.body, scores: extras.scores, answers: extras.answers, files } };
+}
 
 export const ownReadOperations = [
+  op({
+    method: "GET", path: "/me/profile", tag: "Profiles", summary: "Your own profiles and the agencies you represent, as you can edit them", auth: "user", output: dto.myProfileDto,
+    handler: ({ db, actor }) => myProfile(db, actor),
+  }),
+  op({
+    method: "GET", path: "/me/applications/:id", tag: "Applications", summary: "One of your applications, with the answers and files you have given so far", auth: "user", output: dto.myApplicationDto,
+    handler: async ({ db, actor, params }) => {
+      const row = (await myApplications(db, actor.userId)).find((item) => item.id === params.id);
+      if (!row) throw new DomainError("not_found");
+      return { ...row, files: await attachedFiles(db, row.id) };
+    },
+  }),
+  op({
+    method: "GET", path: "/guardian/approvals/:id", tag: "Guardians", summary: "What a young member in your care wants to send, in full", auth: "user", output: dto.guardianApprovalDto,
+    handler: ({ db, actor, params }) => guardianApproval(db, actor, params.id!),
+  }),
   op({
     method: "GET", path: "/me/applications", tag: "Applications", summary: "Your applications and what has happened to each", auth: "user", output: dto.myApplicationListDto,
     handler: async ({ db, actor }) => ({

@@ -1,7 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { MEMBER_ROLES } from "../../lib/domain/constants";
 import { today } from "../../lib/domain/dates";
-import { apply, decide, openApplication, person, sql, staffMember, verifyAndApprove } from "./support";
+import { apply, decide, openApplication, person, sql, staffMember, verifyAndApprove, test } from "./support";
 import { sandboxPrice } from "../sandbox-price";
 
 for (const role of MEMBER_ROLES) {

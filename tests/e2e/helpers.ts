@@ -10,6 +10,8 @@ export const newEmail = (label: string) => `${onStaging ? runPrefix() : ""}${lab
 
 /** Each visitor gets their own address, so rate limits do not leak between tests. */
 export function newVisitor(browser: Browser, options: Parameters<Browser["newContext"]>[0] = {}): Promise<BrowserContext> {
+  // Vercel replaces the header, and on other hosts such as Stripe's it makes the browser refuse their scripts.
+  if (onStaging) return browser.newContext(options);
   return browser.newContext({ ...options, extraHTTPHeaders: { "x-forwarded-for": `10.${randomInt(255)}.${randomInt(255)}.${randomInt(255)}` } });
 }
 
@@ -74,8 +76,14 @@ async function stagingMailLink(to: string, matching: RegExp): Promise<string> {
 
 export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.goto("/sign-in");
-  await page.getByLabel("Email address").fill(email);
-  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  const next = page.getByRole("button", { name: "Continue", exact: true });
+  await expect(async () => {
+    if (await next.isVisible()) {
+      await page.getByLabel("Email address").fill(email);
+      await next.click();
+    }
+    await expect(page.getByLabel("Password")).toBeVisible({ timeout: 5_000 });
+  }).toPass({ timeout: 30_000 });
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }

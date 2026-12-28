@@ -22,9 +22,15 @@ export async function stagingContext(browser: Browser, baseURL: string): Promise
 
 export function collectConsoleErrors(page: Page, errors: string[] = []): string[] {
   const ours = () => new URL(page.url()).hostname.endsWith("modelagenciesdirectory.com");
-  page.on("console", (message) => { if (message.type() === "error" && ours()) errors.push(`${page.url()} :: ${message.text().slice(0, 300)}`); });
+  page.on("console", (message) => { if (message.type() === "error" && ours()) errors.push(`${page.url()} :: ${message.text().slice(0, 300)} ${message.location().url}`); });
   page.on("pageerror", (error) => errors.push(`${page.url()} :: pageerror ${error.message.slice(0, 300)}`));
   return errors;
+}
+
+/** Other tests seed pictures that staging has no stored file for, and a public list may show them while they run. */
+export async function withoutSeededPictures(problems: string[]): Promise<string[]> {
+  const seeded = await sql<{ id: string }[]>`select id from files where storage_key like '%/e2e-%'`;
+  return problems.filter((problem) => !seeded.some(({ id }) => problem.endsWith(`/api/media/${id}`)));
 }
 
 export async function fillIfVisible(field: Locator, value: string) {
@@ -54,6 +60,9 @@ export async function signUpThroughUi(page: Page, email: string, name: string) {
 export async function signInThroughUi(page: Page, email: string) {
   await page.goto("/sign-in");
   await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/(app|two-factor)/);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }

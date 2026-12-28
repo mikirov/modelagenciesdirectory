@@ -1,7 +1,8 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { MEMBER_ROLES, type MemberRole } from "../../lib/domain/constants";
 import { newVisitor } from "../e2e/helpers";
-import { approvedMember, expectHealthyPage, PHONE, sql, watch } from "./support";
+import { approvedMember, expectHealthyPage, PHONE, sql, watch, test } from "./support";
+import { withoutSeededPictures } from "../staging/support";
 import { sandboxPrice } from "../sandbox-price";
 
 const PUBLIC_PAGES = [
@@ -34,7 +35,7 @@ for (const device of ["desktop", "phone"] as const) {
     const page = await (await newVisitor(browser, phone ? PHONE : {})).newPage();
     const problems = watch(page);
     for (const path of PUBLIC_PAGES) await expectHealthyPage(page, path, { phone });
-    expect(problems).toEqual([]);
+    expect(await withoutSeededPictures(problems)).toEqual([]);
   });
 
   for (const role of MEMBER_ROLES) {
@@ -50,7 +51,7 @@ for (const device of ["desktop", "phone"] as const) {
         await page.goto(path);
         expect.soft(new URL(page.url()).pathname, `${path} is closed to ${role}`).not.toBe(path);
       }
-      expect(problems).toEqual([]);
+      expect(await withoutSeededPictures(problems)).toEqual([]);
     });
   }
 }

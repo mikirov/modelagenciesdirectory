@@ -1,7 +1,7 @@
 import type Stripe from "stripe";
-import { expect, test } from "@playwright/test";
-import { lookupKey, PRODUCTS, type Product } from "../../lib/domain/constants";
-import { approvedMember, decide, membershipOf, openCheckout, sandboxStripe, sql, staffMember, submitCard, untilMembership, type Person } from "./support";
+import { expect } from "@playwright/test";
+import { lookupKey, needsStartRequest, PRODUCTS, type Product } from "../../lib/domain/constants";
+import { approvedMember, decide, membershipOf, openCheckout, sandboxStripe, sql, staffMember, submitCard, untilMembership, type Person, test } from "./support";
 import { sandboxPrice } from "../sandbox-price";
 
 const stripe = sandboxStripe();
@@ -19,6 +19,7 @@ for (const product of PRODUCTS) {
     const member = await approvedMember(browser, product);
     await member.page.goto("/app/membership");
     await expect(member.page.getByText(`${shown} a month`)).toBeVisible();
+    await expect(member.page.getByLabel(/Start my membership now/)).toHaveCount(needsStartRequest(product) ? 1 : 0);
     await openCheckout(member.page);
     await expect(member.page.getByText(shown).first()).toBeVisible();
 
@@ -58,6 +59,8 @@ test("pay once from two tabs, cancel, resume, and get refunded", async ({ browse
 
   await page.getByRole("button", { name: "Manage or cancel" }).click();
   await page.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
+  const plan = page.getByText("MAD. Represented Model membership").first();
+  await plan.click();
   await page.getByRole("link", { name: /Cancel/ }).or(page.getByRole("button", { name: /Cancel/ })).first().click();
   await page.getByRole("button", { name: /^Cancel/ }).last().click();
   await untilMembership(member.email, { status: "active", cancelAtPeriodEnd: true });
@@ -69,8 +72,10 @@ test("pay once from two tabs, cancel, resume, and get refunded", async ({ browse
   await page.goto("/app/membership");
   await page.getByRole("button", { name: "Keep my membership" }).click();
   await page.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
-  await page.getByRole("link", { name: /Reactivate|Don.t cancel/ }).or(page.getByRole("button", { name: /Reactivate|Don.t cancel/ })).first().click();
-  const confirm = page.getByRole("button", { name: /Reactivate|Renew|Don.t cancel/ }).last();
+  const reactivate = /Reactivate|Renew|Don.t cancel/;
+  if (!(await page.getByRole("link", { name: reactivate }).or(page.getByRole("button", { name: reactivate })).first().isVisible())) await plan.click();
+  await page.getByRole("link", { name: reactivate }).or(page.getByRole("button", { name: reactivate })).first().click();
+  const confirm = page.getByRole("button", { name: reactivate }).last();
   if (await confirm.waitFor({ timeout: 10_000 }).then(() => true, () => false)) await confirm.click();
   await untilMembership(member.email, { status: "active", cancelAtPeriodEnd: false });
   const invoices = await stripe.invoices.list({ customer: await customerOf(member) });

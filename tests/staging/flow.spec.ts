@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { turnOnTwoFactor } from "../e2e/helpers";
 import { sandboxPrice } from "../sandbox-price";
-import { collectConsoleErrors, fillIfVisible, pdf, shots, signInThroughUi, signUpThroughUi, sql, stagingContext, synthetic } from "./support";
+import { collectConsoleErrors, fillIfVisible, pdf, shots, signInThroughUi, signUpThroughUi, sql, stagingContext, synthetic, withoutSeededPictures } from "./support";
 
 const member = { email: synthetic("ui"), name: `Synthetic Member ${Date.now().toString(36)}` };
 const staff = { email: synthetic("staff"), name: "Synthetic Staff" };
@@ -52,7 +52,7 @@ test("1. public pages load without console errors", async ({ browser, baseURL })
   await expect(page).toHaveURL(/\/withdraw$/);
   console.log(errors.length ? `Public console errors:\n${[...new Set(errors)].join("\n")}` : "Public pages: no console errors");
   expect(failures).toEqual([]);
-  expect(errors).toEqual([]);
+  expect(await withoutSeededPictures(errors)).toEqual([]);
 });
 
 test("member journey on staging", async ({ browser, baseURL }) => {
@@ -74,8 +74,10 @@ test("member journey on staging", async ({ browser, baseURL }) => {
     await memberPage.getByLabel("City of residence").fill("Sofia");
     await memberPage.getByLabel("Portfolio website").fill("https://portfolio.example.test");
     await memberPage.getByLabel("Your professional experience").fill("Synthetic experience used by an automated staging test.");
-    await memberPage.getByLabel("Name of your mother agency").fill("Synthetic Mother Agency");
-    await memberPage.getByLabel("Country of your mother agency").selectOption("BG");
+    await memberPage.getByRole("radio", { name: "My agency is not listed yet" }).check();
+    await memberPage.getByLabel("Agency name").fill("Staging E2E Mother Agency");
+    await memberPage.getByLabel("Country of your agency").selectOption("BG");
+    await memberPage.getByLabel("City of your agency").fill("Sofia");
     await memberPage.getByLabel("Represented since").fill("2023-01-01");
     await memberPage.getByLabel("Proof of representation").setInputFiles(pdf("contract.pdf"));
     await expect(memberPage.getByText("contract.pdf").first()).toBeVisible();

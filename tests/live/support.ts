@@ -1,11 +1,18 @@
 import { randomUUID } from "node:crypto";
 import Stripe from "stripe";
-import { expect, type Browser, type Locator, type Page } from "@playwright/test";
+import { expect, test as base, type Browser, type Locator, type Page } from "@playwright/test";
 import type { MemberRole, StaffRole } from "../../lib/domain/constants";
 import { grantRole, grantStaff, pdf, sql } from "../e2e/fixtures";
 import { newEmail, newVisitor, register, turnOnTwoFactor } from "../e2e/helpers";
 
 export { sql };
+
+export const test = base.extend<{ closePages: void }>({
+  closePages: [async ({ browser }, use) => {
+    await use();
+    await Promise.all(browser.contexts().map((context) => context.close()));
+  }, { auto: true }],
+});
 
 export const NOT_FOUND = "This page is not here";
 export const FAILED = "This page could not be loaded";
@@ -156,8 +163,11 @@ const fillIfEditable = async (field: Locator, value: string) => {
 
 export async function openCheckout(page: Page) {
   await page.goto("/app/membership");
-  await page.getByLabel(/Start my membership now/).check();
-  await page.getByRole("button", { name: /^(Continue to payment|Subscribe again)$/ }).click();
+  const pay = page.getByRole("button", { name: /^(Continue to payment|Subscribe again)$/ });
+  await expect(pay).toBeVisible();
+  const consent = page.getByLabel(/Start my membership now/);
+  if (await consent.count()) await consent.check();
+  await pay.click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
 }
 

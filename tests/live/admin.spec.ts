@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { STAFF_ROLES, type StaffRole, PRODUCTS } from "../../lib/domain/constants";
-import { approvedMember, decide, expectHealthyPage, NOT_FOUND, person, sql, staffMember, uniqueName, watch } from "./support";
+import { approvedMember, decide, expectHealthyPage, NOT_FOUND, person, sql, staffMember, uniqueName, watch, test } from "./support";
 import { sandboxPrice } from "../sandbox-price";
 import { signIn } from "../e2e/helpers";
 

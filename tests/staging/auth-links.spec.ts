@@ -84,6 +84,7 @@ test("forgot password, then two-factor with app codes and single-use backup code
   await expect(page.getByText("The email address or password is not right.")).toBeVisible();
   await signIn(page, email, NEW_PASSWORD);
   await expect(page).toHaveURL(/\/app/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
   const { secret, backupCodes } = await turnOnTwoFactorWithBackupCodes(page);
   expect(backupCodes.length).toBeGreaterThanOrEqual(5);

@@ -185,10 +185,11 @@ Claim          submitted > under review > approved | rejected | information requ
 
 | Product | Price | Setting |
 |---|---|---|
-| Freelance Model membership | €5.99 / month | `STRIPE_PRICE_FREELANCE_MODEL` |
-| Represented Model membership | €5.99 / month | `STRIPE_PRICE_REPRESENTED_MODEL` |
-| Mother Agency membership | €5.99 / month | `STRIPE_PRICE_MOTHER_AGENCY` |
-| Verified Agency (local agencies) | €9.95 / month | `STRIPE_PRICE_VERIFIED_AGENCY` |
+| Freelance Model membership | €12.00 incl. VAT / month | `STRIPE_PRICE_FREELANCE_MODEL` |
+| Represented Model membership | €12.00 incl. VAT / month | `STRIPE_PRICE_REPRESENTED_MODEL` |
+| Mother Agency membership | €12.00 incl. VAT / month | `STRIPE_PRICE_MOTHER_AGENCY` |
+| Photographer membership | €14.40 incl. VAT / month | `STRIPE_PRICE_PHOTOGRAPHER` |
+| Brand and Client membership | €14.40 incl. VAT / month | `STRIPE_PRICE_BRAND_CLIENT` |
 
 The setup script gives each price a fixed lookup key, so the site finds them without any IDs. The settings above are optional overrides and accept a `price_…` or a `prod_…` ID. Before opening checkout, the site checks the amount, currency and interval against this table and refuses on a mismatch.
 

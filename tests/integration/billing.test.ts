@@ -95,7 +95,7 @@ describe("checkout", () => {
     const settings = await loadSettings(db);
     expect(await livePrice(settings, "represented_model")).toBe(0);
     expect(await livePrice(settings, "freelance_model")).toBeNull();
-    expect(await livePrice(settings, "mother_agency")).toBe(599);
+    expect(await livePrice(settings, "mother_agency")).toBe(1200);
     expect(await outcome(call(await makeUser({ roles: ["freelance_model"], paid: false }), "POST", "/billing/checkout", { product: "freelance_model", startNow: true }))).toBe("price_unconfirmed");
   });
   test("opening checkout, or coming back from it, gives no access", async () => {
@@ -216,7 +216,7 @@ describe("consumer information", () => {
     const consents = await db.select().from(schema.consentRecords).where(eq(schema.consentRecords.userId, user));
     expect(Object.fromEntries(consents.map((row) => [row.policySlug, row.policyVersion]))).toEqual({ terms: 3, privacy: 0 });
     expect(session.submit_type).toBeUndefined();
-    expect((session.custom_text as { submit: { message: string } }).submit.message).toBe("You will pay €5.99 every month, including VAT where it applies, until you cancel.");
+    expect((session.custom_text as { submit: { message: string } }).submit.message).toBe("You will pay €12.00 every month, including VAT where it applies, until you cancel.");
   });
 
   test("the contract is emailed once after the first payment, not for repeats or renewals", async () => {

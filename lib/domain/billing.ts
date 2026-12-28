@@ -286,6 +286,13 @@ export async function reconcileOverdue(db: Database): Promise<number> {
 
 export const membershipsOf = (db: Db, userId: string) => db.select().from(memberships).where(eq(memberships.userId, userId));
 
+export async function subscribedAmount(db: Db, membershipId: string): Promise<number | null> {
+  const [record] = await db.select({ amount: subscriptionRecords.unitAmount }).from(subscriptionRecords)
+    .where(and(eq(subscriptionRecords.membershipId, membershipId), sql`${subscriptionRecords.stripeStatus} in ('active', 'trialing', 'past_due', 'unpaid', 'paused')`))
+    .orderBy(desc(subscriptionRecords.createdAt)).limit(1);
+  return record?.amount || null;
+}
+
 export async function invoicesOf(db: Db, userId: string): Promise<Array<{ id: string; date: Date; amount: number; currency: string; status: string; url: string | null }> | null> {
   const [customer] = await db.select().from(stripeCustomers).where(eq(stripeCustomers.userId, userId)).limit(1);
   if (!customer) return [];

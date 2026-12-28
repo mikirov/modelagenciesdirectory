@@ -23,7 +23,7 @@ test("pay after approval, get access, lose it when the subscription ends", async
   // Approved but unpaid: every member page leads back to activation.
   await page.goto("/app/agencies");
   await expect(page).toHaveURL(/\/app\/membership/);
-  await expect(page.getByText("€5.99 a month")).toBeVisible();
+  await expect(page.getByText("€12.00 a month")).toBeVisible();
   await page.goto("/app/membership?checkout=done");
   await expect(page.getByText("Your payment is being confirmed")).toBeVisible();
   await page.goto("/app/agencies");
@@ -52,6 +52,11 @@ test("pay after approval, get access, lose it when the subscription ends", async
 
   const [subscription] = [...stripe.subscriptions.values()].slice(-1);
   await expect(page.getByRole("button", { name: "Manage or cancel" })).toBeVisible();
+  const [item] = (subscription!.items as { data: Array<{ price: Record<string, unknown> }> }).data;
+  item!.price = { ...item!.price, unit_amount: 599 };
+  await stripe.send("customer.subscription.updated", subscription!);
+  await page.reload();
+  await expect(page.getByText("€5.99 a month")).toBeVisible();
   subscription!.cancel_at_period_end = true;
   await stripe.send("customer.subscription.updated", subscription!);
   await page.reload();

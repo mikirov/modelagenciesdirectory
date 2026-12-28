@@ -58,11 +58,11 @@ export const ROLE_PRODUCT: Record<MemberRole, Product> = {
  * and no price is shown. Administrators can change these in settings.
  */
 export const DEFAULT_PRICES: Record<Product, number | null> = {
-  freelance_model: 599,
-  represented_model: 599,
-  mother_agency: 599,
-  photographer: 799,
-  brand_client: 999,
+  freelance_model: 1200,
+  represented_model: 1200,
+  mother_agency: 1200,
+  photographer: 1440,
+  brand_client: 1440,
 };
 
 /** Fixed Stripe lookup keys, created by `bun run stripe:setup`. */

@@ -30,6 +30,7 @@ const read = (request: IncomingMessage) => new Promise<string>((resolve) => {
 export class FakeStripe {
   prices: Json[] = [];
   customers = new Map<string, Json>();
+  customersByKey = new Map<string, Json>();
   subscriptions = new Map<string, Json>();
   sessions = new Map<string, Json>();
   invoices: Json[] = [];
@@ -41,7 +42,10 @@ export class FakeStripe {
       const url = new URL(request.url ?? "/", `http://localhost:${options.port}`);
       const body = decode(await read(request));
       if (url.pathname.startsWith("/pay/")) return this.paymentPage(url, request.method ?? "GET", response);
-      const result = this.api(request.method ?? "GET", url, body);
+      const repeatKey = request.headers["idempotency-key"] as string | undefined;
+      const earlier = repeatKey?.startsWith("customer-") ? this.customersByKey.get(repeatKey) : undefined;
+      const result = earlier ?? this.api(request.method ?? "GET", url, body);
+      if (repeatKey?.startsWith("customer-") && result) this.customersByKey.set(repeatKey, result as Json);
       response.writeHead(result ? 200 : 404, { "content-type": "application/json" });
       response.end(JSON.stringify(result ?? { error: { type: "invalid_request_error", message: `No such resource: ${url.pathname}` } }));
     });

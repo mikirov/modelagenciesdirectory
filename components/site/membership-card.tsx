@@ -3,7 +3,9 @@ import Link from "next/link";
 import { OpButton } from "@/components/form/op-button";
 import { OpForm } from "@/components/form/op-form";
 import { Badge, Notice, Panel } from "@/components/ui/primitives";
+import { getDb } from "@/lib/db";
 import type { memberships } from "@/lib/db/schema";
+import { subscribedAmount } from "@/lib/domain/billing";
 import { needsStartRequest, ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
 import type { Settings } from "@/lib/domain/settings";
 import { dateFormat } from "@/lib/i18n/format";
@@ -29,6 +31,7 @@ export async function MembershipCard({
   const body = { product, ...(forWard ? { forUserId: forWard.userId } : {}) };
   const managedHere = ["active", "past_due"].includes(status) && !invited && !membership?.store && price !== 0 && !(actor.isMinor && !forWard);
   const undoUntil = managedHere && status === "active" && membership?.cancelAtPeriodEnd ? membership.currentPeriodEnd : null;
+  const shownPrice = managedHere ? (await subscribedAmount(getDb(), membership!.id)) ?? price : price;
   const payLabel = status === "none" || status === "pending" ? t("activate") : t("reactivate");
   return (
     <Panel
@@ -37,7 +40,7 @@ export async function MembershipCard({
     >
       <div className="grid gap-x-14 gap-y-8 md:grid-cols-[1fr_1.2fr]">
         <div>
-          <p className="figures heading text-[1.75rem]">{invited ? t("freeInvited") : price === null ? "" : price === 0 ? t("free") : t("price", { price: formatPrice(price) })}</p>
+          <p className="figures heading text-[1.75rem]">{invited ? t("freeInvited") : shownPrice === null ? "" : shownPrice === 0 ? t("free") : t("price", { price: formatPrice(shownPrice) })}</p>
           <p className="mt-5 font-semibold">{t("includes")}</p>
           <ul className="mt-2 space-y-1.5">{features.map((feature) => <li key={feature} className="border-l-2 border-gold pl-3">{feature}</li>)}</ul>
         </div>

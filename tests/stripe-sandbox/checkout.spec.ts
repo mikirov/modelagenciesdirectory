@@ -3,6 +3,7 @@ import { config } from "dotenv";
 import postgres from "postgres";
 import { expect, test, type Locator } from "@playwright/test";
 import { newVisitor, register } from "../e2e/helpers";
+import { sandboxPrice } from "../sandbox-price";
 
 config({ path: ".env.local", quiet: true });
 const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
@@ -17,20 +18,21 @@ async function fillIfVisible(field: Locator, value: string) {
 
 test("real Stripe sandbox checkout activates the membership", async ({ browser }) => {
   console.log(`Synthetic account: ${email}`);
+  const price = await sandboxPrice("represented_model");
   const page = await (await newVisitor(browser)).newPage();
   await register(page, email, "Synthetic Checkout");
 
   await sql`insert into user_roles (user_id, role, granted_by) select id, 'represented_model', 'stripe sandbox test' from users where email = ${email}`;
 
   await page.goto("/app/membership");
-  await expect(page.getByText("€12.00 a month")).toBeVisible();
+  await expect(page.getByText(`${price} a month`)).toBeVisible();
   await page.screenshot({ path: `${shots}/1-price.png`, fullPage: true });
 
   await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
   const form = page.frameLocator("iframe[src*='componentName=paymentForm']");
-  await expect(page.getByText("€12.00").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(price).first()).toBeVisible({ timeout: 60_000 });
   await form.getByRole("button", { name: "Card", exact: true }).click();
   await fillIfVisible(form.locator("#linkAuthentication-emailInput"), email);
   await form.locator("#payment-numberInput").fill("4242 4242 4242 4242");
@@ -67,6 +69,6 @@ test("real Stripe sandbox checkout activates the membership", async ({ browser }
   await page.getByRole("button", { name: "Manage or cancel" }).click();
   await page.waitForURL(/billing\.stripe\.com/, { timeout: 60_000 });
   await expect(page.getByText("MAD. Represented Model membership")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/€5\.99/).first()).toBeVisible();
+  await expect(page.getByText(price).first()).toBeVisible();
   await page.screenshot({ path: `${shots}/4-billing-portal.png`, fullPage: true });
 });

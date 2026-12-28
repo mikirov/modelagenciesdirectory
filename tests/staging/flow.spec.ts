@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
 import { turnOnTwoFactor } from "../e2e/helpers";
+import { sandboxPrice } from "../sandbox-price";
 import { collectConsoleErrors, fillIfVisible, pdf, shots, signInThroughUi, signUpThroughUi, sql, stagingContext, synthetic } from "./support";
 
 const member = { email: synthetic("ui"), name: `Synthetic Member ${Date.now().toString(36)}` };
@@ -43,8 +44,9 @@ test("1. public pages load without console errors", async ({ browser, baseURL })
     await page.screenshot({ path: `${shots}/1-public${path === "/" ? "-home" : path.replaceAll("/", "-")}.png` });
   }
   await page.goto("/membership");
-  await expect(page.getByText("€12.00")).toHaveCount(0);
-  await expect(page.getByText("€14.40")).toHaveCount(0);
+  for (const price of [await sandboxPrice("represented_model"), await sandboxPrice("brand_client")]) {
+    await expect(page.getByText(price)).toHaveCount(0);
+  }
   await page.goto("/agencies");
   await page.getByRole("contentinfo").getByRole("link", { name: "Withdraw from contract here" }).click();
   await expect(page).toHaveURL(/\/withdraw$/);
@@ -113,16 +115,17 @@ test("member journey on staging", async ({ browser, baseURL }) => {
     await expect(memberPage.getByText("You are approved. Your membership starts once you activate it.")).toBeVisible();
   }, ["3."]);
 
-  await step("5. the member pays €12.00 and the membership becomes active", async () => {
+  await step("5. the member pays the monthly price and the membership becomes active", async () => {
     const page = memberPage;
+    const price = await sandboxPrice("represented_model");
     await page.goto("/app/membership");
-    await expect(page.getByText("€12.00 a month")).toBeVisible();
+    await expect(page.getByText(`${price} a month`)).toBeVisible();
     await page.screenshot({ path: `${shots}/5-price.png`, fullPage: true });
     await page.getByLabel(/Start my membership now/).check();
     await page.getByRole("button", { name: "Continue to payment" }).click();
     await page.waitForURL(/checkout\.stripe\.com/, { timeout: 60_000 });
     const form = page.frameLocator("iframe[src*='componentName=paymentForm']");
-    await expect(page.getByText("€12.00").first()).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByText(price).first()).toBeVisible({ timeout: 60_000 });
     await form.getByRole("button", { name: "Card", exact: true }).click();
     await fillIfVisible(form.locator("#linkAuthentication-emailInput"), member.email);
     await form.locator("#payment-numberInput").fill("4242 4242 4242 4242");

@@ -100,7 +100,7 @@ const publicPages = {
           "Your portfolio website, and optionally your Instagram or other professional profile.",
           "A summary of your professional experience and where you have worked.",
           "If you are under 18, your parent or guardian’s name, email address and relationship to you.",
-          "Proof of representation, such as a contract page or a confirmation from your mother agency.",
+          "Proof of representation: a composite card or a screenshot of your representation on the agency’s website.",
         ],
       },
       mother_agency: {

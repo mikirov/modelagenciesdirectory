@@ -71,6 +71,7 @@ async function fillRepresentedForm(page: Page, options: {
     }
   }
   await page.getByLabel("Represented since").fill("2024-01-15");
+  await expect(page.getByText("Upload a composite card or a screenshot of your representation on the agency’s website.")).toBeVisible();
   await page.getByLabel("Proof of representation").setInputFiles(pdf("contract.pdf"));
   await expect(page.getByText("contract.pdf").first()).toBeVisible();
 }

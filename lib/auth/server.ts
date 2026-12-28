@@ -13,6 +13,7 @@ import { requireEnv, siteUrl } from "@/lib/env";
 import { mailText as t } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
 import { isBreachedPassword } from "./breached";
+import { readReplacedSignUp, removeMistypedSignUp } from "./mistyped";
 import { LAST_PASSKEY_ERROR, removingLastPasskeyNeedsTotp } from "./passkey";
 import { createsStrongSession, sessionAllowed, socialConfig } from "./social";
 import { withVercelShare } from "./vercel-share";
@@ -103,6 +104,8 @@ export function createAuth() {
         if (typeof chosen === "string" && await isBreachedPassword(chosen)) {
           throw new APIError("BAD_REQUEST", { code: "PASSWORD_COMPROMISED", message: "This password has appeared in a data breach" });
         }
+        const replaced = ctx.path === "/sign-up/email" ? readReplacedSignUp(ctx.body?.replaces) : null;
+        if (replaced) await removeMistypedSignUp(db, replaced, ctx.context.password);
         if (ctx.path === "/passkey/delete-passkey") {
           const session = await getSessionFromCtx(ctx);
           const id = ctx.body?.id;

@@ -1,18 +1,39 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Field } from "@/components/form/field";
 import { initialValues, toBody } from "@/components/form/op-form";
 import type { FieldSpec } from "@/components/form/types";
 import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/ui/primitives";
 
+const RESEND_WAIT_SECONDS = 60;
+
+function useCountdown() {
+  const [endsAt, setEndsAt] = useState(0);
+  const [now, setNow] = useState(0);
+  const running = endsAt > now;
+  useEffect(() => {
+    if (!running) return;
+    const timer = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(timer);
+  }, [running]);
+  const start = (seconds: number) => {
+    const from = Date.now();
+    setNow(from);
+    setEndsAt(from + seconds * 1000);
+  };
+  return { secondsLeft: Math.max(0, Math.ceil((endsAt - now) / 1000)), start };
+}
+
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 /** Calls the sign-in service and turns its error codes into readable text. */
 export function useAuthCall() {
   const ui = useTranslations("ui");
   const t = useTranslations("auth.problems");
-  return async <T,>(path: string, body: unknown, method = "POST"): Promise<{ ok: true; data: T } | { ok: false; message: string }> => {
+  return async <T,>(path: string, body: unknown, method = "POST"): Promise<{ ok: true; data: T } | { ok: false; message: string; retryAfter?: number }> => {
     let response: Response;
     try {
       response = await fetch(`/api/auth${path}`, {
@@ -25,7 +46,7 @@ export function useAuthCall() {
     }
     const payload = (await response.json().catch(() => null)) as (T & { code?: string }) | null;
     if (response.ok) return { ok: true, data: payload as T };
-    if (response.status === 429) return { ok: false, message: t("tooMany") };
+    if (response.status === 429) return { ok: false, message: t("tooMany"), retryAfter: Number(response.headers.get("x-retry-after")) || undefined };
     const code = payload?.code as Parameters<typeof t>[0] | undefined;
     return { ok: false, message: code && t.has(code) ? t(code) : t("generic") };
   };
@@ -51,7 +72,10 @@ export function AuthForm({
   resend?: { label: string; sent: string };
 }) {
   const ui = useTranslations("ui");
+  const t = useTranslations("auth.verify");
   const call = useAuthCall();
+  const countdown = useCountdown();
+  const [submitted, setSubmitted] = useState<{ email: string; password: string } | null>(null);
   const [values, setValues] = useState(() => initialValues(fields));
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -59,12 +83,14 @@ export function AuthForm({
   const [resent, setResent] = useState(false);
   const top = useRef<HTMLDivElement>(null);
   const trap = useRef<HTMLInputElement>(null);
+  const form = useRef<HTMLFormElement>(null);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
-    const result = await call<{ twoFactorRedirect?: boolean }>(endpoint, { ...extra, ...toBody(fields, values), ...(trap.current?.value ? { website: trap.current.value } : {}) });
+    const signingUp = endpoint === "/sign-up/email";
+    const result = await call<{ twoFactorRedirect?: boolean }>(endpoint, { ...extra, ...toBody(fields, values), ...(signingUp && submitted ? { replaces: submitted } : {}), ...(trap.current?.value ? { website: trap.current.value } : {}) });
     if (!result.ok) {
       setBusy(false);
       setError(result.message);
@@ -82,8 +108,22 @@ export function AuthForm({
       return;
     }
     setBusy(false);
+    setResent(false);
+    if (resend) {
+      if (signingUp) setSubmitted({ email: String(values.email).trim(), password: String(values.password) });
+      countdown.start(RESEND_WAIT_SECONDS);
+    }
     setFinished(true);
     requestAnimationFrame(() => top.current?.focus());
+  }
+
+  function changeEmail() {
+    setError(null);
+    setFinished(false);
+    requestAnimationFrame(() => {
+      const input = form.current?.elements.namedItem("email");
+      if (input instanceof HTMLInputElement) input.focus();
+    });
   }
 
   async function sendAgain() {
@@ -92,8 +132,15 @@ export function AuthForm({
     setResent(false);
     const result = await call("/send-verification-email", { email: String(values.email).trim(), callbackURL: extra?.callbackURL });
     setBusy(false);
-    if (result.ok) setResent(true);
-    else setError(result.message);
+    if (result.ok) {
+      setResent(true);
+      countdown.start(RESEND_WAIT_SECONDS);
+    } else if (result.retryAfter) {
+      setError(t("tooManySent"));
+      countdown.start(result.retryAfter);
+    } else {
+      setError(result.message);
+    }
   }
 
   if (finished && done) {
@@ -102,7 +149,13 @@ export function AuthForm({
         <Notice tone="positive" role="status" title={done.title} actions={done.action}>{done.body}</Notice>
         {resend ? (
           <div className="mt-5 space-y-4">
-            <Button type="button" variant="secondary" loading={busy} loadingLabel={ui("working")} onClick={() => void sendAgain()}>{resend.label}</Button>
+            <p className="text-sm text-soft">
+              {t("enteredAddress")} <span className="break-all font-medium text-ink">{String(values.email).trim()}</span>{" "}
+              <button type="button" className="link" disabled={busy} onClick={changeEmail}>{t("changeEmail")}</button>
+            </p>
+            <Button type="button" variant="secondary" className="tabular-nums" disabled={countdown.secondsLeft > 0} loading={busy} loadingLabel={ui("working")} onClick={() => void sendAgain()}>
+              {countdown.secondsLeft > 0 ? t("againIn", { time: clock(countdown.secondsLeft) }) : resend.label}
+            </Button>
             {error ? <Notice tone="negative" role="alert" title={error} /> : resent ? <p role="status">{resend.sent}</p> : null}
           </div>
         ) : null}
@@ -111,7 +164,7 @@ export function AuthForm({
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-5">
+    <form ref={form} onSubmit={onSubmit} noValidate className="space-y-5">
       <div ref={top} tabIndex={-1} className="outline-none">
         {error ? <Notice tone="negative" role="alert" title={error} /> : null}
       </div>

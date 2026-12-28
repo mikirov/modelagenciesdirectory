@@ -109,7 +109,7 @@ const apply = {
     motherAgencyCountry: "Country of your mother agency",
     representedSince: "Represented since",
     motherProof: "Proof of representation",
-    motherProofHelp: "For example a contract page or a confirmation from your mother agency.",
+    motherProofHelp: "Upload a composite card or a screenshot of your representation on the agency’s website.",
     photographerProof: "Proof of professional work",
     photographerProofHelp: "For example an invoice, call sheet or published credit.",
     businessFiles: "Proof of business",

@@ -188,6 +188,7 @@ test("the confirmation email can be sent again from the page that asks for it", 
   test.skip(onStaging, "Reads the local mail folder.");
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("resend");
+  await page.clock.install();
   await page.goto("/sign-up?next=%2Fapp%2Fapply%2Fphotographer");
   await page.getByLabel("Full name").fill("Synthetic Resend");
   await page.getByLabel("Email address").fill(email);
@@ -195,11 +196,44 @@ test("the confirmation email can be sent again from the page that asks for it", 
   await page.getByLabel(/I accept the terms of use/).check();
   await page.getByRole("button", { name: "Create account" }).click();
   const first = await mailLink(email, /Confirm your email/);
+  await expect(page.getByRole("button", { name: /^Send the email again in 0:\d\d$/ })).toBeDisabled();
   await page.waitForTimeout(1100);
-  await page.getByRole("button", { name: "Send the email again" }).click();
+  await page.clock.fastForward(60_000);
+  await page.getByRole("button", { name: "Send the email again", exact: true }).click();
   await expect(page.getByText("Sent again.")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Send the email again in \d:\d\d$/ })).toBeDisabled();
   const second = await mailLink(email, /Confirm your email/);
   expect(second).not.toBe(first);
   await page.goto(second);
   await expect(page).toHaveURL(/\/app\/apply\/photographer$/);
+});
+
+test("a mistyped address can be corrected, and the link sent to it stops working", async ({ browser }) => {
+  test.skip(onStaging, "Reads the local mail folder.");
+  const page = await (await newVisitor(browser)).newPage();
+  const mistyped = newEmail("mistyped");
+  const correct = newEmail("corrected");
+  await page.goto("/sign-up");
+  await page.getByLabel("Full name").fill("Synthetic Correction");
+  await page.getByLabel("Email address").fill(mistyped);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByLabel(/I accept the terms of use/).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(mistyped)).toBeVisible();
+  const oldLink = await mailLink(mistyped, /Confirm your email/);
+
+  await page.getByRole("button", { name: "Wrong address? Change it" }).click();
+  await expect(page.getByLabel("Email address")).toBeFocused();
+  await expect(page.getByLabel("Full name")).toHaveValue("Synthetic Correction");
+  await page.getByLabel("Email address").fill(correct);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page.getByText(correct)).toBeVisible();
+
+  const stranger = await (await newVisitor(browser)).newPage();
+  await stranger.goto(oldLink);
+  await stranger.goto("/app");
+  await expect(stranger).toHaveURL(/\/auth\?mode=sign-in/);
+
+  await page.goto(await mailLink(correct, /Confirm your email/));
+  await expect(page).toHaveURL(/\/app\/apply$/);
 });

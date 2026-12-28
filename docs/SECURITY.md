@@ -78,6 +78,7 @@ A content security policy with a new code per request blocks scripts that are no
 
 - A new or changed password is checked against known leaks with Have I Been Pwned. Only the first five characters of its SHA-1 fingerprint are sent. If the service does not answer, the password is accepted (`lib/auth/breached.ts`).
 - Sign-up has a hidden field that people never see; a request that fills it in is refused. Together with the sign-up rate limit this stops simple bots only. It is not a CAPTCHA.
+- Someone who mistyped their address at sign-up can enter another one on the page that asks them to confirm it. The first account is deleted, and its link stops working, only if the request carries that account's password, the address was never confirmed, the sign-up is less than 24 hours old and nothing else is recorded on it (`lib/auth/mistyped.ts`). The answer is the same either way. After confirmation the address cannot be changed this way.
 - Administration asks for the second sign-in step again 12 hours after the last time, on the same session.
 
 ## Error alerts

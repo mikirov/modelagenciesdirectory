@@ -62,7 +62,7 @@ export default async function AuthPage({ searchParams }: Props) {
           resend={{ label: t("verify.again"), sent: t("verify.sentAgain") }}
           fields={[
             { name: "name", label: t("name"), help: t("nameHelp"), autoComplete: "name", required: true, maxLength: 120 },
-            { name: "email", label: t("email"), type: "email", autoComplete: "email", required: true },
+            { name: "email", label: t("email"), type: "email", autoComplete: "username", required: true },
             { name: "password", label: t("password"), help: t("passwordHelp"), type: "password", autoComplete: "new-password", required: true },
             { name: "acceptTerms", label: t("signUp.terms"), type: "checkbox", required: true },
           ]}

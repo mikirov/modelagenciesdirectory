@@ -194,6 +194,18 @@ test("the password can be shown and hidden while signing up, signing in and choo
   await checkToggle("New password");
 });
 
+test("password managers get the email address along with the password", async ({ browser }) => {
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("keychain");
+  await page.goto("/auth?mode=sign-up");
+  await expect(page.getByLabel("Email address")).toHaveAttribute("autocomplete", "username");
+  await page.goto("/auth?mode=sign-in");
+  await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await expect(page.locator('form:has(input[type="password"]) input[autocomplete="username"]')).toHaveValue(email);
+});
+
 test("signing in through the combined page returns to the chosen destination", async ({ browser }) => {
   const email = newEmail("combined-sign-in");
   await register(await (await newVisitor(browser)).newPage(), email, "Synthetic Returning");

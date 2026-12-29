@@ -197,6 +197,7 @@ export function SignInForm({ next }: { next: string }) {
         {t("signIn.signingInAs")} <span className="font-medium text-ink">{email}</span>{" "}
         <button type="button" className="link" onClick={changeEmail}>{t("signIn.changeEmail")}</button>
       </p>
+      <input type="email" name="email" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden className="sr-only" />
       <Field
         spec={{ name: "password", label: t("password"), type: "password", autoComplete: "current-password", required: true }}
         value={password}

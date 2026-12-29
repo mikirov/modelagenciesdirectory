@@ -54,7 +54,7 @@ const visibleProfile = and(
   // A young member's profiles stay hidden whichever role they belong to; only the model profile has a guardian switch.
   not(knownMinor(photographerProfiles.userId)),
 );
-const listedProfile = and(visibleProfile, isNull(photographerProfiles.archivedAt));
+export const listedPhotographer = and(visibleProfile, isNull(photographerProfiles.archivedAt));
 
 const columns = {
   userId: photographerProfiles.userId,
@@ -96,7 +96,7 @@ async function page(db: Db, where: SQL | undefined, filter: PhotographerFilter):
 export async function searchPhotographers(db: Db, actor: Actor, settings: Settings, filter: PhotographerFilter): Promise<{ rows: PublicPhotographer[]; total: number }> {
   authorize(actor, "browse_photographers", settings);
   const { userIds } = await hiddenFrom(db, actor);
-  return page(db, and(listedProfile, ...filterConditions(filter), notInArray(photographerProfiles.userId, userIds)), filter);
+  return page(db, and(listedPhotographer, ...filterConditions(filter), notInArray(photographerProfiles.userId, userIds)), filter);
 }
 
 export async function photographerByUserId(db: Db, actor: Actor, settings: Settings, userId: string): Promise<PublicPhotographer | null> {
@@ -131,7 +131,7 @@ export async function searchPhotographersForStaff(db: Db, filter: z.input<typeof
 }
 
 export async function listedPhotographerCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles).where(listedProfile)).map((row) => row.country);
+  return (await db.selectDistinct({ country: photographerProfiles.country }).from(photographerProfiles).where(listedPhotographer)).map((row) => row.country);
 }
 
 export async function photographerCountriesForStaff(db: Db): Promise<string[]> {

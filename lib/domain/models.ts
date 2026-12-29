@@ -75,7 +75,7 @@ const shown = and(
   sql`exists (select 1 from users where users.id = ${modelProfiles.userId} and users.suspended_at is null)`,
   holdsRole(modelProfiles.userId, MODEL_ROLES),
 );
-const listed = and(shown, isNull(modelProfiles.archivedAt));
+export const listedModel = and(shown, isNull(modelProfiles.archivedAt));
 
 /** Model reviews may be limited to the person they are about. That decision is still open (23.5). */
 export const modelReviewsVisible = (settings: Settings) => settings["visibility.model_reviews"] === "eligible_members";
@@ -97,7 +97,7 @@ function orderBy(filter: ModelFilter, settings: Settings, reviewsVisible: boolea
 
 function memberConditions(actor: Actor, settings: Settings, filter: ModelFilter): Array<SQL | undefined> {
   return [
-    listed,
+    listedModel,
     filter.q ? ilike(modelProfiles.professionalName, like(filter.q)) : undefined,
     filter.country ? eq(modelProfiles.country, filter.country) : undefined,
     filter.city ? and(eq(modelProfiles.showCity, true), ilike(modelProfiles.city, like(filter.city))) : undefined,
@@ -155,7 +155,7 @@ export async function searchModelsForStaff(db: Db, settings: Settings, filter: z
 }
 
 export async function listedModelCountries(db: Db): Promise<string[]> {
-  return (await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles).where(listed)).map((row) => row.country);
+  return (await db.selectDistinct({ country: modelProfiles.country }).from(modelProfiles).where(listedModel)).map((row) => row.country);
 }
 
 export async function modelCountriesForStaff(db: Db): Promise<string[]> {

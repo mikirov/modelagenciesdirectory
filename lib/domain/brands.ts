@@ -59,7 +59,7 @@ const visibleBrand = and(
   sql`exists (select 1 from ${users} u where u.id = ${brandClientProfiles.userId} and u.suspended_at is null)`,
   sql`exists (select 1 from ${userRoles} ur where ur.user_id = ${brandClientProfiles.userId} and ur.role = 'brand_client' and ur.revoked_at is null)`,
 );
-const listedBrand = and(visibleBrand, isNull(brandClientProfiles.archivedAt));
+export const listedBrand = and(visibleBrand, isNull(brandClientProfiles.archivedAt));
 
 const columns = {
   userId: brandClientProfiles.userId,

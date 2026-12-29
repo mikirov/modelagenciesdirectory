@@ -36,12 +36,12 @@ test("signing in leads to explore, and a subscription unlocks the reviews and th
   await page.context().clearCookies();
   await signIn(page, email);
   await expect(page).toHaveURL(/\/app$/);
-  await expect(page.getByRole("heading", { level: 1, name: "Agency reviews" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Reviews" })).toBeVisible();
   await expect(page.getByRole("article")).toHaveCount(3);
 
   const published = (await sql<{ body: string }[]>`select r.body from agency_reviews r join agency_profiles a on a.id = r.agency_id where r.status in ('published', 'disputed') and a.listed and a.archived_at is null`).map((row) => row.body);
   const shown = await page.getByRole("article").allInnerTexts();
-  for (const address of ["/app", "/app?q=Sample", "/app?city=Milan&country=IT"]) {
+  for (const address of ["/app", "/app?q=Sample", "/app?city=Milan&country=IT&type=agency&show=100"]) {
     const html = await (await page.request.get(address)).text();
     for (const body of published.filter((text) => text.startsWith("Synthetic explore review"))) {
       expect(html.includes(body), `${address} holds a locked review`).toBe(shown.some((text) => text.includes(body)));
@@ -70,9 +70,9 @@ test("signing in leads to explore, and a subscription unlocks the reviews and th
   const height = await page.evaluate(() => ({ page: document.documentElement.scrollHeight, view: window.innerHeight, wide: document.documentElement.scrollWidth - window.innerWidth }));
   expect(height.page).toBeGreaterThan(height.view * 1.5);
   expect(height.wide).toBeLessThanOrEqual(0);
-  await page.getByRole("searchbox", { name: "Find an agency" }).fill("no agency is called this");
+  await page.getByRole("searchbox", { name: "Find reviews by name or place" }).fill("no agency is called this");
   await page.getByRole("button", { name: "Search", exact: true }).click();
-  await expect(page.getByText("No agencies match")).toBeVisible();
+  await expect(page.getByText("No reviews match")).toBeVisible();
   await page.getByRole("link", { name: "Clear" }).click();
   await expect(page.getByRole("article").nth(3)).toBeVisible();
   await openMemberMenu();

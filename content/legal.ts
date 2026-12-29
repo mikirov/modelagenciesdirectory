@@ -202,7 +202,7 @@ If we change how we use Google user data, we notify users before the change take
 
 | Data | You | Other members | The public | Our reviewers |
 | Agency listing, published scores | Yes | Yes | Yes | Yes |
-| Text of published reviews | Yes | Yes, with an active membership and subject to the visibility setting. Approved members without one can read a small fixed selection of agency reviews | {publicReviews} | Yes |
+| Text of published reviews | Yes | Yes, with an active membership and subject to the visibility setting. Approved members without one can read a small fixed selection of published reviews of agencies, models, photographers and brands | {publicReviews} | Yes |
 | Who wrote a review | Yes | Account type only | Account type only | Yes |
 | Model, photographer or brand profile | Yes | If you make it visible | Name, photo and country only, if the profile is visible, you are 18 or over and you have not hidden it from the public directory | Yes |
 | Evidence and identity documents | Yes | No | No | Only those who decide on the case |

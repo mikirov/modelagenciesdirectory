@@ -6,6 +6,7 @@ import { reconcileOverdue } from "./billing";
 import { cleanErasedFiles } from "./erasure";
 import { endFreeAccess } from "./free-passes";
 import { releaseAdults } from "./guardians";
+import { prepareAuditFile, recheckRefunds, recoverSales } from "./sales";
 import { reconcileStorePurchases } from "./store-billing";
 import { publishDue } from "./reviews";
 
@@ -17,6 +18,9 @@ const STEPS: Record<string, (db: Database) => Promise<number>> = {
   freeAccessEnded: endFreeAccess,
   membershipsChecked: reconcileOverdue,
   storePurchasesChecked: reconcileStorePurchases,
+  saleDocumentsChecked: recoverSales,
+  saleRefundsChecked: recheckRefunds,
+  auditFilesPrepared: (db) => prepareAuditFile(db),
   rateLimitsDeleted: async (db) => (await db.delete(rateLimits).where(lt(rateLimits.resetAt, new Date())).returning({ key: rateLimits.key })).length,
   // A phone's push token goes with its session.
   sessionsDeleted: async (db) => (await db.delete(sessions).where(lt(sessions.expiresAt, new Date())).returning({ id: sessions.id })).length,

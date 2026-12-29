@@ -21,6 +21,7 @@ import { needsStartRequest, PRODUCTS, ROLE_PRODUCT, type MembershipStatus, type 
 import { confirmContract } from "./contract-confirmation";
 import { DomainError, invalidField } from "./errors";
 import { notify, type NotificationType } from "./notify";
+import { registerRefundsOf, registerSale } from "./sales";
 import type { Settings } from "./settings";
 
 type Membership = typeof memberships.$inferSelect;
@@ -93,6 +94,8 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
       mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], subscription_data: { metadata },
       metadata: { ...metadata, payerId: actor.userId, startNow: startNow ? "yes" : "no" },
       custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
+      // Ordinance Н-18, Article 3(17): a sale document replaces the fiscal receipt only for card payments.
+      ...(settings["sales.shop_number"] ? { allowed_payment_method_types: ["card" as const] } : {}),
       success_url: success, cancel_url: `${back}?checkout=cancelled`,
       ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
     });
@@ -266,6 +269,8 @@ export async function handleWebhook(db: Database, body: string, signature: strin
   await tellMember(db, result.synced);
   // Also on a repeated event: Stripe delivers it again when the email could not be sent.
   if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") await confirmContract(db, event.data.object);
+  if (event.type === "invoice.paid" && event.data.object.id) await registerSale(db, event.data.object.id);
+  if (event.type === "charge.refunded") await registerRefundsOf(db, event.data.object.id);
   return result.outcome;
 }
 

@@ -49,6 +49,8 @@ import { defaultSettings } from "./settings";
  * - Memberships, subscription records and the payment provider's customer
  *   number: tax and accounting law asks for invoices to stay traceable. Name
  *   and email at the payment provider itself have to be handled there.
+ * - Sale documents, with the buyer's name on them, and the monthly files for
+ *   НАП: accounting law asks for 10 years, and the database refuses changes.
  * - The audit log, file access log, guardian consents and accepted policies.
  *   They show that MAD. was allowed to do what it did. All are append-only or
  *   hold no contact details.

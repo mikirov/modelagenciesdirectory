@@ -23,6 +23,12 @@
 - [ ] Countries open at launch
 - [ ] Who may read reviews about models
 
+**Sales and НАП**
+- [ ] The accountant confirms the VAT registration in `lib/entity.ts`. With a VAT number there, documents show 20% VAT; without one, none.
+- [ ] The accountant confirms payment code 4 and Stripe's details in `lib/sales/seller.ts`.
+- [ ] The shop is declared to НАП (Annex 33) before the first sale, and its number entered in Admin > Settings.
+- [ ] One real payment and refund checked under Admin > Sale documents.
+
 **Technical**
 - [ ] Values set in Vercel for Production and Preview ([DEPLOY.md](DEPLOY.md))
 - [ ] Backups on for the production database, and one restore tried. Railway allows backup schedules only on its Pro plan.

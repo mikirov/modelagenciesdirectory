@@ -29,7 +29,7 @@ In **Settings > Environment Variables**. Give each value to Production or Previe
 | `SMTP_*` | Your email provider's SMTP server and login |
 | `MAIL_FROM` | The name and address messages come from, such as `MAD. <mad@YOUR-DOMAIN>`. Without an address, `SMTP_USER` is used. With Zoho it must be an address of the `SMTP_USER` mailbox; with Brevo, a verified sender or an address on the domain authenticated in Brevo |
 | `SITE_URL` | `https://YOUR-DOMAIN`. Production only, once the domain is connected |
-| `TEAM_EMAIL` | Optional. The team inbox that gets an email for each new or updated application |
+| `TEAM_EMAIL` | Optional. The team inbox that gets an email for each new or updated application, and the monthly file for НАП |
 | `SUPPORT_EMAIL` | The address people and authorities can write to. Shown in the policies |
 | `GOOGLE_SITE_VERIFICATION`, `BING_SITE_VERIFICATION` | Optional. The code from the "HTML tag" method in each tool |
 | `GOOGLE_SIGN_IN_ENABLED`, `GOOGLE_CLIENT_*`, `APPLE_*` | Optional, see [SIGN-IN.md](SIGN-IN.md) |
@@ -53,6 +53,8 @@ It reads `STRIPE_SECRET_KEY` from `.env.local`, creates the products, prices and
 Then open **Settings > Billing > Customer portal** in Stripe once and save it, so that members can cancel and change their card.
 
 **Prices live only in Stripe.** Every page and checkout read the active monthly euro price whose lookup key is `mad_<membership>_monthly`, for example `mad_represented_model_monthly`. To change a price, add a new price to the product in Stripe and tick *Transfer lookup key* (or move the key in the API). The site picks it up within five minutes. Existing subscribers keep their old price until you move them in Stripe. **Admin > Settings > Pricing** only decides whether each membership is sold through Stripe, free after approval, or not sold. Photographer and brand memberships stay not sold until you decide there. Without an active monthly euro price, a membership shows "price not confirmed" and checkout stays closed.
+
+**Sale documents** need no extra values. They use the webhook, the bucket, `FILE_ENCRYPTION_KEY`, `TEAM_EMAIL` and the daily job. Losing that key makes stored documents unreadable, but each one can be drawn again from its row in `sales`.
 
 To test on your computer: `stripe listen --forward-to localhost:3000/api/stripe/webhook`.
 

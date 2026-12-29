@@ -15,6 +15,7 @@ export interface Mail {
   subject: string;
   body: string;
   action?: { label: string; url: string };
+  attachments?: Array<{ filename: string; content: Buffer; contentType: string }>;
 }
 
 const escapeHtml = (value: string) =>
@@ -80,7 +81,7 @@ export async function sendMail(message: Mail): Promise<boolean> {
     }
     if (process.env.NODE_ENV === "test") return true;
     await mkdir(".mail", { recursive: true });
-    await writeFile(`.mail/${Date.now()}-${mail.to.replace(/[^\w.@-]/g, "_")}.json`, JSON.stringify({ ...mail, text }, null, 2));
+    await writeFile(`.mail/${Date.now()}-${mail.to.replace(/[^\w.@-]/g, "_")}.json`, JSON.stringify({ ...mail, text, attachments: mail.attachments?.map(({ filename }) => filename) }, null, 2));
     return true;
   }
   // Test accounts on a real server: nothing to deliver, and a bounce would land in the team's inbox.
@@ -91,7 +92,7 @@ export async function sendMail(message: Mail): Promise<boolean> {
   try {
     const port = Number(setting("SMTP_PORT") ?? 587);
     transport ??= createTransport({ host, port, secure: port === 465, requireTLS: port !== 465, auth: { user, pass } });
-    await transport.sendMail({ from: senderFor(user as string, setting("MAIL_FROM")), to: mail.to, subject: mail.subject, text, html });
+    await transport.sendMail({ from: senderFor(user as string, setting("MAIL_FROM")), to: mail.to, subject: mail.subject, text, html, attachments: mail.attachments });
     return true;
   } catch (error) {
     // The address, credentials and content stay out of the logs.

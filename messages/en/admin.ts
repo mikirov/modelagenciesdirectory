@@ -4,7 +4,7 @@ const admin = {
     label: "Administration", home: "Overview", queues: "Queues", records: "Records", platform: "Platform", back: "Back to my account",
     applications: "Applications", verification: "Guardian checks", claims: "Claims", relationships: "Relationships", reviews: "Review moderation",
     cases: "Disputes and appeals", reports: "Financial reports", abuse: "Abuse reports", support: "Support", privacy: "Data requests",
-    agencies: "Agencies", models: "Models", photographers: "Photographers", brands: "Brands", users: "People", billing: "Billing", "free-access": "Free access", audit: "Audit log", policies: "Policies", settings: "Settings",
+    agencies: "Agencies", models: "Models", photographers: "Photographers", brands: "Brands", users: "People", billing: "Billing", sales: "Sale documents", "free-access": "Free access", audit: "Audit log", policies: "Policies", settings: "Settings",
   },
   common: {
     search: "Search", searchHelp: "Name or email", filter: "Apply", status: "Status", role: "Account type", all: "All", submitted: "Submitted", applicant: "Applicant",
@@ -110,6 +110,15 @@ const admin = {
     withdrawals: "Withdrawals to refund", withdrawalsIntro: "Received through the online withdrawal page. Refund the payment and end the membership within 14 days of the date received, then mark it handled.",
     noWithdrawals: "No withdrawals are waiting.", received: "Received", deadline: "Refund by", statement: "Statement", account: "Account", linked: "Linked to an account", notLinked: "No account found for this address",
     confirmation: "Confirmation", sent: "Sent", notSent: "Not sent", resend: "Send again", handled: "Mark handled", handledTitle: "Mark this withdrawal as handled?", handledBody: "Do this after the refund. Note what was refunded and which membership ended.",
+  },
+  sales: {
+    title: "Sale documents", intro: "One numbered document for every card payment, and the monthly file for НАП. Times are in Sofia time.",
+    off: "Sale documents are off", offBody: "They start when the e-shop number from НАП is entered in Settings, under Prices and payment. Payments made before that get no document.",
+    exceptions: "Payments without a document", exceptionsIntro: "A sale document is only allowed for card payments that match their Stripe invoice. Ask the accountant how to register these.",
+    reason: { not_card: "Not paid by card", amount: "The amount paid is not the invoice total", currency: "Not in euros", tax: "Stripe charged a different VAT" },
+    months: "Months", monthsIntro: "The file for a month is prepared after it ends and emailed to the team. Send it to НАП by the 15th. If something changes later, a new version replaces it.",
+    month: "Month", count: "Sales", total: "Total", refunded: "Refunded", file: "File for НАП", download: "Download, version {version}", notYet: "After the month ends", notPrepared: "Not prepared", refundsOnly: "No sales, so the format allows no file. Ask the accountant.",
+    noSales: "There are no sales yet.", documents: "Documents", number: "Number", test: "Test", paid: "Paid", customer: "Customer", noName: "No name", product: "Membership", email: "Emailed", notSent: "Not sent", document: "Document", open: "Open", notStored: "Not stored",
   },
   relationships: {
     title: "Relationships and campaigns", intro: "Confirm that the work really happened. Ask for more evidence rather than guessing.", from: "Submitted by", as: "Acting as", target: "About", kind: "Kind of work", period: "Period", description: "Description",

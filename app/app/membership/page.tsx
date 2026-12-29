@@ -7,6 +7,7 @@ import { EmptyState, PageHeader, Panel } from "@/components/ui/primitives";
 import { getSettings, requireActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { invoicesOf, membershipsOf } from "@/lib/domain/billing";
+import { documentsOf } from "@/lib/domain/sales";
 import { ROLE_PRODUCT } from "@/lib/domain/constants";
 import { dateFormat } from "@/lib/i18n/format";
 
@@ -28,6 +29,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
   }
   const withdraw = await getTranslations("public.withdraw");
   const invoices = rows.length > 0 && !actor.isMinor ? await invoicesOf(db, actor.userId) : [];
+  const documents = invoices?.length ? await documentsOf(db, actor.userId) : new Map<string, string>();
   return (
     <>
       <PageHeader title={t("title")} />
@@ -41,6 +43,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
                   <li key={invoice.id} className="flex flex-wrap justify-between gap-4 py-3">
                     <span>{format.date(invoice.date)}</span>
                     <span>{new Intl.NumberFormat("en", { style: "currency", currency: invoice.currency }).format(invoice.amount / 100)}</span>
+                    {documents.has(invoice.id) ? <a className="link" href={`/api/sales/${documents.get(invoice.id)}`} target="_blank" rel="noopener noreferrer">{t("document")}<span className="sr-only"> {format.date(invoice.date)}</span></a> : null}
                     {invoice.url ? <a className="link" href={invoice.url} target="_blank" rel="noopener noreferrer">{t("receipt")}<span className="sr-only"> {format.date(invoice.date)}</span></a> : <span />}
                   </li>
                 ))}

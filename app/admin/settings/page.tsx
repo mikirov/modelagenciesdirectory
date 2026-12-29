@@ -40,6 +40,7 @@ export default async function SettingsPage() {
       return `${text(key, "options.stripe")}: ${amount ? t("perMonth", { price: formatPrice(amount) }) : t("noStripePrice")}`;
     }
     if (input.kind === "integer") return t(`units.${input.unit}`, { count: Number(value) });
+    if (input.kind === "text") return String(value);
     return text(key, `options.${value}`);
   };
 
@@ -52,6 +53,7 @@ export default async function SettingsPage() {
     }
     if (input.kind === "countries") return [{ name: "value", label: t("newValue"), help: t("countriesHelp"), type: "multiselect", options: countryOptions(), defaultValue: value ?? [] }, reason];
     if (input.kind === "choice") return [{ name: "value", label: t("newValue"), type: "radio", required: true, defaultValue: value, options: input.values.map((option) => ({ value: option, label: text(key, `options.${option}`) })) }, reason];
+    if (input.kind === "text") return [{ name: "value", label: t("newValue"), help: t("textHelp"), maxLength: input.maxLength, defaultValue: value ?? "" }, reason];
     const { min, max, unit, optional } = input;
     return [{ name: "value", label: t("newValue"), help: t(optional ? "rangeEmpty" : "range", { min, max }), type: "number", required: !optional, min: String(min), max: String(max), defaultValue: value === null ? "" : String(value) }, reason].map((field) => (field.name === "value" ? { ...field, label: unit === "records" ? t("newValue") : `${t("newValue")} (${t(`suffix.${unit}`)})` } : field)) as FieldSpec[];
   };

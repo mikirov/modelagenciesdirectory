@@ -14,6 +14,7 @@ import { SALE_MODES, saveSetting, SETTINGS, type SettingKey, type Settings } fro
 export type SettingInput =
   | { kind: "boolean" } | { kind: "countries" }
   | { kind: "integer"; min: number; max: number; unit: "years" | "days" | "reviews" | "records"; optional?: boolean }
+  | { kind: "text"; maxLength: number }
   | { kind: "choice"; values: readonly string[] };
 
 /** How each setting is asked for. The limits repeat the schema, and a test keeps them the same. */
@@ -27,6 +28,7 @@ export const SETTING_INPUTS: Record<SettingKey, SettingInput> = {
   "pricing.brand_client": { kind: "choice", values: SALE_MODES },
   "billing.grace_days": { kind: "integer", min: 0, max: 30, unit: "days", optional: true },
   "billing.automatic_tax": { kind: "boolean" },
+  "sales.shop_number": { kind: "text", maxLength: 10 },
   "entitlements.photographer.browse": { kind: "boolean" },
   "entitlements.brand_client.browse": { kind: "boolean" },
   "entitlements.mother_agency.reports": { kind: "boolean" },
@@ -56,6 +58,12 @@ export function parseSettingValue(key: SettingKey, raw: unknown): unknown {
   if (input.kind === "choice") {
     if (!input.values.includes(raw as string)) throw invalidField("value", "bad_choice");
     return raw;
+  }
+  if (input.kind === "text") {
+    if (empty) return null;
+    const text = typeof raw === "string" ? raw.trim().toUpperCase() : "";
+    if (!SETTINGS[key].schema.safeParse(text).success) throw invalidField("value", "invalid");
+    return text;
   }
   if (empty) {
     if (input.optional) return null;

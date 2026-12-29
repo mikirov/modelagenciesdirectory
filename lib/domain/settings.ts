@@ -32,6 +32,8 @@ export const SETTINGS = {
   "pricing.brand_client": { schema: sale, fallback: "stripe" as SaleMode | null, group: "pricing", pending: false },
   "billing.grace_days": { schema: z.number().int().min(0).max(30).nullable(), fallback: null, group: "pricing", pending: true },
   "billing.automatic_tax": { schema: z.boolean(), fallback: false, group: "pricing", pending: true },
+  /** Given by НАП after the e-shop is declared. Sale documents start as soon as it is recorded. */
+  "sales.shop_number": { schema: z.string().regex(/^[A-Z0-9]{1,10}$/).nullable(), fallback: null, group: "pricing", pending: true },
   "entitlements.photographer.browse": { schema: z.boolean(), fallback: false, group: "entitlements", pending: true },
   "entitlements.brand_client.browse": { schema: z.boolean(), fallback: false, group: "entitlements", pending: true },
   "entitlements.mother_agency.reports": { schema: z.boolean(), fallback: false, group: "entitlements", pending: true },

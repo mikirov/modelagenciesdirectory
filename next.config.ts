@@ -24,6 +24,7 @@ const privateHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  serverExternalPackages: ["pdfkit"],
   // Brand images are already sized and member images are served by the app itself.
   images: { unoptimized: true },
   async headers() {

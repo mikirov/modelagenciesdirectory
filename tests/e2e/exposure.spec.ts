@@ -107,7 +107,7 @@ test("private details of others never travel with a page", async ({ browser, req
   await register(staff, staffEmail);
   await grantStaff(staffEmail, "billing_admin");
   await turnOnTwoFactor(staff);
-  await check(staff, "billing staff", ["/admin", "/admin/billing", "/admin/support"], ["reviewer", "writer"]);
+  await check(staff, "billing staff", ["/admin", "/admin/billing", "/admin/sales", "/admin/support"], ["reviewer", "writer"]);
 
   const records = await (await newVisitor(browser)).newPage();
   const recordsEmail = newEmail("records");

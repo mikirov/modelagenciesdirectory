@@ -44,6 +44,7 @@ const membership = {
   noInvoices: "Receipts appear here after your first payment.",
   invoicesUnavailable: "Receipts are not available right now. Try again later.",
   receipt: "View",
+  document: "Sale document (PDF)",
   guardianPays: "Your guardian can activate and pay for this membership from their own account.",
   forWard: "Membership for {name}",
 };

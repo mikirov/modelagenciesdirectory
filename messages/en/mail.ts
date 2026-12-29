@@ -87,6 +87,21 @@ const mail = {
     body: "Your membership has ended. Your account, reviews and records are still here. If you want to come back, you can subscribe again from your membership page.",
     action: "Open your membership",
   },
+  saleDocument: {
+    subject: "A document for your MAD. account",
+    body: "Thank you. We received your payment of {amount} on {date}. The sale document, number {number}, is attached to this email. Keep it for your records.\n\nПолучихме Вашето плащане. Документът за продажбата е приложен към този имейл.",
+    action: "Open your membership",
+  },
+  saleRefund: {
+    subject: "A change to your MAD. account",
+    body: "We returned {amount} to your card on {date}, for sale document number {number}. Your bank can take a few days to show it.\n\nВърнахме сумата по Вашата карта. Банката може да я покаже след няколко дни.",
+  },
+  auditFile: {
+    subject: "MAD. file for НАП, {month}, version {version}",
+    body: "The audit file for {month} is attached. Send it to НАП by {deadline}, with the electronic signature of the company.\n\nSales: {sales}\nTotal: {total}\nRefunded in this month: {refunds}\n\nIf you already sent an earlier version for this month, this one replaces it.",
+    test: "This file contains test payments. Do not send it to НАП.",
+    action: "Open the sale documents",
+  },
   newApplication: {
     subject: "New application to review",
     body: "A {role} application was just submitted on MAD. Open it in the admin area to review it.",

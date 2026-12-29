@@ -35,6 +35,8 @@ export class FakeStripe {
   sessions = new Map<string, Json>();
   invoices: Json[] = [];
   refunds: Json[] = [];
+  charges = new Map<string, Json>();
+  events: Json[] = [];
   server: Server;
 
   constructor(private readonly options: { port: number; secret: string; webhookUrl?: string }) {
@@ -60,16 +62,41 @@ export class FakeStripe {
   }
 
   addSubscription(customer: string, metadata: Json, status = "active", price: Json = this.prices[0] ?? {}): Json {
-    const invoice: Json = { id: id("in"), object: "invoice", customer, status: "paid", total: price.unit_amount, currency: "eur", created: Math.floor(Date.now() / 1000), hosted_invoice_url: null };
     const subscription: Json = {
-      id: id("sub"), object: "subscription", customer, status, metadata, cancel_at_period_end: false, cancel_at: null, cancellation_details: { reason: null }, latest_invoice: invoice.id,
+      id: id("sub"), object: "subscription", customer, status, metadata, cancel_at_period_end: false, cancel_at: null, cancellation_details: { reason: null },
       items: { object: "list", data: [{ id: id("si"), object: "subscription_item", current_period_end: Math.floor(Date.now() / 1000) + 30 * 86_400, price }] },
     };
-    const payment_intent = id("pi");
-    Object.assign(invoice, { parent: { type: "subscription_details", subscription_details: { subscription: subscription.id } }, payments: { object: "list", data: [{ status: "paid", payment: { type: "payment_intent", payment_intent } }] }, payment_intent });
-    this.invoices.unshift(invoice);
     this.subscriptions.set(subscription.id as string, subscription);
+    this.addInvoice(subscription, { amount: Number(price.unit_amount) });
     return subscription;
+  }
+
+  /** A paid invoice: the first one of a subscription, or a renewal. */
+  addInvoice(subscription: Json, { amount, paidAt = new Date(), method = "card", ...overrides }: Json & { amount: number; paidAt?: Date; method?: string }): Json {
+    const paid = Math.floor(paidAt.getTime() / 1000);
+    const payment_intent = id("pi");
+    const charge: Json = { id: id("ch"), object: "charge", amount, currency: "eur", created: paid, payment_intent, refunded: false, payment_method_details: { type: method } };
+    this.charges.set(charge.id as string, charge);
+    const invoice: Json = {
+      id: id("in"), object: "invoice", customer: subscription.customer, customer_name: null, livemode: false, status: "paid", currency: "eur", created: paid, hosted_invoice_url: null,
+      subtotal: amount, total: amount, amount_paid: amount, automatic_tax: { enabled: false }, total_taxes: [], period_start: paid, period_end: paid, status_transitions: { paid_at: paid },
+      lines: { object: "list", data: [{ period: { start: paid, end: paid + 30 * 86_400 } }] },
+      parent: { type: "subscription_details", subscription_details: { subscription: subscription.id } },
+      payments: { object: "list", data: [{ status: "paid", payment: { type: "payment_intent", payment_intent } }] }, payment_intent, ...overrides,
+    };
+    this.invoices.unshift(invoice);
+    subscription.latest_invoice = invoice.id;
+    this.events.unshift({ id: id("evt"), object: "event", type: "invoice.paid", created: paid, data: { object: invoice } });
+    return invoice;
+  }
+
+  chargeOf = (invoice: Json): Json => [...this.charges.values()].find((charge) => charge.payment_intent === invoice.payment_intent)!;
+
+  addRefund(charge: Json, amount: number, refundedAt = new Date(), status = "succeeded"): Json {
+    const refund: Json = { id: id("re"), object: "refund", status, amount, charge: charge.id, payment_intent: charge.payment_intent, created: Math.floor(refundedAt.getTime() / 1000) };
+    this.refunds.push(refund);
+    charge.refunded = this.refunds.filter((item) => item.charge === charge.id).reduce((sum, item) => sum + Number(item.amount), 0) >= Number(charge.amount);
+    return refund;
   }
 
   private api(method: string, url: URL, body: Json): Json | null {
@@ -110,14 +137,27 @@ export class FakeStripe {
       const customer = url.searchParams.get("customer");
       return list(this.invoices.filter((invoice) => (!customer || invoice.customer === customer) && (!sub || (invoice.parent as { subscription_details: { subscription: string } }).subscription_details.subscription === sub)));
     }
+    const [, invoiceId] = path.match(/^invoices\/(\w+)$/) ?? [];
+    if (method === "GET" && invoiceId) return this.invoices.find((invoice) => invoice.id === invoiceId) ?? null;
+    const [, intentId] = path.match(/^payment_intents\/(\w+)$/) ?? [];
+    if (method === "GET" && intentId) return { id: intentId, object: "payment_intent", latest_charge: this.chargeOf({ payment_intent: intentId }) ?? null };
+    const since = Number(url.searchParams.get("created[gte]") ?? 0);
+    if (method === "GET" && path === "events") return list(this.events.filter((event) => event.type === url.searchParams.get("type") && Number(event.created) >= since));
+    if (method === "GET" && path === "refunds") {
+      const charge = url.searchParams.get("charge");
+      return list(this.refunds.filter((refund) => (!charge || refund.charge === charge) && Number(refund.created ?? 0) >= since));
+    }
+    if (method === "GET" && path === "invoice_payments" && url.searchParams.has("invoice")) {
+      const invoice = this.invoices.find((item) => item.id === url.searchParams.get("invoice"));
+      return list(((invoice?.payments as { data: Json[] } | undefined)?.data ?? []).map((payment) => ({ id: id("inpay"), object: "invoice_payment", ...payment })));
+    }
     if (method === "GET" && path === "invoice_payments") {
       const payment = url.searchParams.get("payment[payment_intent]");
       return list(this.invoices.filter((invoice) => invoice.payment_intent === payment).map((invoice) => ({ id: id("inpay"), object: "invoice_payment", invoice })));
     }
     if (method === "POST" && path === "refunds") {
-      const refund = { id: id("re"), object: "refund", status: "succeeded", ...body };
-      this.refunds.push(refund);
-      return refund;
+      const charge = this.chargeOf(body);
+      return Object.assign(this.addRefund(charge, Number(body.amount ?? charge.amount)), body);
     }
     const [, subscriptionId] = path.match(/^subscriptions\/(\w+)$/) ?? [];
     const subscription = subscriptionId ? this.subscriptions.get(subscriptionId) : undefined;

@@ -14,6 +14,7 @@ This schedule sets a proposed period for every category of personal data. Period
 | Review and dispute evidence | `review_evidence`, `files` | Case closed | 12 months after the case closes | manual | case_reviewer |
 | Published reviews, replies and moderation history | `agency_reviews`, `model_reviews`, `review_responses`, `moderation_events` | Listing removed or account erased | While the listing exists; after erasure, without the writer's name | code on erasure | content_moderator |
 | Financial reports, invoices and accounting records | `financial_reports`, `financial_report_versions`, `financial_transactions`, `files`, Stripe records | Report submitted or payment made | 10 years under Bulgarian accounting law | manual | billing_admin |
+| Sale documents and monthly files for НАП | `sales`, `sale_documents`, `sale_refunds`, `sale_exceptions`, `audit_files`, encrypted PDF and XML files in the bucket | Payment made | 10 years under Bulgarian accounting law; kept after erasure with the buyer's name | manual | billing_admin |
 | Withdrawal requests | `withdrawal_requests` | Request received | 10 years | manual | billing_admin |
 | Membership and subscription records | `memberships`, `subscription_records`, `stripe_customers` | Subscription ends | While the membership exists; payment records per accounting period | manual | billing_admin |
 | In-app purchases | `store_purchases`, `store_accounts` | Subscription ends | 10 years; kept after erasure without the person's name | manual | billing_admin |

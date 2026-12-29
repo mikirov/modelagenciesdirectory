@@ -51,6 +51,18 @@ The other side can reply before and after publication. A low score alone is no r
 
 **Data requests.** Members can ask for access, correction, restriction or deletion. Deletion cannot be undone, and the page lists what has to be settled first. In the EU the usual limit for an answer is one month.
 
+## Sale documents
+
+**Administration, Sale documents** replaces the Take a NAP app. It follows Ordinance Н-18, Articles 52о to 52т, for card payments through Stripe.
+
+- **Before the first sale**, the company declares the shop to НАП (Annex 33, with its electronic signature). НАП answers with a number such as RF0000001. Enter it under Settings, Prices and payment, *E-shop number from НАП*. Nothing is issued before that.
+- **Each payment**, first or renewal, gets the next ten-digit number, a PDF with a QR code, and an email with the PDF. Members under 18: the email goes to the guardian.
+- **Each month**, the daily job prepares last month's audit file and emails it to the team address. Upload it to НАП by the 15th. If something in that month changes, a new version arrives and replaces the earlier one.
+- **Refunds** get no new number. They are in the monthly file, and the member gets a short email. Refund in Stripe or with the button under Billing; both are recorded.
+- **Payments without a document** are listed on the page. Checkout takes only cards once the number is entered, but somebody who saved another method earlier can still pay with it.
+
+Ask the accountant about: a month without a sale (НАП's format needs at least one), formal invoices for companies, VAT for customers abroad, chargebacks, and payments through the App Store or Google Play. None of these are covered here. The payment code (4, payment service provider) and Stripe's details are in `lib/sales/seller.ts`.
+
 ## Settings
 
 A feature marked *Decision still open* stays closed until somebody records the decision. To change a price, change it in Stripe first. If the two differ, checkout pauses and nobody is charged.

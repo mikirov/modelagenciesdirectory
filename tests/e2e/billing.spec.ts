@@ -2,8 +2,8 @@ import { expect, test } from "@playwright/test";
 import { E2E_URL } from "../../playwright.config";
 import { DEFAULT_PRICES, lookupKey, PRODUCTS } from "../../lib/domain/constants";
 import { FakeStripe } from "../fake-stripe";
-import { sql } from "./fixtures";
-import { newEmail, newVisitor, register } from "./helpers";
+import { grantStaff, setSetting, sql } from "./fixtures";
+import { newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 
 const stripe = new FakeStripe({ port: 12998, secret: "whsec_synthetic", webhookUrl: `${E2E_URL}/api/stripe/webhook` });
 test.beforeAll(async () => {
@@ -69,4 +69,42 @@ test("pay after approval, get access, lose it when the subscription ends", async
   await page.goto("/app/agencies");
   await expect(page).toHaveURL(/\/app\/membership/);
   await expect(page.getByText("Subscription cancelled")).toBeVisible();
+});
+
+test("a card payment gives the member a sale document that billing staff can open too", async ({ browser }) => {
+  await setSetting("sales.shop_number", "RF0000001");
+  try {
+    const member = await (await newVisitor(browser)).newPage();
+    const email = newEmail("sale");
+    await register(member, email);
+    await sql`insert into user_roles (user_id, role, granted_by) select id, 'represented_model', 'browser test' from users where email = ${email}`;
+    await member.goto("/app/membership");
+    await member.getByLabel(/Start my membership now/).check();
+    await member.getByRole("button", { name: "Continue to payment" }).click();
+    await member.getByRole("button", { name: "Pay" }).click();
+    await expect(member).toHaveURL(/\/app\/agencies$/);
+    await stripe.send("invoice.paid", stripe.invoices[0]!);
+
+    await member.goto("/app/membership");
+    const link = member.getByRole("link", { name: /Sale document \(PDF\)/ });
+    const address = (await link.getAttribute("href"))!;
+    const document = await member.request.get(address);
+    expect([document.status(), document.headers()["content-type"], (await document.body()).subarray(0, 5).toString()]).toEqual([200, "application/pdf", "%PDF-"]);
+
+    const visitor = await newVisitor(browser);
+    expect((await visitor.request.get(address)).status()).toBe(404);
+
+    const staff = await (await newVisitor(browser)).newPage();
+    const staffEmail = newEmail("sales-staff");
+    await register(staff, staffEmail);
+    await grantStaff(staffEmail, "billing_admin");
+    await turnOnTwoFactor(staff);
+    await staff.goto("/admin/sales");
+    await expect(staff.getByRole("heading", { name: "Sale documents", level: 1 })).toBeVisible();
+    await expect(staff.locator(`a[href="${address}"]`).first()).toBeVisible();
+    expect((await staff.request.get(address)).status()).toBe(200);
+    expect((await staff.request.get("/api/sales/audit/2026-01")).status()).toBe(404);
+  } finally {
+    await sql`delete from platform_settings where key = 'sales.shop_number'`;
+  }
 });

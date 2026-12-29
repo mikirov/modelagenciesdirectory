@@ -97,6 +97,7 @@ const platform = {
     title: "Settings", intro: "Decisions about how MAD. works. A feature stays closed while the decision behind it is open.", openCount: "{count, plural, =0 {Every decision has been made.} one {# decision is still open.} other {# decisions are still open.}}",
     open: "Decision still open", current: "Now", change: "Change", save: "Save setting", saved: "Setting saved", reason: "Reason", reasonHelp: "Kept in the audit log.", newValue: "New value", on: "Turned on", off: "Turned off", lastChanged: "Last changed {date} by {name}", unchanged: "Standard value, never changed",
     range: "A whole number from {min} to {max}.", rangeEmpty: "A whole number from {min} to {max}. Leave it empty to keep the decision open.",
+    textHelp: "Leave it empty to keep the decision open.",
     noStripePrice: "no active monthly price in euros, with tax included, found in Stripe, so checkout is closed", countriesHelp: "Select none to accept every country.",
     stripe: "Amounts come from Stripe, from the active monthly euro price with the lookup key mad_<membership>_monthly (for example mad_represented_model_monthly). To change a price, add a new price to the product in Stripe and move the lookup key to it. The website shows it within five minutes. Members who already pay keep their current price until you move them in Stripe.",
     legalReview: "Qualified legal counsel has reviewed and approved the guardian process for every launch country", legalReviewHelp: "Registration cannot be opened without this. Your name and this confirmation are recorded.",
@@ -119,6 +120,9 @@ const platform = {
       billing: {
         grace_days: { title: "Days of grace after a failed payment", about: "How long a member keeps access after a payment fails. While this is empty, access pauses at once.", empty: "Not decided, no grace" },
         automatic_tax: { title: "Tax at checkout", about: "Lets Stripe work out VAT at checkout. Prices must be set to include tax (tax behaviour: inclusive) in Stripe, because members are shown the total price. A price that excludes tax is not sold while this is on. Set up tax in Stripe before you turn this on.", empty: "" },
+      },
+      sales: {
+        shop_number: { title: "E-shop number from НАП", about: "The number НАП gives after the online shop is declared (Annex 33), for example RF0000001. From the moment it is saved, every card payment gets a numbered sale document with a QR code by email, checkout accepts cards only, and the monthly audit file is prepared.", empty: "Not entered, no sale documents" },
       },
       entitlements: {
         photographer: { browse: { title: "Photographers can use the agency directory", about: "Opens agency profiles, agency reviews, saved lists and comparison to photographers with an active membership.", empty: "" } },

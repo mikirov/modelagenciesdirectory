@@ -1,12 +1,11 @@
 import "server-only";
-import { and, eq, inArray, isNull } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import type { Db } from "@/lib/db";
-import { agencyRepresentatives, guardianRelationships, notifications, notificationTemplates, users } from "@/lib/db/schema";
+import { agencyRepresentatives, notifications, notificationTemplates, users } from "@/lib/db/schema";
 import { siteUrl } from "@/lib/env";
 import { mailText } from "@/lib/i18n/translate";
 import { sendMail } from "@/lib/mail";
-import { isUnder18 } from "./age";
-import { isErased } from "./constants";
+import { contactOf } from "./contact";
 import type notificationMessages from "@/messages/en/notifications";
 
 export type NotificationType = keyof typeof notificationMessages;
@@ -40,19 +39,10 @@ export interface Notice {
  * Call after the transaction that caused it has finished.
  */
 export async function notify(db: Db, notice: Notice): Promise<void> {
-  const [person] = await db.select({ id: users.id, email: users.email, name: users.name }).from(users).where(eq(users.id, notice.userId)).limit(1);
-  // A deleted account has nobody to tell.
-  if (!person || isErased(person.email)) return;
+  const recipient = await contactOf(db, notice.userId);
+  if (!recipient) return;
   await db.insert(notifications).values({ userId: notice.userId, type: notice.type, href: notice.href, params: notice.params ?? {} });
-  const [guardian] = await db
-    .select({ id: users.id, email: users.email, name: users.name })
-    .from(guardianRelationships)
-    .innerJoin(users, eq(users.id, guardianRelationships.guardianUserId))
-    .where(and(eq(guardianRelationships.minorUserId, notice.userId), inArray(guardianRelationships.status, ["consented", "verified"])))
-    .limit(1);
-  // From 18 on, messages go to the member, and the former guardian learns nothing new.
-  const contact = guardian && (await isUnder18(db, notice.userId)) ? guardian : null;
-  const recipient = contact ?? person;
+  const contact = recipient.isGuardian ? recipient : null;
   if (contact) {
     await db.insert(notifications).values({ userId: contact.id, type: notice.type, href: notice.guardianHref ?? "/app/guardian", params: notice.params ?? {} });
   }

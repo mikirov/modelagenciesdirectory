@@ -258,7 +258,7 @@ const publicPages = {
     founderTitle: "Who is behind it",
     founder: "MAD. was founded by VÈLISHE Model Management, a modelling agency. That is a conflict of interest, and we would rather state it than have you find it.",
     entityTitle: "The company behind MAD.",
-    entityBody: "MAD. is operated by {company}, company number (UIC) {uic}, registered at {address}.",
+    entityBody: "MAD. is operated by {company}, company number (UIC) {uic}.",
     registry: "Check the registration in the Bulgarian Commercial Register",
     conflictTitle: "How we handle that conflict",
     conflict: [
@@ -268,7 +268,7 @@ const publicPages = {
       "Every decision by staff is written to a log that cannot be edited.",
     ],
     contactTitle: "Contact",
-    contact: "Write to {email} or call {phone}. Members can also write to us from Help inside their account.",
+    contact: "Write to {email}. Members can also write to us from Help inside their account.",
   },
   guides: {
     metaTitle: "Guides for models: agencies, contracts and payments",

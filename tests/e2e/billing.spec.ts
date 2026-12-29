@@ -133,7 +133,7 @@ test("staff create one-time free codes, and an approved member uses one without 
   await visitor.getByRole("link", { name: "Use my code" }).click();
   await expect(visitor.getByText("Free for 3 months")).toBeVisible();
   await visitor.getByRole("button", { name: "Start free membership" }).click();
-  await expect(visitor).toHaveURL(/\/app\/agencies/);
+  await expect(visitor.getByRole("heading", { name: "Agency directory" })).toBeVisible();
   await visitor.goto("/app/membership");
   await expect(visitor.getByText(/Your membership is free until .* Then it stops by itself/)).toBeVisible();
 
@@ -168,8 +168,19 @@ test("a discount code shows both prices before the payment page", async ({ brows
   await page.getByLabel(/Start my membership now/).check();
   await page.getByRole("button", { name: "Continue to payment" }).click();
   await page.getByRole("button", { name: "Pay" }).click();
-  await expect(page).toHaveURL(/\/app\/agencies/);
+  await expect(page.getByRole("heading", { name: "Agency directory" })).toBeVisible();
   await page.goto("/app/membership");
   await expect(page.getByText("€6.00 a month")).toBeVisible();
   await expect(page.getByText(/until .*, then €12\.00 a month/)).toBeVisible();
+});
+
+test("a visitor who keeps guessing codes is stopped, even with a code that works", async ({ browser }) => {
+  stripe.addPromotionCode("GUESSD", 50, 3);
+  const page = await (await newVisitor(browser)).newPage();
+  for (let guess = 0; guess < 30; guess += 1) await page.request.get(`/invited/WRONG${guess + 10}`);
+  await page.goto("/invited/GUESSD");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Too many wrong codes");
+  const other = await (await newVisitor(browser)).newPage();
+  await other.goto("/invited/GUESSD");
+  await expect(other.getByRole("heading", { level: 1 })).toHaveText("50% off your membership for 3 months");
 });

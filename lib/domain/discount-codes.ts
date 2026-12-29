@@ -64,9 +64,6 @@ export async function findDiscountCode(input: string): Promise<DiscountCode | nu
   return data[0] ? read(data[0]) : null;
 }
 
-/** For pages: a code that cannot be checked right now is treated like one that does not work. */
-export const discountCodeOrNull = (input: string): Promise<DiscountCode | null> => findDiscountCode(input).catch(() => null);
-
 /** Stripe counts how often a code is used in total, not by whom. */
 export async function usedBefore(customer: string, promotionCodeId: string): Promise<boolean> {
   for await (const subscription of getStripe().subscriptions.list({ customer, status: "all", limit: 100 })) {

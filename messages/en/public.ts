@@ -353,6 +353,8 @@ const publicPages = {
     savedActive: "This invitation is already linked to your membership.",
     continue: "Continue",
     seeMembership: "See membership",
+    limitedTitle: "Too many wrong codes",
+    limitedBody: "To protect our codes, we stop checking them for a while. Open your link again in an hour.",
     unknownTitle: "This invitation does not work",
     unknownBody: "Check that you copied the whole link, or ask the person who sent it for a new one.",
     usedTitle: "This invitation has been used",

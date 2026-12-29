@@ -19,9 +19,10 @@ import { audit } from "./audit";
 import { acceptPolicies } from "./consents";
 import { needsStartRequest, PRODUCTS, ROLE_PRODUCT, type MembershipStatus, type Product } from "./constants";
 import { confirmCheckout, confirmFreeStart } from "./contract-confirmation";
-import { findDiscountCode, isRefusedCode, usedBefore, type DiscountCode } from "./discount-codes";
+import { lookUpCode } from "./code-lookup";
+import { isRefusedCode, usedBefore, type DiscountCode } from "./discount-codes";
 import { DomainError, invalidField } from "./errors";
-import { afterFreePass, claimFreePass, findFreePass } from "./free-passes";
+import { afterFreePass, claimFreePass } from "./free-passes";
 import { notify, type NotificationType } from "./notify";
 import { registerRefundsOf, registerSale } from "./sales";
 import type { Settings } from "./settings";
@@ -83,11 +84,12 @@ function checkoutNote(amount: number, discount: DiscountCode | null): string {
 /** One field takes both kinds of code: an invitation is accepted, a discount is shown before it is used. */
 async function redeemCode(db: Database, actor: Actor, input: string, forUserId: string | null): Promise<string> {
   const forWard = forUserId !== null && forUserId !== actor.userId;
-  if (!forWard && await findFreePass(db, input)) {
+  const found = await lookUpCode(db, actor.userId, input);
+  if (!forWard && found?.pass) {
     const { active } = await claimFreePass(db, actor, input);
     return afterFreePass(db, actor.userId, active);
   }
-  const discount = await findDiscountCode(input);
+  const discount = found?.discount;
   if (!discount) throw invalidField("code", "code_unknown");
   const userId = await holderFor(db, actor, forUserId);
   const [customer] = await db.select().from(stripeCustomers).where(eq(stripeCustomers.userId, userId)).limit(1);
@@ -104,7 +106,7 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   if (!roles.some(({ role }) => (PRODUCTS as readonly string[]).includes(role) && ROLE_PRODUCT[role as keyof typeof ROLE_PRODUCT] === product)) throw new DomainError("not_approved");
   const [current] = await db.select().from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.product, product))).limit(1);
   if (current && (current.status === "active" || current.status === "past_due")) throw new DomainError("already_active");
-  const discount = code ? await findDiscountCode(code) : null;
+  const discount = code ? ((await lookUpCode(db, actor.userId, code))?.discount ?? null) : null;
   if (code && !discount) throw new DomainError("code_unknown");
   const free = discount?.percent === 100;
   if (needsStartRequest(product) && !startNow && !free) throw invalidField("startNow", "must_agree");

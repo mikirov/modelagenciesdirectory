@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
-import { eq } from "drizzle-orm";
+import { eq, notLike } from "drizzle-orm";
 import Stripe from "stripe";
 import { schema } from "@/lib/db";
 import { handleWebhook, subscribedPrice } from "@/lib/domain/billing";
 import { DEFAULT_PRICES, lookupKey, PRODUCTS } from "@/lib/domain/constants";
 import { contractMail } from "@/lib/domain/contract-confirmation";
+import { lookUpCodeForPage } from "@/lib/domain/code-lookup";
 import { discountCodeList, findDiscountCode } from "@/lib/domain/discount-codes";
 import { registerSale } from "@/lib/domain/sales";
 import { setStripe } from "@/lib/stripe";
@@ -193,5 +194,37 @@ describe("sale documents", () => {
     }
     const sold = await db.select().from(schema.sales).orderBy(schema.sales.documentNumber);
     expect(sold.map((sale) => [sale.documentNumber, sale.listAmount, sale.amount])).toEqual([[1, 1200, 900], [2, 1200, 1200]]);
+  });
+});
+
+describe("guessing codes", () => {
+  const enter = (user: string, code: string) => outcome(call(user, "POST", "/billing/code", { code }));
+  const claim = (user: string, code: string) => outcome(call(user, "POST", "/free-passes/claim", { code }));
+  const freshRequests = () => db.delete(schema.rateLimits).where(notLike(schema.rateLimits.key, "wrong-code%"));
+
+  test("wrong codes add up across every way to enter one, and then even a right code is refused", async () => {
+    fake.addPromotionCode("RIGHT2", 100, 3, single);
+    const [user, other] = [await model(), await model()];
+    for (let guess = 0; guess < 4; guess += 1) expect(await enter(user, `WRONG${guess}`)).toBe("invalid:code=code_unknown");
+    for (let guess = 0; guess < 3; guess += 1) expect(await outcome(checkout(user, `WRONG${guess}`))).toBe("code_unknown");
+    for (let guess = 0; guess < 3; guess += 1) expect(await claim(user, "MAD-0000-0000-0000")).toBe("pass_unknown");
+    expect(await enter(user, "RIGHT2")).toBe("rate_limited");
+    expect(await outcome(checkout(user, "RIGHT2"))).toBe("rate_limited");
+    expect(await claim(user, "MAD-0000-0000-0000")).toBe("rate_limited");
+    expect(await enter(other, "RIGHT2")).toBe("ok");
+  });
+  test("right codes never count, however often they are checked", async () => {
+    fake.addPromotionCode("RIGHT3", 50, 3);
+    const user = await model();
+    for (let round = 0; round < 25; round += 1) {
+      if (round % 8 === 0) await freshRequests();
+      expect(await enter(user, "RIGHT3")).toBe("ok");
+    }
+  });
+  test("guesses sent at the same moment cannot pass the limit together", async () => {
+    const user = await model();
+    const results = await Promise.all(Array.from({ length: 40 }, (_, guess) => lookUpCodeForPage(db, user, `BURST${guess}`)));
+    expect(results.filter((result) => result === null)).toHaveLength(10);
+    expect(results.filter((result) => result === "limited")).toHaveLength(30);
   });
 });

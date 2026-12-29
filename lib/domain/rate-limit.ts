@@ -1,5 +1,5 @@
 import "server-only";
-import { sql } from "drizzle-orm";
+import { and, gt, inArray, sql } from "drizzle-orm";
 import type { Db } from "@/lib/db";
 import { rateLimits } from "@/lib/db/schema";
 import { DomainError } from "./errors";
@@ -19,4 +19,10 @@ export async function limitRate(db: Db, key: string, max: number, windowSeconds:
     })
     .returning({ count: rateLimits.count });
   if (row && row.count > max) throw new DomainError("rate_limited");
+}
+
+/** Takes back one count, for limits that only count failures. */
+export async function giveBack(db: Db, keys: string[]): Promise<void> {
+  if (keys.length === 0) return;
+  await db.update(rateLimits).set({ count: sql`${rateLimits.count} - 1` }).where(and(inArray(rateLimits.key, keys), gt(rateLimits.count, 0)));
 }

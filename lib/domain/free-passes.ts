@@ -12,6 +12,7 @@ import { siteUrl } from "@/lib/env";
 import type { Actor } from "@/lib/permissions/check";
 import { audit } from "./audit";
 import { ROLE_PRODUCT, type MemberRole, type Product } from "./constants";
+import { limitWrongCodes } from "./code-guesses";
 import { DomainError } from "./errors";
 import { notify } from "./notify";
 
@@ -173,6 +174,7 @@ export const freePassOperations = [
     method: "POST", path: "/free-passes/claim", tag: "Membership", summary: "Accept a free membership with an invitation code", auth: "user", output: dto.redirectDto,
     input: z.object({ code: f.text(300) }), limit: { max: 10, windowSeconds: 600 },
     handler: async ({ db, actor, input }) => {
+      if (!(await limitWrongCodes(db, actor.userId, () => findFreePass(db, input.code)))) throw new DomainError("pass_unknown");
       const { active } = await claimFreePass(db, actor, input.code);
       return { url: `${siteUrl()}${await afterFreePass(db, actor.userId, active)}` };
     },

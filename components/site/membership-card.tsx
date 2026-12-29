@@ -7,7 +7,7 @@ import { getDb } from "@/lib/db";
 import type { memberships } from "@/lib/db/schema";
 import { subscribedPrice } from "@/lib/domain/billing";
 import { needsStartRequest, ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
-import { discountCodeOrNull } from "@/lib/domain/discount-codes";
+import { lookUpCodeForPage } from "@/lib/domain/code-lookup";
 import type { Settings } from "@/lib/domain/settings";
 import { discounted } from "@/lib/domain/subscribed-price";
 import { dateFormat } from "@/lib/i18n/format";
@@ -38,7 +38,8 @@ export async function MembershipCard({
   const undoUntil = managedHere && !onFreeCode && status === "active" && membership?.cancelAtPeriodEnd ? membership.currentPeriodEnd : null;
   const shownPrice = paid?.now ?? price;
   const entered = price && open && !confirming ? code : undefined;
-  const offer = entered ? await discountCodeOrNull(entered) : null;
+  const found = entered ? await lookUpCodeForPage(getDb(), actor.userId, entered) : null;
+  const offer = found === "limited" ? null : found?.discount;
   const offerFree = offer?.percent === 100;
   const offerPrice = price && offer ? formatPrice(discounted(price, offer.percent)) : "";
   const full = price ? formatPrice(price) : "";
@@ -76,7 +77,7 @@ export async function MembershipCard({
                       : offer.months === null ? null : t("offer.discountTerms", { price: offerPrice, months: offer.months, full })}{" "}
                     <Link className="link" href={manageUrl}>{t("offer.remove")}</Link>
                   </Notice>
-                ) : entered ? <Notice tone="caution">{t("codeFailed")}</Notice> : null}
+                ) : entered ? <Notice tone="caution">{t(found === "limited" ? "codeLimited" : "codeFailed")}</Notice> : null}
                 <div>
                   <h3 className="font-semibold">{t(offerFree ? "offer.freeTitle" : "termsTitle")}</h3>
                   <p className="mt-1.5 text-sm text-soft">{offerFree ? null : t(offer ? "termsWithCode" : "terms")} <Link className="link" href="/legal/subscriptions">{t("termsLink")}</Link></p>

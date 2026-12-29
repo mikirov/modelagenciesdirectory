@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import { agencyBySlug, searchAgenciesForStaff } from "@/lib/domain/agencies";
+import { ESTABLISHED, INTERNATIONAL, OUTSIDE_FASHION } from "@/lib/domain/agency-importance";
 import { agencySources, awaitingApprovalCount } from "@/lib/domain/agency-imports";
 import { searchPublicDirectory } from "@/lib/domain/public-directory";
 import { loadSettings } from "@/lib/domain/settings";
+import listings from "../../scripts/agency-listings.json";
 import { call, db, makeUser, outcome, reset } from "./setup";
 
 let reviewer: string, usersAdmin: string, member: string;
@@ -40,6 +42,25 @@ describe("imported agencies", () => {
     const [row] = await db.select().from(schema.agencyProfiles).where(eq(schema.agencyProfiles.id, agency.id));
     expect(row).toMatchObject({ claimedAt: null, businessVerifiedAt: null, bookingModelVerifiedAt: null });
     expect(await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.action, "agency.approve"))).toMatchObject([{ actorId: reviewer, asStaff: true, entityId: agency.id }]);
+  });
+
+  test("are listed for approval with the best-known fashion agencies first, unless another order is chosen", async () => {
+    const place = (id: string, country: string, city: string) => db.update(schema.agencyProfiles).set({ country, city }).where(eq(schema.agencyProfiles.id, id));
+    await place((await imported("Kids London")).id, "GB", "London");
+    await place((await imported("A Small Agency")).id, "BG", "Sofia");
+    await place((await imported("Smaller Agency")).id, "FR", "Paris");
+    await place((await imported("Metro Models")).id, "CH", "Zurich");
+    await place((await imported("Elite Barcelona")).id, "ES", "Barcelona");
+    await place((await imported("Women Management Paris")).id, "FR", "Paris");
+    expect(await waiting()).toEqual(["Women Management Paris", "Elite Barcelona", "Metro Models", "Smaller Agency", "A Small Agency", "Kids London"]);
+    expect((await searchAgenciesForStaff(db, { approval: "waiting", sort: "name" })).rows[0]!.name).toBe("A Small Agency");
+  });
+
+  test("every ranked name is an imported agency, ranked once", () => {
+    const known = new Set(listings.map((row) => `${row.country}:${row.name}`));
+    const ranked = [INTERNATIONAL, ESTABLISHED, OUTSIDE_FASHION].flatMap((group) => Object.entries(group).flatMap(([country, names]) => names.map((name) => `${country}:${name}`)));
+    expect(ranked.filter((key) => !known.has(key))).toEqual([]);
+    expect(new Set(ranked).size).toBe(ranked.length);
   });
 
   test("several can be approved together, and none are when one is not waiting", async () => {

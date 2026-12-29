@@ -11,6 +11,7 @@ import {
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { NOTHING_HIDDEN, type Hidden } from "./blocks";
 import { adminAgencyOperations } from "./admin-profiles";
+import { byImportance } from "./agency-importance";
 import { agencyImportOperations, awaitingApproval } from "./agency-imports";
 import { audit } from "./audit";
 import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
@@ -135,7 +136,7 @@ export const staffAgencyFilterSchema = z.object({
   archived: z.enum(["all", "active", "archived"]).default("all"),
   claimable: z.enum(["true", "false"]).optional(),
   approval: z.enum(["waiting"]).optional(),
-  sort: z.enum(["name", "newest", "updated"]).default("name"),
+  sort: z.enum(["importance", "name", "newest", "updated"]).optional(),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
 
@@ -148,7 +149,7 @@ export interface StaffAgency {
 export async function searchAgenciesForStaff(db: Db, filter: z.input<typeof staffAgencyFilterSchema>): Promise<{ rows: StaffAgency[]; total: number }> {
   const current = typeof filter.page === "number" ? filter.page : 1;
   const archivedAt = filter.archived ?? "all";
-  const sort = filter.sort ?? "name";
+  const sort = filter.sort ?? (filter.approval === "waiting" ? "importance" : "name");
   const where = and(
     filter.q ? or(ilike(agencyProfiles.name, like(filter.q)), ilike(agencyProfiles.city, like(filter.q))) : undefined,
     filter.country ? eq(agencyProfiles.country, filter.country) : undefined,
@@ -159,7 +160,7 @@ export async function searchAgenciesForStaff(db: Db, filter: z.input<typeof staf
     filter.claimable === "true" ? eq(agencyProfiles.claimable, true) : filter.claimable === "false" ? eq(agencyProfiles.claimable, false) : undefined,
     filter.approval === "waiting" ? awaitingApproval : undefined,
   );
-  const order: SQL[] = sort === "updated" ? [desc(agencyProfiles.updatedAt), asc(agencyProfiles.name)] : sort === "newest" ? [desc(agencyProfiles.createdAt), asc(agencyProfiles.name)] : [asc(agencyProfiles.name), asc(agencyProfiles.id)];
+  const order: SQL[] = sort === "updated" ? [desc(agencyProfiles.updatedAt), asc(agencyProfiles.name)] : sort === "newest" ? [desc(agencyProfiles.createdAt), asc(agencyProfiles.name)] : [...(sort === "importance" ? byImportance : []), asc(agencyProfiles.name), asc(agencyProfiles.id)];
   const columns = {
     id: agencyProfiles.id, slug: agencyProfiles.slug, name: agencyProfiles.name, kind: agencyProfiles.kind,
     country: agencyProfiles.country, city: agencyProfiles.city, listed: agencyProfiles.listed,

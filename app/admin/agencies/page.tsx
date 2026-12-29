@@ -50,7 +50,7 @@ export default async function AdminAgenciesPage({ searchParams }: { searchParams
           { name: "approval", label: t("agencies.approval"), options: [{ value: "waiting", label: t("agencies.waiting") }] },
           { name: "archived", label: t("profiles.archivedFilter"), options: [{ value: "active", label: t("models.active") }, { value: "archived", label: t("profiles.archived") }] },
           { name: "claimable", label: t("profiles.claimableFilter"), options: [{ value: "true", label: t("profiles.yes") }, { value: "false", label: t("profiles.no") }] },
-          { name: "sort", label: d("sort"), fallback: "name", options: [{ value: "name", label: d("sorts.name") }, { value: "newest", label: d("sorts.newest") }, { value: "updated", label: d("sorts.updated") }] },
+          { name: "sort", label: d("sort"), fallback: reviewing ? "importance" : "name", options: [{ value: "importance", label: t("agencies.importance") }, { value: "name", label: d("sorts.name") }, { value: "newest", label: d("sorts.newest") }, { value: "updated", label: d("sorts.updated") }] },
         ]}
       />
       {reviewing && rows.length > 0 ? (

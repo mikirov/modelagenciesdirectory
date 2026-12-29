@@ -62,7 +62,7 @@ const admin = {
     legal: "Private details", legalName: "Registered name", registration: "Registration number", email: "Business email", phone: "Business phone", reasonHelp: "Why this listing is added or changed.",
     claimed: "Claimed by the agency", claimedHelp: "Clearing this also clears verified business.",
     verifiedBusiness: "Verified business", verifiedBusinessHelp: "Verified businesses show the verified badge. Ticking this also marks the listing as claimed.",
-    approval: "Approval", waiting: "Waiting for approval", source: "Source", checkedOn: "Checked on {date}",
+    approval: "Approval", importance: "Importance", waiting: "Waiting for approval", source: "Source", checkedOn: "Checked on {date}",
     waitingTitle: "{count, plural, one {# agency is} other {# agencies are}} waiting for approval", waitingBody: "Members cannot see them until you approve them.", review: "Review them",
     waitingOne: "This agency is waiting for approval", waitingOneBody: "Check the source and the details. Members cannot see it until you approve it. To decline it, archive it.",
     approve: "Approve", approveTitle: "Show {name} in the directory?", approveBody: "Members will see it straight away.", approvePage: "Approve all {count} on this page", approvePageTitle: "Show these {count, plural, one {# agency} other {# agencies}} in the directory?",

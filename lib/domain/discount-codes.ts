@@ -1,6 +1,6 @@
 import "server-only";
 import { randomInt } from "node:crypto";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import Stripe from "stripe";
 import { z } from "zod";
 import { op } from "@/lib/api/define";
@@ -70,6 +70,13 @@ export async function usedBefore(customer: string, promotionCodeId: string): Pro
     if (subscription.metadata.promotionCode === promotionCodeId) return true;
   }
   return false;
+}
+
+/** The same answer from our own records, for pages that should not wait for Stripe. */
+export async function usedOnRecord(db: Db, userId: string, promotionCodeId: string): Promise<boolean> {
+  const [record] = await db.select({ id: subscriptionRecords.id }).from(subscriptionRecords).innerJoin(memberships, eq(memberships.id, subscriptionRecords.membershipId))
+    .where(and(eq(memberships.userId, userId), eq(subscriptionRecords.promotionCodeId, promotionCodeId))).limit(1);
+  return record !== undefined;
 }
 
 export const isRefusedCode = (error: unknown): boolean => error instanceof Stripe.errors.StripeInvalidRequestError && /promotion code|coupon/i.test(error.message);

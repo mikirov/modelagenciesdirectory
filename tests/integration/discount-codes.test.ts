@@ -5,7 +5,7 @@ import { schema } from "@/lib/db";
 import { handleWebhook, subscribedPrice } from "@/lib/domain/billing";
 import { DEFAULT_PRICES, lookupKey, PRODUCTS } from "@/lib/domain/constants";
 import { contractMail } from "@/lib/domain/contract-confirmation";
-import { lookUpCodeForPage } from "@/lib/domain/code-lookup";
+import { codeWorksLater, lookUpCodeForPage } from "@/lib/domain/code-lookup";
 import { discountCodeList, findDiscountCode } from "@/lib/domain/discount-codes";
 import { registerSale } from "@/lib/domain/sales";
 import { setStripe } from "@/lib/stripe";
@@ -165,6 +165,20 @@ describe("the code field", () => {
     expect((await call<{ url: string }>(user, "POST", "/billing/code", { code: "half" })).url).toEndWith("/app/membership?code=HALF");
     expect(await outcome(call(user, "POST", "/billing/code", { code: "nothing" }))).toBe("invalid:code=code_unknown");
     expect(await outcome(call(user, "POST", "/billing/code", { code: "HALF", forUserId: await model() }))).toBe("not_found");
+  });
+});
+
+describe("a code opened during a running membership", () => {
+  test("is kept for later, unless this person used it already or it does not work", async () => {
+    fake.addPromotionCode("SHARED", 100, 3);
+    fake.addPromotionCode("LATER", 50, 3);
+    const user = await model();
+    await checkout(user, "SHARED");
+    expect(await codeWorksLater(db, user, user, "later")).toBe(true);
+    expect(await codeWorksLater(db, user, user, "SHARED")).toBe(false);
+    expect(await codeWorksLater(db, user, user, "NOTHING")).toBe(false);
+    expect(await outcome(checkout(user, "LATER"))).toBe("already_active");
+    expect(fake.promotionCodes.find((item) => item.code === "LATER")!.times_redeemed).toBe(0);
   });
 });
 

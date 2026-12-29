@@ -136,6 +136,11 @@ test("staff create one-time free codes, and an approved member uses one without 
   await expect(visitor.getByRole("heading", { name: "Agency directory" })).toBeVisible();
   await visitor.goto("/app/membership");
   await expect(visitor.getByText(/Your membership is free until .* Then it stops by itself/)).toBeVisible();
+  await expect(visitor.getByText("You already have a membership.")).toHaveCount(0);
+
+  await visitor.goto(`/invited/${stripe.promotionCodes[1]!.code}`);
+  await visitor.getByRole("link", { name: "Use my code" }).click();
+  await expect(visitor.getByText("You already have a membership. This code still works, and you can use it when your membership ends.")).toBeVisible();
 
   await staff.reload();
   const row = staff.getByRole("row").filter({ hasText: code });

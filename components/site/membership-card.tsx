@@ -7,7 +7,7 @@ import { getDb } from "@/lib/db";
 import type { memberships } from "@/lib/db/schema";
 import { subscribedPrice } from "@/lib/domain/billing";
 import { needsStartRequest, ROLE_PRODUCT, type MemberRole } from "@/lib/domain/constants";
-import { lookUpCodeForPage } from "@/lib/domain/code-lookup";
+import { codeWorksLater, lookUpCodeForPage } from "@/lib/domain/code-lookup";
 import type { Settings } from "@/lib/domain/settings";
 import { discounted } from "@/lib/domain/subscribed-price";
 import { dateFormat } from "@/lib/i18n/format";
@@ -39,6 +39,7 @@ export async function MembershipCard({
   const shownPrice = paid?.now ?? price;
   const entered = price && open && !confirming ? code : undefined;
   const found = entered ? await lookUpCodeForPage(getDb(), actor.userId, entered) : null;
+  const codeForLater = Boolean(code && price && membership && !(actor.isMinor && !forWard) && ["active", "past_due"].includes(status)) && await codeWorksLater(getDb(), actor.userId, membership!.userId, code!);
   const offer = found === "limited" ? null : found?.discount;
   const offerFree = offer?.percent === 100;
   const offerPrice = price && offer ? formatPrice(discounted(price, offer.percent)) : "";
@@ -63,6 +64,7 @@ export async function MembershipCard({
         </div>
         <div className="space-y-5">
           {confirming ? <Notice role="status">{t("confirming")}</Notice> : returned === "cancelled" && open ? <Notice>{t("cancelledCheckout")}</Notice> : null}
+          {codeForLater ? <Notice>{forWard ? t("codeForLaterWard", { name: forWard.name }) : t("codeForLater")}</Notice> : null}
           {status === "past_due" ? <Notice tone="negative">{t("pastDue")}</Notice> : null}
           {invited ? <p>{membership?.currentPeriodEnd ? t("freeUntil", { date: format.date(membership.currentPeriodEnd) }) : t("freeNoEnd")}</p> : null}
           {onFreeCode ? <p>{!paid.discountEndsAt ? t("freeNoEnd") : membership?.cancelAtPeriodEnd ? t("freeCodeUntil", { date: format.date(paid.discountEndsAt) }) : t("freeCodeRenews", { date: format.date(paid.discountEndsAt), price: formatPrice(paid.full) })}</p> : null}

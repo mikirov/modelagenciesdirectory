@@ -27,6 +27,9 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["pdfkit"],
   // Brand images are already sized and member images are served by the app itself.
   images: { unoptimized: true },
+  async redirects() {
+    return [{ source: "/admin/free-access", destination: "/admin/discount-codes", permanent: false }];
+  },
   async headers() {
     return [
       { source: "/(.*)", headers: securityHeaders },

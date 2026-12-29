@@ -14,7 +14,7 @@ const membership = {
   thenPrice: "until {date}, then {price} a month",
   haveCode: "Have a code?",
   code: "Code",
-  codeHelp: "A discount or invitation code, for example MAD-7K3F-9QXP-2M4T.",
+  codeHelp: "A discount or invitation code, for example 7K3F9Q.",
   useCode: "Use code",
   codeFailed: "This code does not work any more. You can continue without it, or enter another one.",
   offer: {

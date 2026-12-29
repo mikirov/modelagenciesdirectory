@@ -11,6 +11,7 @@ import { dateFormat } from "@/lib/i18n/format";
 import { ClaimCta } from "./claim-cta";
 import { ReputationPanel } from "./reputation-panel";
 import { ReviewCard } from "./review-card";
+import { linkLabel } from "@/lib/ui/links";
 
 export async function AgencyProfileView({
   agency, reviews, minimum, backHref, actions, claimHref, profileClaimHref, reviewActions,
@@ -28,7 +29,7 @@ export async function AgencyProfileView({
   const [t, labels, format] = await Promise.all([getTranslations("directory"), getTranslations("labels"), dateFormat()]);
   const state = agency.businessVerified ? "verified" : agency.claimed ? "claimed" : "unclaimed";
   const arrangements = [agency.offersOnStay ? t("onStay") : null, agency.offersDirectBooking ? t("direct") : null].filter(Boolean).join(", ");
-  const external = (href: string) => <a className="link" href={href} target="_blank" rel="noopener noreferrer nofollow">{new URL(href).hostname.replace(/^www\./, "")}</a>;
+  const external = (href: string) => <a className="link" href={href} target="_blank" rel="noopener noreferrer nofollow">{linkLabel(href)}</a>;
   return (
     <>
       <p className="mb-6"><Link className="link" href={backHref}>{t("profile.back")}</Link></p>

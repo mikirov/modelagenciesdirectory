@@ -70,10 +70,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     ...tab("/app/guardian", m("tabs.guardian"), "shield", isGuardian),
     ...tab("/app/application", m("tabs.application"), "document", !member && !isGuardian),
     ...tab("/app/membership", m("tabs.membership"), "card", member && actor.activeRoles.length === 0),
-    ...tab("/app/agencies", m("tabs.directory"), "search", can(actor, "browse_directory", settings)),
-    ...tab("/app/models", m("tabs.models"), "people", can(actor, "browse_models", settings) && !isAgency),
-    ...tab("/app/photographers", m("tabs.photographers"), "people", can(actor, "browse_photographers", settings)),
-    ...tab("/app/brands", m("tabs.brands"), "people", can(actor, "browse_brands", settings)),
+    ...tab("/app/agencies", m("tabs.directory"), "search", can(actor, "browse_directory", settings)).map((item) => ({ ...item, also: ["/app/models", "/app/photographers", "/app/brands"] })),
     ...tab("/app/reviews", m("tabs.reviews"), "review", member && canReview),
     ...tab("/app/saved", m("tabs.saved"), "bookmark", can(actor, "save_and_compare", settings)),
   ].slice(0, 2);

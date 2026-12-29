@@ -9,6 +9,7 @@ export interface TabItem {
   href: string;
   label: string;
   icon: TabIcon;
+  also?: string[];
   /** Number of unread items, with the words for it. */
   badge?: { count: number; label: string };
 }
@@ -29,7 +30,7 @@ const PATHS: Record<TabIcon, ReactNode> = {
 
 const ITEM = "relative flex min-h-14 w-full flex-col items-center justify-center gap-1 px-1 pb-1 pt-1.5 text-soft aria-[current=page]:font-semibold aria-[current=page]:text-ink aria-[current=page]:before:absolute aria-[current=page]:before:inset-x-4 aria-[current=page]:before:-top-px aria-[current=page]:before:h-0.5 aria-[current=page]:before:bg-gold focus-visible:-outline-offset-4";
 
-function Face({ icon, label, badge }: Omit<TabItem, "href">) {
+function Face({ icon, label, badge }: Omit<TabItem, "href" | "also">) {
   return (
     <>
       <span className="relative">
@@ -49,9 +50,9 @@ export function TabBar({ items, label, menu }: { items: TabItem[]; label: string
   return (
     <nav aria-label={label} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
       <ul className="mx-auto flex max-w-xl">
-        {items.map(({ href, ...item }) => (
+        {items.map(({ href, also = [], ...item }) => (
           <li key={href} className="min-w-11 flex-auto">
-            <Link href={href} aria-label={item.badge ? `${item.label}, ${item.badge.label}` : undefined} aria-current={isCurrent(href) ? "page" : undefined} className={ITEM}><Face {...item} /></Link>
+            <Link href={href} aria-label={item.badge ? `${item.label}, ${item.badge.label}` : undefined} aria-current={[href, ...also].some(isCurrent) ? "page" : undefined} className={ITEM}><Face {...item} /></Link>
           </li>
         ))}
         <li className="min-w-11 flex-auto">

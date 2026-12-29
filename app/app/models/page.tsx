@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { DirectorySections } from "@/components/directory/directory-sections";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import { Chip, EmptyState, PageHeader, Pagination } from "@/components/ui/primitives";
 import { RatingSummary } from "@/components/ui/rating-summary";
@@ -58,6 +59,7 @@ export default async function ModelsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
+      <DirectorySections active="models" actor={actor} settings={settings} />
       <PageHeader title={t("title")} intro={t("intro")} />
       <FilterPanel
         action="/app/models"

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { DirectorySections } from "@/components/directory/directory-sections";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import { EmptyState, PageHeader, Pagination } from "@/components/ui/primitives";
 import { RatingSummary } from "@/components/ui/rating-summary";
@@ -12,6 +13,7 @@ import { countryName } from "@/lib/domain/countries";
 import { activeFacets, facetSpec, facetValue, type FacetKey, type FacetOption } from "@/lib/ui/facets";
 import { readFilter } from "@/lib/ui/filter";
 import { withQuery, type Query } from "@/lib/ui/query";
+import { linkLabel } from "@/lib/ui/links";
 
 const facetLabels = {
   country: "country",
@@ -51,6 +53,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
 
   return (
     <>
+      <DirectorySections active="brands" actor={actor} settings={settings} />
       <PageHeader title={t("title")} intro={t("intro")} />
       <FilterPanel
         action="/app/brands"
@@ -82,7 +85,7 @@ export default async function BrandsPage({ searchParams }: { searchParams: Promi
               {brand.website ? (
                 <p className="relative z-10 text-sm">
                   <span className="text-soft">{t("website")}</span>{" "}
-                  <a className="link" href={brand.website} target="_blank" rel="noopener noreferrer nofollow">{new URL(brand.website).hostname.replace(/^www\./, "")}</a>
+                  <a className="link" href={brand.website} target="_blank" rel="noopener noreferrer nofollow">{linkLabel(brand.website)}</a>
                 </p>
               ) : null}
             </li>

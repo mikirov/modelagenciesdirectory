@@ -16,6 +16,7 @@ import { claimCtaHrefFor } from "@/lib/domain/profile-claim-links";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { reputationOf } from "@/lib/domain/reputation";
 import { can } from "@/lib/permissions/check";
+import { linkLabel } from "@/lib/ui/links";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("profile.photographers"))("title") };
@@ -32,7 +33,7 @@ export default async function PhotographerPage({ params }: { params: Promise<{ u
     getTranslations("profile.photographers"), getTranslations("directory.profile"), publishedReviews(db, "photographer", userId),
   ]);
   const reputation = (await reputationOf(db, "photographer", [userId], settings["reputation.minimum_reviews"])).get(userId) ?? null;
-  const external = (href: string) => <a className="link" href={href} target="_blank" rel="noopener noreferrer nofollow">{new URL(href).hostname.replace(/^www\./, "")}</a>;
+  const external = (href: string) => <a className="link" href={href} target="_blank" rel="noopener noreferrer nofollow">{linkLabel(href)}</a>;
   return (
     <>
       <PageHeader

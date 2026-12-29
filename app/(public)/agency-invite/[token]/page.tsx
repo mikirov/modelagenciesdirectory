@@ -8,6 +8,7 @@ import { getActor } from "@/lib/auth/session";
 import { getDb } from "@/lib/db";
 import { lookupAgencyInvite, type AgencyInviteState } from "@/lib/domain/agency-invites";
 import { countryName } from "@/lib/domain/countries";
+import { linkLabel } from "@/lib/ui/links";
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -62,7 +63,7 @@ export default async function AgencyInvitePage({ params }: Props) {
               } : null,
               agency.instagram ? {
                 label: t("instagram"),
-                value: <a className="link break-all" href={agency.instagram} target="_blank" rel="noopener noreferrer nofollow">{agency.instagram}</a>,
+                value: <a className="link break-all" href={agency.instagram} target="_blank" rel="noopener noreferrer nofollow">{linkLabel(agency.instagram)}</a>,
               } : null,
               agency.description ? { label: t("about"), value: <span className="whitespace-pre-line">{agency.description}</span> } : null,
             ]} />

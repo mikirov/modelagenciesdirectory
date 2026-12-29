@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
+import { DirectorySections } from "@/components/directory/directory-sections";
 import { FilterPanel } from "@/components/directory/filter-panel";
 import { Chip, EmptyState, PageHeader, Pagination } from "@/components/ui/primitives";
 import { RatingSummary } from "@/components/ui/rating-summary";
@@ -12,6 +13,7 @@ import { PHOTOGRAPHERS_PER_PAGE, PHOTOGRAPHER_SORTS, listedPhotographerCountries
 import { activeFacets, facetSpec, facetValue, photographerFacetKeys, type FacetKey, type FacetOption } from "@/lib/ui/facets";
 import { readFilter } from "@/lib/ui/filter";
 import { withQuery, type Query } from "@/lib/ui/query";
+import { linkLabel } from "@/lib/ui/links";
 
 const facetLabels = {
   country: "country",
@@ -53,6 +55,7 @@ export default async function PhotographersPage({ searchParams }: { searchParams
 
   return (
     <>
+      <DirectorySections active="photographers" actor={actor} settings={settings} />
       <PageHeader title={t("title")} intro={t("intro")} />
       <FilterPanel
         action="/app/photographers"
@@ -84,7 +87,7 @@ export default async function PhotographersPage({ searchParams }: { searchParams
               </div>
               <p className="relative z-10 text-sm">
                 <span className="text-soft">{t("portfolio")}</span>{" "}
-                <a className="link" href={photographer.portfolioUrl} target="_blank" rel="noopener noreferrer nofollow">{new URL(photographer.portfolioUrl).hostname.replace(/^www\./, "")}</a>
+                <a className="link" href={photographer.portfolioUrl} target="_blank" rel="noopener noreferrer nofollow">{linkLabel(photographer.portfolioUrl)}</a>
               </p>
             </li>
           ))}

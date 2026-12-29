@@ -15,6 +15,7 @@ import { modelBySlug, provenCampaigns } from "@/lib/domain/models";
 import { claimCtaHrefFor } from "@/lib/domain/profile-claim-links";
 import { publishedReviews } from "@/lib/domain/published-reviews";
 import { can } from "@/lib/permissions/check";
+import { linkLabel } from "@/lib/ui/links";
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("profile.models"))("title") };
@@ -30,7 +31,7 @@ export default async function ModelPage({ params }: { params: Promise<{ slug: st
   const [t, d, labels, campaigns, reviews] = await Promise.all([
     getTranslations("profile.models"), getTranslations("directory"), getTranslations("labels"), provenCampaigns(db, model.id), model.reputation ? publishedReviews(db, "model", model.id) : null,
   ]);
-  const external = (href: string) => <a className="link" href={href} target="_blank" rel="noopener noreferrer nofollow">{new URL(href).hostname.replace(/^www\./, "")}</a>;
+  const external = (href: string) => <a className="link" href={href} target="_blank" rel="noopener noreferrer nofollow">{linkLabel(href)}</a>;
   return (
     <>
       <PageHeader

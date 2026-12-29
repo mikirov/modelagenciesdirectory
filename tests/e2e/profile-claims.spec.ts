@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { MemberRole } from "../../lib/domain/constants";
 import { grantRole, grantStaff, sampleAgency, sampleBrandProfile, sampleModelProfile, samplePhotographerProfile, sql } from "./fixtures";
 import { newEmail, newVisitor, PASSWORD, register, turnOnTwoFactor } from "./helpers";
+import { onStaging, runPrefix } from "../staging/target";
 
 const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=", "base64");
@@ -30,7 +31,7 @@ async function person(label: string, role?: MemberRole) {
 
 async function placeholder(label: string, role?: MemberRole) {
   const id = `unclaimed-${randomUUID()}`;
-  const email = `${id}@unclaimed.invalid`;
+  const email = `${onStaging ? runPrefix() : ""}${id}@unclaimed.invalid`;
   await sql`insert into users (id, name, email, email_verified) values (${id}, ${`Synthetic ${label}`}, ${email}, false)`;
   if (role) await sql`insert into user_roles (user_id, role, granted_by) values (${id}, ${role}, 'browser test')`;
   return { id, email };

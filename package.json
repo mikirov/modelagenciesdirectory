@@ -12,6 +12,7 @@
     "test": "bun test tests/unit",
     "test:integration": "bun test tests/integration --timeout 30000",
     "test:e2e": "playwright test",
+    "test:staging": "playwright test --config playwright.staging-e2e.config.ts --trace off",
     "test:staging-flow": "playwright test --config playwright.staging.config.ts",
     "db:up": "docker compose up -d db",
     "db:generate": "drizzle-kit generate --config ./drizzle.config.ts",

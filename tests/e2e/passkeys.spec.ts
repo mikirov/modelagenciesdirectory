@@ -52,7 +52,7 @@ test("a member with two-factor on can sign in with a passkey and returns to the 
   await turnOnTwoFactor(page);
   await addPasskey(page, "Sign-in key");
 
-  await page.context().clearCookies();
+  await page.context().clearCookies({ name: /^(?!_vercel)/ });
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/application")}`);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
@@ -71,7 +71,7 @@ test("a cancelled passkey sign-in shows a friendly error and falls back to passw
   const email = newEmail("passkey-cancelled");
   await register(page, email, "Synthetic Passkey");
   await addPasskey(page, "Cancelled key");
-  await page.context().clearCookies();
+  await page.context().clearCookies({ name: /^(?!_vercel)/ });
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/app/application")}`);
   await page.evaluate(() => {
     navigator.credentials.get = () => Promise.reject(new DOMException("The operation either timed out or was not allowed.", "NotAllowedError"));
@@ -107,7 +107,7 @@ test("staff passkey sign-in opens admin while a password-only session stays lock
   await page.goto("/admin");
   await expect(page).toHaveURL(/\/two-factor\?next=%2Fadmin$/);
 
-  await page.context().clearCookies();
+  await page.context().clearCookies({ name: /^(?!_vercel)/ });
   await page.goto(`/auth?mode=sign-in&next=${encodeURIComponent("/admin")}`);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Continue", exact: true }).click();

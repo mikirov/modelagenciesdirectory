@@ -3,13 +3,13 @@ import { config } from "dotenv";
 import postgres from "postgres";
 import { expect, type Browser, type BrowserContext, type Locator, type Page } from "@playwright/test";
 import { PASSWORD } from "../e2e/helpers";
-import { STAGING_PREFIX } from "./target";
+import { runPrefix } from "./target";
 
 config({ path: ".env.local", quiet: true, override: false });
 export const sql = postgres(process.env.DATABASE_URL!, { max: 1 });
 export const shots = "test-results/staging";
 export const pdf = (name: string) => ({ name, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\nsynthetic test document") });
-export const synthetic = (label: string) => `${STAGING_PREFIX}${label}-${randomUUID().slice(0, 8)}@example.test`;
+export const synthetic = (label: string) => `${runPrefix()}${label}-${randomUUID().slice(0, 8)}@example.test`;
 
 export async function stagingContext(browser: Browser, baseURL: string): Promise<BrowserContext> {
   const bypass = process.env.VERCEL_BYPASS;
@@ -22,9 +22,15 @@ export async function stagingContext(browser: Browser, baseURL: string): Promise
 
 export function collectConsoleErrors(page: Page, errors: string[] = []): string[] {
   const ours = () => new URL(page.url()).hostname.endsWith("modelagenciesdirectory.com");
-  page.on("console", (message) => { if (message.type() === "error" && ours()) errors.push(`${page.url()} :: ${message.text().slice(0, 300)}`); });
+  page.on("console", (message) => { if (message.type() === "error" && ours()) errors.push(`${page.url()} :: ${message.text().slice(0, 300)} ${message.location().url}`); });
   page.on("pageerror", (error) => errors.push(`${page.url()} :: pageerror ${error.message.slice(0, 300)}`));
   return errors;
+}
+
+/** Other tests seed pictures that staging has no stored file for, and a public list may show them while they run. */
+export async function withoutSeededPictures(problems: string[]): Promise<string[]> {
+  const seeded = await sql<{ id: string }[]>`select id from files where storage_key like '%/e2e-%'`;
+  return problems.filter((problem) => !seeded.some(({ id }) => problem.endsWith(`/api/media/${id}`)));
 }
 
 export async function fillIfVisible(field: Locator, value: string) {
@@ -54,6 +60,9 @@ export async function signUpThroughUi(page: Page, email: string, name: string) {
 export async function signInThroughUi(page: Page, email: string) {
   await page.goto("/sign-in");
   await page.getByLabel("Email address").fill(email);
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL(/\/(app|two-factor)/);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible();
 }

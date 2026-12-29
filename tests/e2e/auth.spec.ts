@@ -157,6 +157,7 @@ test("the combined auth page shows verified and error notices", async ({ browser
 });
 
 test("signing up through the combined page lands on the chosen role form", async ({ browser }) => {
+  test.skip(onStaging, "The confirmation link is only sent by email; tests/staging/auth-links.spec.ts follows the real one.");
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("combined-role");
   await page.goto(`/auth?mode=sign-up&next=${encodeURIComponent("/app/apply/photographer")}`);

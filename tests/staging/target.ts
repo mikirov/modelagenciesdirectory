@@ -6,7 +6,8 @@ export const onStaging = process.env.STAGING_E2E === "1";
 export const STAGING_URL = process.env.STAGING_URL ?? "https://staging.modelagenciesdirectory.com";
 /** Every account these tests create on staging starts with this, so scripts/staging-cleanup.ts can find them. */
 export const STAGING_PREFIX = "staging-e2e-";
-export const BYPASS_STATE = "test-results/.staging-bypass.json";
+export const runPrefix = () => (process.env.STAGING_RUN ? `${STAGING_PREFIX}${process.env.STAGING_RUN}-` : STAGING_PREFIX);
+export const BYPASS_STATE = `test-results/.staging-bypass-${process.env.STAGING_RUN ?? "local"}.json`;
 export const SETTINGS_BACKUP = "test-results/.staging-settings.json";
 
 export function stagingDatabaseUrl(): string {

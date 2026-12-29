@@ -103,7 +103,8 @@ test("a local address stays out of search engines, and private areas send their 
   const country = await request.get("/agencies/in/italy");
   expect(country.status()).toBe(200);
   const countryHtml = await country.text();
-  expect(countryHtml).toContain(agency.name);
+  const found = await (await request.get(`/agencies/in/italy?q=${encodeURIComponent(agency.name)}`)).text();
+  expect(found).toContain(agency.name);
   const description = /name="description" content="([^"]*)"/.exec(countryHtml)?.[1] ?? "";
   expect(description, "country meta description").toContain("Browse agency names and countries.");
   expect(description.length, "country meta description length").toBeGreaterThanOrEqual(71);

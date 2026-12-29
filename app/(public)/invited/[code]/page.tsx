@@ -7,8 +7,9 @@ import { Notice } from "@/components/ui/primitives";
 import { getActor } from "@/lib/auth/session";
 import type { Actor } from "@/lib/permissions/check";
 import { getDb } from "@/lib/db";
-import { discountCodeOrNull, type DiscountCode } from "@/lib/domain/discount-codes";
-import { afterFreePass, findFreePass, freePassState } from "@/lib/domain/free-passes";
+import { lookUpCodeForPage } from "@/lib/domain/code-lookup";
+import type { DiscountCode } from "@/lib/domain/discount-codes";
+import { afterFreePass, freePassState } from "@/lib/domain/free-passes";
 
 type Props = { params: Promise<{ code: string }> };
 
@@ -20,9 +21,11 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function InvitedPage({ params }: Props) {
   const { code } = await params;
   const db = getDb();
-  const [t, actor, pass] = await Promise.all([getTranslations("public.invited"), getActor(), findFreePass(db, code)]);
-  const discount = pass ? null : await discountCodeOrNull(decodeURIComponent(code));
-  if (discount) return <DiscountOffer discount={discount} actor={actor} />;
+  const [t, actor] = await Promise.all([getTranslations("public.invited"), getActor()]);
+  const found = await lookUpCodeForPage(db, actor?.userId ?? null, decodeURIComponent(code));
+  if (found === "limited") return <Shell title={t("limitedTitle")} intro={t("limitedBody")} />;
+  if (found?.discount) return <DiscountOffer discount={found.discount} actor={actor} />;
+  const pass = found?.pass ?? null;
   const state = pass ? freePassState(pass) : "unknown";
   const own = Boolean(pass && actor && pass.claimedBy === actor.userId && state !== "withdrawn");
 
@@ -115,10 +118,10 @@ function Steps({ title, steps }: { title: string; steps: Array<{ title: string; 
   );
 }
 
-function Shell({ title, intro, children }: { title: string; intro: string; children: React.ReactNode }) {
+function Shell({ title, intro, children }: { title: string; intro: string; children?: React.ReactNode }) {
   return (
     <div className={`${WRAP} pb-20`}>
-      <PublicTitle title={title} intro={intro}><div className="mt-8">{children}</div></PublicTitle>
+      <PublicTitle title={title} intro={intro}>{children ? <div className="mt-8">{children}</div> : null}</PublicTitle>
     </div>
   );
 }

@@ -16,6 +16,7 @@ const membership = {
   code: "Code",
   codeHelp: "A discount or invitation code, for example 7K3F9Q.",
   useCode: "Use code",
+  codeLimited: "Too many wrong codes were tried. Wait an hour before you try another one. You can continue without a code.",
   codeFailed: "This code does not work any more. You can continue without it, or enter another one.",
   offer: {
     applied: "Code {code} is applied",

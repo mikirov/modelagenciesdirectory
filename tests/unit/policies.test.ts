@@ -80,6 +80,16 @@ test("subscriptions state VAT, withdrawal and what ending means", () => {
   expect(text).not.toContain("to be confirmed");
 });
 
+test("subscriptions explain what a discount code changes, in both languages", async () => {
+  const { legalDraftBg } = await import("@/content/legal-bg");
+  const text = legalDraft("subscriptions", defaultSettings());
+  expect(text).toContain("## Discount codes");
+  expect(text).toContain("the membership stops by itself and nothing is charged");
+  expect(text).toContain("renews every month at the full price we showed you before you confirmed");
+  expect(text).toContain("not for one that is already running");
+  expect(legalDraftBg("subscriptions", defaultSettings())).toContain("## Кодове за отстъпка");
+});
+
 test("reviews disclose automatic refusal before human moderation", () => {
   const text = legalDraft("reviews", defaultSettings());
   expect(text).toContain("refused automatically");

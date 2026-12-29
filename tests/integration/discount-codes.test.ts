@@ -47,6 +47,7 @@ describe("creating codes", () => {
     await call(staff, "POST", "/admin/discount-codes", batch);
     await call(staff, "POST", "/admin/discount-codes", { ...batch, count: 1 });
     expect(new Set(fake.promotionCodes.map((item) => item.code)).size).toBe(13);
+    expect(fake.promotionCodes.every((item) => /^[2-9A-HJKMNP-Z]{6}$/.test(String(item.code)))).toBe(true);
     expect(fake.promotionCodes.every((item) => item.max_redemptions === 1)).toBe(true);
     expect([...fake.coupons.values()].map((coupon) => [coupon.percent_off, coupon.duration_in_months])).toEqual([[100, 3]]);
     const list = (await discountCodeList(db))!;

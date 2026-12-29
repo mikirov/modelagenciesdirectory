@@ -1,4 +1,5 @@
 import "server-only";
+import { randomInt } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import Stripe from "stripe";
 import { z } from "zod";
@@ -13,7 +14,7 @@ import { getStripe } from "@/lib/stripe";
 import { audit } from "./audit";
 import { today } from "./dates";
 import { DomainError, invalidField } from "./errors";
-import { newFreePassCode, normalizeFreePassCode } from "./free-passes";
+import { normalizeFreePassCode } from "./free-passes";
 
 export const DISCOUNT_MONTHS = ["1", "3", "6", "12", "none"] as const;
 export const DEFAULT_DISCOUNT_MONTHS: (typeof DISCOUNT_MONTHS)[number] = "3";
@@ -21,6 +22,11 @@ export const CODE_KINDS = ["single", "shared"] as const;
 export const MAX_BATCH = 50;
 /** Stripe cannot charge less than EUR 0.50, so a discount is either complete or leaves more than that. */
 export const MAX_PARTIAL_PERCENT = 90;
+
+/** Without 0, 1, I, L and O, which are easy to mix up when a code is typed. */
+const CODE_ALPHABET = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+const CODE_LENGTH = 6;
+export const newDiscountCode = () => Array.from({ length: CODE_LENGTH }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join("");
 
 export interface Discount {
   percent: number;
@@ -111,7 +117,7 @@ async function createCodes(db: Database, staff: Actor, input: z.output<typeof ne
     if ((await getStripe().promotionCodes.list({ code: input.code, active: true, limit: 1 })).data.length > 0) throw invalidField("code", "code_taken");
     await create(input.code);
   } else {
-    const codes = Array.from({ length: shared ? 1 : input.count }, newFreePassCode);
+    const codes = Array.from({ length: shared ? 1 : input.count }, newDiscountCode);
     const AT_ONCE = 5;
     for (let start = 0; start < codes.length; start += AT_ONCE) await Promise.all(codes.slice(start, start + AT_ONCE).map(create));
   }

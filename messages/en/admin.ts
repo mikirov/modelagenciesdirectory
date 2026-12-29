@@ -1,7 +1,7 @@
 const admin = {
   title: "Administration",
   nav: {
-    label: "Administration", home: "Overview", queues: "Queues", records: "Records", platform: "Platform", back: "Back to my account",
+    label: "Administration", home: "Overview", queues: "Queues", records: "Records", platform: "Platform", back: "Back to explore",
     applications: "Applications", verification: "Guardian checks", claims: "Claims", relationships: "Relationships", reviews: "Review moderation",
     cases: "Disputes and appeals", reports: "Financial reports", abuse: "Abuse reports", support: "Support", privacy: "Data requests",
     agencies: "Agencies", models: "Models", photographers: "Photographers", brands: "Brands", users: "People", billing: "Billing", sales: "Sale documents", "free-access": "Free access", audit: "Audit log", policies: "Policies", settings: "Settings",

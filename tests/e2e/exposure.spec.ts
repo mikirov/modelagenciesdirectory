@@ -99,7 +99,7 @@ test("private details of others never travel with a page", async ({ browser, req
   await sql`insert into user_roles (user_id, role, granted_by) select id, 'mother_agency', 'browser test' from users where email = ${email}`;
   await sql`insert into memberships (user_id, product, status) select id, 'mother_agency', 'active' from users where email = ${email}`;
   expect(await payload(member, `/app/agencies/${slug}`), "the member does see the review").toContain(`Public title ${slug}`);
-  await check(member, "member", ["/app", "/app/agencies", `/app/agencies/${slug}`, "/app/models", `/app/models/model-${slug}`, "/app/photographers", "/app/reviews", "/app/relationships", "/app/reports", "/app/settings", "/app/membership", "/app/support", "/app/notifications"]);
+  await check(member, "member", ["/app", "/app/account", "/app/agencies", `/app/agencies/${slug}`, "/app/models", `/app/models/model-${slug}`, "/app/photographers", "/app/reviews", "/app/relationships", "/app/reports", "/app/settings", "/app/membership", "/app/support", "/app/notifications"]);
 
   // A billing administrator manages payments, and has no business with evidence, reviews or dates of birth.
   const staff = await (await newVisitor(browser)).newPage();

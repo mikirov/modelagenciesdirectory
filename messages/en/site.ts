@@ -21,7 +21,8 @@ const site = {
     signIn: "Sign in",
     apply: "Apply",
     auth: "Sign in or apply",
-    member: "My MAD.",
+    member: "Explore",
+    site: "About MAD.",
     privacy: "Privacy policy",
   },
   footer: {

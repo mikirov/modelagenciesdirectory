@@ -5,7 +5,7 @@ import type { AgencyDimension } from "@/lib/domain/constants";
 import type { PublishedReview } from "@/lib/domain/published-reviews";
 import { dateFormat } from "@/lib/i18n/format";
 
-export async function ReviewCard({ review, actions }: { review: PublishedReview; actions?: React.ReactNode }) {
+export async function ReviewCard({ review, subject, actions }: { review: PublishedReview; subject?: React.ReactNode; actions?: React.ReactNode }) {
   const [t, labels, ui, format, yesNo] = await Promise.all([getTranslations("directory.review"), getTranslations("labels"), getTranslations("ui"), dateFormat(), getTranslations("reviews.yesNo")]);
   // Month and year are enough context, and make it harder to work out who wrote it.
   const month = (value: string) => new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${value}T00:00:00Z`));
@@ -13,6 +13,7 @@ export async function ReviewCard({ review, actions }: { review: PublishedReview;
   return (
     <article className="grid gap-x-12 gap-y-6 border-b border-line py-9 first:pt-0 last:border-0 lg:grid-cols-[1fr_20rem]">
       <div>
+        {subject ? <div className="mb-3">{subject}</div> : null}
         <h3 className="heading text-[1.375rem]">{review.title}</h3>
         <p className="mt-1.5 text-sm text-soft">{t("by", { role: labels(`role.${review.reviewerRole}`), relationship: labels(`relationship.${review.kind}`).toLowerCase() })}. {t("period", { period })}.</p>
         {review.status === "disputed" ? <div className="mt-4"><Notice tone="caution">{t("disputed")}</Notice></div> : null}

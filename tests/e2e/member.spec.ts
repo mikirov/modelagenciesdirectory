@@ -36,7 +36,7 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
   // Before applying: a short set of tabs, and one clear next step.
   await page.goto("/app");
   await expect(page).toHaveURL(/\/app\/apply$/);
-  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Application/, /Notifications/, /Menu/]);
+  await expect(tabs(page).getByRole("listitem")).toHaveText([/Explore/, /Application/, /Notifications/, /Menu/]);
   await page.getByRole("button", { name: "Model", exact: true }).click();
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   await page.getByRole("button", { name: "Continue as Model" }).click();
@@ -49,12 +49,15 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
   await sql`insert into notifications (user_id, type, href) select id, 'support_reply', '/app/support' from users where email = ${email}`;
   await sql`insert into notifications (user_id, type, href) select id, 'membership_active', '/app/membership' from users where email = ${email}`;
   await page.goto("/app");
-  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Models/, /Notifications/, /Menu/]);
+  await expect(tabs(page).getByRole("listitem")).toHaveText([/Explore/, /Directory/, /Models/, /Notifications/, /Menu/]);
   for (const item of await tabs(page).getByRole("listitem").all()) {
     const box = (await item.locator("a, button").boundingBox())!;
     expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
   }
-  await expect(tabs(page).getByRole("link", { name: "Home" })).toHaveAttribute("aria-current", "page");
+  await expect(tabs(page).getByRole("link", { name: "Explore" })).toHaveAttribute("aria-current", "page");
+  await fitsPhone(page);
+  await accessible(page);
+  await page.goto("/app/account");
   await expect(page.getByRole("link", { name: agency.name })).toBeVisible();
   await fitsPhone(page);
   await accessible(page);
@@ -139,23 +142,23 @@ test("on a phone: tab bar, home, notifications, support, settings and privacy", 
   await expect(page).toHaveURL(/\/auth\?mode=sign-in/);
 });
 
-test("the member shell logo and the dashboard directory link open the public directory", async ({ browser }) => {
+test("the member shell logo opens explore and the account directory link opens the public directory", async ({ browser }) => {
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("member-directory-link");
   await register(page, email, "Synthetic Directory Member");
   await activate(email, "represented_model");
-  await page.goto("/app");
+  await page.goto("/app/account");
   const header = page.getByRole("banner");
-  await expect(header.getByRole("link", { name: "MAD. Model Agencies Directory", exact: true })).toHaveAttribute("href", "/agencies");
+  await expect(header.getByRole("link", { name: "MAD. Model Agencies Directory", exact: true })).toHaveAttribute("href", "/app");
   const directory = page.locator("main").getByRole("link", { name: "Directory", exact: true });
   await expect(directory).toBeVisible();
   await expect(directory).toHaveAttribute("href", "/agencies");
   await directory.click();
   await expect(page).toHaveURL(/\/agencies$/);
   await expect(page.getByRole("heading", { level: 1, name: "Agency directory" })).toBeVisible();
-  await page.goto("/app");
+  await page.goto("/app/account");
   await header.getByRole("link", { name: "MAD. Model Agencies Directory", exact: true }).click();
-  await expect(page).toHaveURL(/\/agencies$/);
+  await expect(page).toHaveURL(/\/app$/);
 });
 
 test("a freelance model sees the shortlist and the way to a first review, and no report controls", async ({ browser }) => {
@@ -164,7 +167,8 @@ test("a freelance model sees the shortlist and the way to a first review, and no
   await register(page, email, "Synthetic Freelance Member");
   await activate(email, "freelance_model");
   await page.goto("/app");
-  await expect(tabs(page).getByRole("listitem")).toHaveText([/Home/, /Directory/, /Models/, /Notifications/, /Menu/]);
+  await expect(tabs(page).getByRole("listitem")).toHaveText([/Explore/, /Directory/, /Models/, /Notifications/, /Menu/]);
+  await page.goto("/app/account");
   await expect(page.getByRole("heading", { name: "Saved agencies" })).toBeVisible();
   const links = await page.locator("a").evaluateAll((nodes) => nodes.map((node) => node.getAttribute("href")));
   expect(links).toContain("/app/relationships");

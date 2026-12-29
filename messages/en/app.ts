@@ -1,7 +1,8 @@
 const app = {
   nav: {
     label: "Member",
-    home: "Home",
+    explore: "Explore",
+    overview: "Your account",
     directory: "Directory",
     saved: "Saved agencies",
     models: "Models",

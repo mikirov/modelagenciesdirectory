@@ -7,6 +7,7 @@ import { BellIcon } from "@/components/ui/icons";
 import { getSettings } from "@/lib/auth/session";
 import { getDb, schema } from "@/lib/db";
 import { can, type Actor } from "@/lib/permissions/check";
+import { directoryLinks } from "./directory-links";
 import { Mark } from "./logo";
 import { NavDrawer, type NavItem } from "./nav-drawer";
 import { OfflineNotice } from "./offline-notice";
@@ -35,18 +36,8 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
 
   const item = (href: string, label: string, show = true): NavItem[] => (show ? [{ href, label }] : []);
   const groups: Array<{ title?: string; items: NavItem[] }> = [
-    { items: [...item("/app", t("home")), ...item("/app/guardian", t("guardian"), isGuardian)] },
-    {
-      title: t("research"),
-      items: [
-        ...item("/app/agencies", t("directory"), can(actor, "browse_directory", settings)),
-        ...item("/app/saved", t("saved"), can(actor, "save_and_compare", settings)),
-        ...item("/app/models", t("models"), can(actor, "browse_models", settings)),
-        ...item("/app/photographers", t("photographers"), can(actor, "browse_photographers", settings)),
-        ...item("/app/brands", t("brands"), can(actor, "browse_brands", settings)),
-        ...item("/app/insights", t("insights"), can(actor, "view_insights", settings)),
-      ],
-    },
+    { items: [...item("/app", t("explore")), ...item("/app/guardian", t("guardian"), isGuardian)] },
+    await directoryLinks(actor, settings),
     {
       title: t("work"),
       items: [
@@ -62,6 +53,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     {
       title: t("account"),
       items: [
+        ...item("/app/account", t("overview")),
         ...item("/app/claims", m("claims.title")),
         ...item("/app/notifications", t("notifications")),
         ...item("/app/membership", t("membership")),
@@ -72,7 +64,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     },
   ].filter((group) => group.items.length > 0);
 
-  // Home, then at most two places that matter most to this person, then notifications and the menu.
+  // Explore, then at most two places that matter most to this person, then notifications and the menu.
   const tab = (href: string, label: string, icon: TabItem["icon"], show: boolean): TabItem[] => (show ? [{ href, label, icon }] : []);
   const places = [
     ...tab("/app/guardian", m("tabs.guardian"), "shield", isGuardian),
@@ -86,7 +78,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
     ...tab("/app/saved", m("tabs.saved"), "bookmark", can(actor, "save_and_compare", settings)),
   ].slice(0, 2);
   const tabs: TabItem[] = [
-    { href: "/app", label: m("tabs.home"), icon: "home" }, ...places,
+    { href: "/app", label: m("tabs.explore"), icon: "explore" }, ...places,
     { href: "/app/notifications", label: m("tabs.notifications"), icon: "bell", ...(unreadCount > 0 ? { badge: { count: unreadCount, label: m("tabs.unread", { count: unreadCount }) } } : {}) },
   ];
 
@@ -95,7 +87,7 @@ export async function MemberShell({ actor, children }: { actor: Actor; children:
       <OfflineNotice text={m("offline")} />
       <header className="border-b border-line bg-surface">
         <div className="mx-auto flex max-w-[92rem] items-center justify-between gap-6 px-5 py-3.5 md:px-8">
-          <Link href="/agencies" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
+          <Link href="/app" className="block py-1"><Mark className="h-7" alt={site("metaTitle")} /></Link>
           {/* Below lg the tab bar has both of these. */}
           <div className="flex items-center gap-6">
             <Link href="/app/notifications" className="hidden min-h-11 items-center gap-2 lg:flex" aria-label={unreadCount > 0 ? t("unread", { count: unreadCount }) : t("notifications")}>

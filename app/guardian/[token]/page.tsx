@@ -19,7 +19,7 @@ export default async function GuardianInvitationPage({ params }: { params: Promi
 
   if (!found || found.expired) {
     return (
-      <PublicShell signedIn={actor !== null}>
+      <PublicShell actor={actor}>
         <div className="mx-auto max-w-2xl px-5 py-20">
           <h1 className="display text-[2.5rem]">{found ? t("expiredTitle") : t("invalidTitle")}</h1>
           <p className="mt-5 text-base text-soft">{found ? t("expiredBody") : t("invalidBody")}</p>
@@ -32,7 +32,7 @@ export default async function GuardianInvitationPage({ params }: { params: Promi
   const here = `/guardian/${token}`;
   const matches = actor?.email.toLowerCase() === email;
   return (
-    <PublicShell signedIn={actor !== null}>
+    <PublicShell actor={actor}>
       <div className="mx-auto max-w-3xl px-5 py-14 md:py-20">
         <h1 className="display text-[2.5rem] md:text-[3.25rem]">{t("title", { name: found.minorName })}</h1>
         <p className="mt-5 max-w-[60ch] text-[1.0625rem]">{t("intro", { name: found.minorName })}</p>

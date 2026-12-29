@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
 
-export type TabIcon = "home" | "search" | "people" | "bookmark" | "review" | "bell" | "shield" | "document" | "card" | "menu";
+export type TabIcon = "explore" | "search" | "people" | "bookmark" | "review" | "bell" | "shield" | "document" | "card" | "menu";
 export interface TabItem {
   href: string;
   label: string;
@@ -15,7 +15,7 @@ export interface TabItem {
 
 /** Drawn on a 24 px grid with one stroke width, so they sit together. Always next to a text label. */
 const PATHS: Record<TabIcon, ReactNode> = {
-  home: <path d="M4 10.5 12 4l8 6.5V20h-5.5v-5.5h-5V20H4z" />,
+  explore: <><circle cx="12" cy="12" r="8.5" /><path d="m15.5 8.5-2 5-5 2 2-5z" /></>,
   search: <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 5 5" /></>,
   people: <><circle cx="9" cy="8.5" r="3.5" /><path d="M2.5 20c.4-4 3-6 6.5-6s6.1 2 6.5 6M15.5 5.3a3.5 3.5 0 0 1 0 6.4M18 14.5c2 .8 3.2 2.7 3.5 5.5" /></>,
   bookmark: <path d="M6.5 4h11v16L12 15.8 6.5 20z" />,

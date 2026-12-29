@@ -3,13 +3,18 @@ import { getTranslations } from "next-intl/server";
 import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 import { ButtonLink } from "@/components/ui/button";
+import { getSettings } from "@/lib/auth/session";
+import type { Actor } from "@/lib/permissions/check";
 import { CookieBanner } from "./cookie-banner";
+import { directoryLinks } from "./directory-links";
 import { Mark, WideMark } from "./logo";
 import { NavDrawer } from "./nav-drawer";
 import { ThemeSwitch, type Theme } from "./theme-switch";
 
-export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
-  const t = await getTranslations("site");
+export async function PublicHeader({ actor }: { actor: Actor | null }) {
+  const signedIn = actor !== null;
+  const [t, directory] = await Promise.all([getTranslations("site"), signedIn ? getSettings().then((settings) => directoryLinks(actor, settings)) : null]);
+  const sections = directory && directory.items.length > 0 ? [directory] : [];
   const links = [
     { href: "/agencies", label: t("nav.directory") },
     { href: "/how-it-works", label: t("nav.how") },
@@ -17,6 +22,7 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
     { href: "/trust", label: t("nav.trust") },
     { href: "/about", label: t("nav.about") },
   ];
+  const site = [{ href: "/", label: t("nav.home") }, ...links, { href: "/guides", label: t("nav.guides") }];
   const account = signedIn
     ? [{ href: "/app", label: t("nav.member") }]
     : [{ href: "/auth", label: t("nav.auth") }];
@@ -24,7 +30,7 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-ground lg:static">
       <div className="mx-auto flex max-w-[84rem] items-center justify-between gap-8 px-5 py-2.5 md:px-10 lg:py-4">
-        <Link href="/agencies" className="block shrink-0 py-2">
+        <Link href={signedIn ? "/app" : "/agencies"} className="block shrink-0 py-2">
           <span className="block xl:hidden"><Mark className="h-7 md:h-8" alt={t("metaTitle")} /></span>
           <span className="hidden xl:block"><WideMark className="h-12" alt={t("metaTitle")} /></span>
         </Link>
@@ -47,7 +53,7 @@ export async function PublicHeader({ signedIn }: { signedIn: boolean }) {
         <div className="flex items-center gap-5 lg:hidden">
           <Link href={signedIn ? "/app" : "/auth"} className="flex min-h-11 items-center font-medium underline decoration-gold underline-offset-8">{signedIn ? t("nav.member") : t("nav.auth")}</Link>
           <NavDrawer
-            groups={[{ items: [{ href: "/", label: t("nav.home") }, ...links, { href: "/guides", label: t("nav.guides") }] }, { items: account }]}
+            groups={signedIn ? [{ items: account }, ...sections, { title: t("nav.site"), items: sections.length > 0 ? site.filter((link) => link.href !== "/agencies") : site }] : [{ items: site }, { items: account }]}
             labels={{ open: t("nav.menu"), close: t("nav.close"), nav: t("nav.label") }}
           />
         </div>
@@ -111,12 +117,12 @@ export async function SiteFooter() {
   );
 }
 
-export async function PublicShell({ children, signedIn = false }: { children: ReactNode; signedIn?: boolean }) {
+export async function PublicShell({ children, actor = null }: { children: ReactNode; actor?: Actor | null }) {
   const [jar, t] = await Promise.all([cookies(), getTranslations("site")]);
   const showCookieBanner = jar.get("mad-cookie-banner")?.value !== "dismissed";
   return (
     <div className={`flex min-h-dvh flex-col ${showCookieBanner ? "pb-40 md:pb-16" : ""}`}>
-      <PublicHeader signedIn={signedIn} />
+      <PublicHeader actor={actor} />
       {showCookieBanner ? <CookieBanner labels={{ title: t("cookie.title"), body: t("cookie.body"), policy: t("cookie.policy"), dismiss: t("cookie.dismiss") }} /> : null}
       <main id="content" tabIndex={-1} className="flex-1 outline-none">{children}</main>
       <SiteFooter />

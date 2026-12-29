@@ -2,15 +2,35 @@
 const member = {
   tabs: {
     label: "Quick navigation",
-    home: "Home", directory: "Directory", models: "Models", photographers: "Photographers", brands: "Brands", saved: "Saved", reviews: "Reviews", relationships: "Relationships", contracts: "Contracts", notifications: "Notifications", guardian: "Guardian", application: "Application",
+    explore: "Explore", directory: "Directory", models: "Models", photographers: "Photographers", brands: "Brands", saved: "Saved", reviews: "Reviews", relationships: "Relationships", contracts: "Contracts", notifications: "Notifications", guardian: "Guardian", application: "Application",
     membership: "Membership", menu: "Menu",
     unread: "{count} unread",
     aboutMe: "Reviews about me",
   },
   offline: "You are offline. You can keep reading this page. Anything you send now will not arrive, so wait until the connection is back.",
 
+  explore: {
+    title: "Explore",
+    intro: "Reviews of agencies by people who worked with them, in a new order each time.",
+    introLimited: "Reviews of agencies by people who worked with them.",
+    shuffle: "Show others",
+    searchLabel: "Find an agency", searchPlaceholder: "Agency name or city", search: "Search",
+    reviews: "Agency reviews",
+    empty: "No reviews yet",
+    emptyBody: "Published reviews of agencies appear here. Until then, look through the agencies below.",
+    agencies: "Agencies to look at", allAgencies: "All agencies",
+    pages: "Review pages", previous: "Previous", next: "More reviews", position: "Page {page} of {total}",
+    unlock: {
+      title: "{count, plural, one {Unlock # more review} other {Unlock # more reviews}}",
+      membership: { body: "With a membership you read every review with its scores and the agency’s reply, and open the full directory.", action: "Unlock more" },
+      application: { body: "Reviews open once your application is approved. See where it stands and what comes next.", action: "View your application" },
+      apply: { body: "Reviews are for approved members. Choose the account that matches your work to apply.", action: "Start an application" },
+      auth: { body: "Sign in to read reviews.", action: "Sign in" },
+    },
+  },
+
   home: {
-    title: "Home",
+    title: "Your account",
     hello: "Welcome, {name}",
     roles: "{roles}",
     applyMore: "Apply for another account type",
@@ -158,7 +178,7 @@ const member = {
     unknown: "There is an update on your account.",
     empty: "No notifications yet",
     emptyBody: "We tell you here when the status of an application, review, report or payment changes. Emails never contain the details.",
-    back: "Go to home",
+    back: "Go to explore",
     pages: "Pages", previous: "Newer", next: "Older", position: "Page {page} of {total}",
   },
 

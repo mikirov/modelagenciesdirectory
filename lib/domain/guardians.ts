@@ -298,7 +298,7 @@ export const guardianOperations = [
         }
         await audit(tx, { actorId: actor.userId, action: "guardian.withdraw", entityType: "guardian_relationship", entityId: relationship.id, reason: input.reason });
       });
-      await notify(db, { userId: relationship.minorUserId, type: "guardian_withdrawn", href: "/app" });
+      await notify(db, { userId: relationship.minorUserId, type: "guardian_withdrawn", href: "/app/account" });
     },
   }),
   op({

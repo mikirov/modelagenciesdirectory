@@ -14,6 +14,7 @@ type Props = { className?: string };
 export const SearchIcon = (props: Props) => <Icon {...props}><circle cx="10.5" cy="10.5" r="6.75" /><path d="m15.5 15.5 5 5" /></Icon>;
 export const UserIcon = (props: Props) => <Icon {...props}><circle cx="12" cy="7.75" r="4" /><path d="M4.5 20.5v-1a5 5 0 0 1 5-5h5a5 5 0 0 1 5 5v1" /></Icon>;
 export const ArrowIcon = (props: Props) => <Icon {...props}><path d="M4 12h16m-5.5-5.5L20 12l-5.5 5.5" /></Icon>;
+export const LockIcon = (props: Props) => <Icon {...props}><rect x="5" y="10.5" width="14" height="10" rx="2" /><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" /></Icon>;
 export const BookmarkIcon = ({ filled, ...props }: Props & { filled?: boolean }) => <Icon filled={filled} {...props}><path d="M6 3.75h12v16.5l-6-4.5-6 4.5z" /></Icon>;
 export const EyeIcon = (props: Props) => <Icon {...props}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.75" /></Icon>;
 export const EyeOffIcon = (props: Props) => <Icon {...props}><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" /><circle cx="12" cy="12" r="2.75" /><path d="m4 20 16-16" /></Icon>;

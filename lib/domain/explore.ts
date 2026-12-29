@@ -149,3 +149,10 @@ async function withText(db: Db, entries: Array<{ id: string; subject: Subject }>
   }));
   return entries.map((entry) => ({ ...entry, ...texts.get(entry.id)! }));
 }
+
+/** For visitors who are not signed in. Only a number leaves the server: no names, places, scores or text. */
+export async function lockedReviewCount(db: Db, settings: Settings): Promise<number> {
+  const types = REVIEW_TARGET_TYPES.filter((type) => type !== "model" || modelReviewsVisible(settings));
+  const listings = await Promise.all(types.map((type) => SOURCES[type].listing(db, { agencyIds: [], userIds: [] })));
+  return listings.reduce((sum, rows) => sum + rows.length, 0);
+}

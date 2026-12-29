@@ -10,6 +10,13 @@ const publicPages = {
     search: "Search",
     apply: "Apply for membership",
     how: "How it works",
+    explore: {
+      title: "Explore reviews",
+      intro: "Reviews of agencies, models, photographers and brands by people who worked together. Names and reviews are for members.",
+      unlockTitle: "{count, plural, =0 {Reviews are for members} one {Unlock # review} other {Unlock # reviews}}",
+      unlockBody: "Apply, get approved and subscribe to see who is reviewed and read every review.",
+      unlock: "Unlock reviews",
+    },
     twoWay: {
       title: "Reputation works both ways",
       intro: "Models can share their professional experiences with agencies. Agencies, photographers and brands can, in turn, provide feedback on their collaborations with models. The same standards of transparency and accountability apply to everyone.",

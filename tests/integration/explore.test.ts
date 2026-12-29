@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
 import { AGENCY_DIMENSIONS, BRAND_DIMENSIONS, MODEL_DIMENSIONS, PHOTOGRAPHER_DIMENSIONS } from "@/lib/domain/constants";
 import { block } from "@/lib/domain/blocks";
-import { explore, EXPLORE_PAGE_SIZE, EXPLORE_SAMPLE_SIZE } from "@/lib/domain/explore";
+import { explore, EXPLORE_PAGE_SIZE, EXPLORE_SAMPLE_SIZE, lockedReviewCount } from "@/lib/domain/explore";
 import { loadSettings } from "@/lib/domain/settings";
 import { actorFor, db, makeAgency, makeBrand, makeModel, makePhotographer, makeUser, reset } from "./setup";
 
@@ -125,5 +125,13 @@ describe("explore", () => {
     const found = await visit(member);
     expect(names(found)).toEqual([agency.name]);
     expect(found.total).toBe(1);
+  });
+
+  test("visitors are only told how many reviews there are, leaving out agencies awaiting approval", async () => {
+    await oneOfEach();
+    const waiting = (await makeAgency())!;
+    await addReviews(waiting.id, 2);
+    await db.update(schema.agencyProfiles).set({ listed: false }).where(eq(schema.agencyProfiles.id, waiting.id));
+    expect(await lockedReviewCount(db, await loadSettings(db))).toBe(4);
   });
 });

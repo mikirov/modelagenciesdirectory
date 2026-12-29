@@ -81,3 +81,15 @@ test("signing in leads to explore, and a subscription unlocks the reviews and th
   await page.getByRole("button", { name: "Menu" }).click();
   for (const name of ["Directory", ...DIRECTORY_SECTIONS]) await expect(menu.getByRole("link", { name, exact: true })).toHaveCount(1);
 });
+
+test("the front page shows visitors locked reviews and nothing about who they are about", async ({ browser }) => {
+  const bodies = await publishReviews(3);
+  const page = await (await newVisitor(browser, phone)).newPage();
+  const html = await (await page.goto("/"))!.text();
+  const named = await sql<{ name: string }[]>`select a.name from agency_profiles a join agency_reviews r on r.agency_id = a.id`;
+  for (const secret of [...bodies, "Synthetic title", ...named.map((row) => row.name)]) expect(html.includes(secret), `the front page holds ${secret}`).toBe(false);
+  await expect(page.getByRole("heading", { name: "Explore reviews" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Unlock reviews" })).toHaveAttribute("href", "/auth?next=%2Fapp");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await accessible(page);
+});

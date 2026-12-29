@@ -2,12 +2,16 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { JsonLd } from "@/components/site/json-ld";
+import { LockedExplore } from "@/components/site/locked-explore";
 import { MoneyExample } from "@/components/site/money-example";
 import { TwoWay } from "@/components/site/two-way";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { MEMBER_ROLES } from "@/lib/domain/constants";
 import { SearchIcon } from "@/components/ui/icons";
 import { guides } from "@/content/guides";
+import { getActor, getSettings } from "@/lib/auth/session";
+import { getDb } from "@/lib/db";
+import { lockedReviewCount } from "@/lib/domain/explore";
 import { pageMetadata, siteGraph } from "@/lib/seo";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -19,6 +23,7 @@ const WRAP = "mx-auto max-w-[84rem] px-5 md:px-10";
 
 export default async function HomePage() {
   const [t, site, labels, apply] = await Promise.all([getTranslations("public.home"), getTranslations("site"), getTranslations("labels.role"), getTranslations("apply.choose")]);
+  const lockedReviews = (await getActor()) ? null : await lockedReviewCount(getDb(), await getSettings());
   const steps = t.raw("path.steps") as Array<{ title: string; body: string }>;
   const promises = t.raw("promises.items") as Array<{ title: string; body: string }>;
   return (
@@ -46,6 +51,7 @@ export default async function HomePage() {
           <img src="/brand/lockup-ivory.svg" fetchPriority="high" width={480} height={303} alt={site("lockupAlt")} className="h-auto w-full max-w-60 lg:max-w-[26rem]" />
         </div>
       </section>
+      {lockedReviews === null ? null : <LockedExplore count={lockedReviews} />}
       <div className={`${WRAP} pb-16 md:pb-24`}><p className="broken-rule heading text-center text-[1.125rem] md:text-[1.375rem]">{site("tagline")}</p></div>
 
       <TwoWay />

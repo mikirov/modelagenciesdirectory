@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { eq } from "drizzle-orm";
 import { schema } from "@/lib/db";
-import { activateFreePass, addMonths, endFreeAccess, findFreePass, normalizeFreePassCode } from "@/lib/domain/free-passes";
+import { activateFreePass, addMonths, endFreeAccess, findFreePass, newFreePassCode, normalizeFreePassCode } from "@/lib/domain/free-passes";
 import { actorFor, call, db, makeUser, outcome, reset } from "./setup";
 
 beforeEach(reset);
@@ -11,8 +11,9 @@ const membershipOf = async (userId: string) => (await db.select().from(schema.me
 
 async function invite(months = "12", recipient?: string) {
   const staff = await makeUser({ staff: ["billing_admin"] });
-  const { id } = await call<{ id: string }>(staff, "POST", "/admin/free-passes", { months, recipient });
-  const [pass] = await db.select().from(schema.freePasses).where(eq(schema.freePasses.id, id));
+  const [pass] = await db.insert(schema.freePasses).values({
+    code: newFreePassCode(), recipient, months: months === "none" ? null : Number(months), createdBy: staff, expiresAt: new Date(Date.now() + 90 * 86_400_000),
+  }).returning();
   return { staff, pass: pass! };
 }
 
@@ -30,18 +31,11 @@ describe("codes", () => {
   });
 });
 
-describe("creating", () => {
-  test("only billing staff can invite and withdraw", async () => {
+describe("withdrawing", () => {
+  test("is only for billing staff", async () => {
     const { pass } = await invite();
     const reviewer = await makeUser({ staff: ["membership_reviewer"] });
-    for (const user of [reviewer, await makeUser()]) {
-      expect(await outcome(call(user, "POST", "/admin/free-passes", { months: "12" }))).toBe("staff_only");
-      expect(await outcome(call(user, "POST", `/admin/free-passes/${pass.id}/withdraw`))).toBe("staff_only");
-    }
-  });
-  test("only the offered lengths are possible", async () => {
-    const staff = await makeUser({ staff: ["billing_admin"] });
-    expect(await outcome(call(staff, "POST", "/admin/free-passes", { months: "120" }))).toBe("invalid:months=bad_choice");
+    for (const user of [reviewer, await makeUser()]) expect(await outcome(call(user, "POST", `/admin/free-passes/${pass.id}/withdraw`))).toBe("staff_only");
   });
 });
 

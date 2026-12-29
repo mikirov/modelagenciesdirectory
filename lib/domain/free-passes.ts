@@ -15,10 +15,6 @@ import { ROLE_PRODUCT, type MemberRole, type Product } from "./constants";
 import { DomainError } from "./errors";
 import { notify } from "./notify";
 
-export const FREE_PASS_MONTHS = ["1", "3", "6", "12", "none"] as const;
-export const DEFAULT_FREE_PASS_MONTHS: (typeof FREE_PASS_MONTHS)[number] = "12";
-export const FREE_PASS_LINK_DAYS = 90;
-
 export type FreePass = typeof freePasses.$inferSelect;
 export type FreePassState = "open" | "expired" | "accepted" | "active" | "ended" | "withdrawn";
 
@@ -180,18 +176,6 @@ export const freePassOperations = [
       const { active } = await claimFreePass(db, actor, input.code);
       return { url: `${siteUrl()}${await afterFreePass(db, actor.userId, active)}` };
     },
-  }),
-  op({
-    method: "POST", path: "/admin/free-passes", tag: "Administration", summary: "Create an invitation to a free membership", auth: { staff: "billing" }, output: dto.createdDto,
-    input: z.object({ recipient: f.optionalText(80), months: f.choice(FREE_PASS_MONTHS) }),
-    handler: ({ db, actor, input }) => db.transaction(async (tx) => {
-      const months = input.months === "none" ? null : Number(input.months);
-      const [pass] = await tx.insert(freePasses).values({
-        code: newFreePassCode(), recipient: input.recipient, months, createdBy: actor.userId, expiresAt: new Date(Date.now() + FREE_PASS_LINK_DAYS * 86_400_000),
-      }).returning({ id: freePasses.id });
-      await audit(tx, { actorId: actor.userId, asStaff: true, action: "free_pass.create", entityType: "free_pass", entityId: pass!.id, details: { months } });
-      return { id: pass!.id };
-    }),
   }),
   op({
     method: "POST", path: "/admin/free-passes/:id/withdraw", tag: "Administration", summary: "Withdraw an invitation, and end the free membership it started", auth: { staff: "billing" }, output: dto.emptyDto, input: z.object({}),

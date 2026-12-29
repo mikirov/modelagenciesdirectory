@@ -66,7 +66,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
           { key: "status", header: t("common.status"), cell: (row) => <Badge tone={toneOf(row.membership.status)}>{row.membership.status === "active" && row.membership.cancelAtPeriodEnd && !row.membership.freePassId ? t("billing.ending") : labels(`membership.${row.membership.status}`)}</Badge> },
           { key: "end", header: t("billing.period"), cell: (row) => (row.membership.currentPeriodEnd ? format.date(row.membership.currentPeriodEnd) : "") },
           { key: "actions", header: t("common.open"), align: "right", cell: ({ membership }) => {
-            if (membership.freePassId) return <Link className="link" href="/admin/free-access">{t("billing.free")}</Link>;
+            if (membership.freePassId) return <Link className="link" href="/admin/discount-codes">{t("billing.free")}</Link>;
             const path = `/api/v1/admin/memberships/${membership.id}`;
             return (
               <span className="inline-flex flex-wrap justify-end gap-x-4">

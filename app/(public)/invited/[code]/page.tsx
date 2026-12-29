@@ -5,7 +5,9 @@ import { PublicTitle, WRAP } from "@/components/site/public-page";
 import { ButtonLink } from "@/components/ui/button";
 import { Notice } from "@/components/ui/primitives";
 import { getActor } from "@/lib/auth/session";
+import type { Actor } from "@/lib/permissions/check";
 import { getDb } from "@/lib/db";
+import { discountCodeOrNull, type DiscountCode } from "@/lib/domain/discount-codes";
 import { afterFreePass, findFreePass, freePassState } from "@/lib/domain/free-passes";
 
 type Props = { params: Promise<{ code: string }> };
@@ -19,6 +21,8 @@ export default async function InvitedPage({ params }: Props) {
   const { code } = await params;
   const db = getDb();
   const [t, actor, pass] = await Promise.all([getTranslations("public.invited"), getActor(), findFreePass(db, code)]);
+  const discount = pass ? null : await discountCodeOrNull(decodeURIComponent(code));
+  if (discount) return <DiscountOffer discount={discount} actor={actor} />;
   const state = pass ? freePassState(pass) : "unknown";
   const own = Boolean(pass && actor && pass.claimedBy === actor.userId && state !== "withdrawn");
 
@@ -56,20 +60,58 @@ export default async function InvitedPage({ params }: Props) {
         </div>
         {actor && !actor.suspended && actor.emailVerified ? <p className="mt-4 text-sm text-soft">{t("signedInAs", { email: actor.email })}</p> : null}
       </PublicTitle>
-      <section aria-labelledby="steps" className="border-t border-line py-10 md:py-14">
-        <h2 id="steps" className="heading text-[1.625rem] md:text-[1.75rem]">{t("stepsTitle")}</h2>
-        <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-12">
-          {(["account", "apply", "start"] as const).map((step, index) => (
-            <li key={step} className="border-l-2 border-gold pl-5">
-              <p className="figures text-sm text-soft">{index + 1}</p>
-              <h3 className="mt-1 font-semibold">{t(`steps.${step}.title`)}</h3>
-              <p className="mt-1 text-soft">{t(`steps.${step}.body`)}</p>
-            </li>
-          ))}
-        </ol>
-      </section>
+      <Steps title={t("stepsTitle")} steps={(["account", "apply", "start"] as const).map((step) => ({ title: t(`steps.${step}.title`), body: t(`steps.${step}.body`) }))} />
       <p className="max-w-[66ch] border-t border-line pt-8 text-soft">{pass.months === null ? t("afterNoEnd") : t("after")}</p>
     </div>
+  );
+}
+
+async function DiscountOffer({ discount: { code, percent, months }, actor }: { discount: DiscountCode; actor: Actor | null }) {
+  const t = await getTranslations("public.invited");
+  const free = percent === 100;
+  const title = free ? (months === null ? t("code.freeAlways") : t("code.freeMonths", { months })) : months === null ? t("code.offAlways", { percent }) : t("code.offMonths", { percent, months });
+  const approved = Boolean(actor && actor.roles.length > 0);
+  const next = encodeURIComponent(`/invited/${code}`);
+  return (
+    <div className={`${WRAP} pb-20`}>
+      <PublicTitle title={title} intro={approved ? t("code.ready", { code }) : t("code.lead", { code })}>
+        <div className="mt-8 flex flex-wrap items-center gap-3">
+          {!actor ? (
+            <>
+              <ButtonLink href={`/auth?mode=sign-up&next=${next}`}>{t("create")}</ButtonLink>
+              <ButtonLink variant="secondary" href={`/auth?next=${next}`}>{t("signIn")}</ButtonLink>
+            </>
+          ) : actor.suspended ? <Notice tone="caution" title={t("suspended")} />
+            : approved ? <ButtonLink href={`/app/membership?code=${encodeURIComponent(code)}`}>{t("code.use")}</ButtonLink>
+            : <ButtonLink href="/app/application">{t("code.apply")}</ButtonLink>}
+        </div>
+      </PublicTitle>
+      {approved ? null : (
+        <Steps title={t("stepsTitle")} steps={[
+          { title: t("steps.account.title"), body: t("code.account") },
+          { title: t("steps.apply.title"), body: t("steps.apply.body") },
+          { title: t("code.startTitle"), body: t("code.start") },
+        ]} />
+      )}
+      <p className="max-w-[66ch] border-t border-line pt-8 text-soft">{t(free ? (months === null ? "code.afterFreeAlways" : "code.afterFree") : months === null ? "code.afterDiscountAlways" : "code.afterDiscount")}</p>
+    </div>
+  );
+}
+
+function Steps({ title, steps }: { title: string; steps: Array<{ title: string; body: string }> }) {
+  return (
+    <section aria-labelledby="steps" className="border-t border-line py-10 md:py-14">
+      <h2 id="steps" className="heading text-[1.625rem] md:text-[1.75rem]">{title}</h2>
+      <ol className="mt-8 grid gap-8 md:grid-cols-3 md:gap-12">
+        {steps.map((step, index) => (
+          <li key={step.title} className="border-l-2 border-gold pl-5">
+            <p className="figures text-sm text-soft">{index + 1}</p>
+            <h3 className="mt-1 font-semibold">{step.title}</h3>
+            <p className="mt-1 text-soft">{step.body}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 

@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function GuardianHomePage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const [actor, settings, { checkout }] = await Promise.all([requireActor(), getSettings(), searchParams]);
+  const [actor, settings, { checkout, code, for: codeFor }] = await Promise.all([requireActor(), getSettings(), searchParams]);
   const [t, labels, format, wards] = await Promise.all([getTranslations("guardian.home"), getTranslations("labels"), dateFormat(actor), wardsOf(getDb(), actor.userId)]);
   if (wards.length === 0) notFound();
   return (
@@ -62,7 +62,7 @@ export default async function GuardianHomePage({ searchParams }: { searchParams:
                   )}
                 </Panel>
               ) : null}
-              {active ? ward.roles.map((role) => <MembershipCard key={role} actor={actor} role={role} settings={settings} membership={ward.memberships.find((row) => row.product === ROLE_PRODUCT[role])} returned={checkout} forWard={{ userId: relationship.minorUserId, name: ward.name }} />) : null}
+              {active ? ward.roles.map((role) => <MembershipCard key={role} actor={actor} role={role} settings={settings} membership={ward.memberships.find((row) => row.product === ROLE_PRODUCT[role])} returned={checkout} code={codeFor === relationship.minorUserId ? code : undefined} forWard={{ userId: relationship.minorUserId, name: ward.name }} />) : null}
               {open ? (
                 <Panel title={t("consents")} intro={t("consentsIntro")}>
                   <ul className="divide-y divide-line">

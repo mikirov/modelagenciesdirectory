@@ -37,6 +37,8 @@ export class FakeStripe {
   refunds: Json[] = [];
   charges = new Map<string, Json>();
   events: Json[] = [];
+  coupons = new Map<string, Json>();
+  promotionCodes: Json[] = [];
   server: Server;
 
   constructor(private readonly options: { port: number; secret: string; webhookUrl?: string }) {
@@ -46,6 +48,11 @@ export class FakeStripe {
       if (url.pathname.startsWith("/pay/")) return this.paymentPage(url, request.method ?? "GET", response);
       const repeatKey = request.headers["idempotency-key"] as string | undefined;
       const earlier = repeatKey?.startsWith("customer-") ? this.customersByKey.get(repeatKey) : undefined;
+      const refusal = this.refusal(request.method ?? "GET", url, body);
+      if (refusal) {
+        response.writeHead(400, { "content-type": "application/json" });
+        return response.end(JSON.stringify({ error: { type: "invalid_request_error", ...refusal } }));
+      }
       const result = earlier ?? this.api(request.method ?? "GET", url, body);
       if (repeatKey?.startsWith("customer-") && result) this.customersByKey.set(repeatKey, result as Json);
       response.writeHead(result ? 200 : 404, { "content-type": "application/json" });
@@ -61,13 +68,40 @@ export class FakeStripe {
     return price;
   }
 
-  addSubscription(customer: string, metadata: Json, status = "active", price: Json = this.prices[0] ?? {}): Json {
+  addPromotionCode(code: string, percent_off: number, months: number | null, overrides: Json = {}): Json {
+    const coupon: Json = { id: id("coupon"), object: "coupon", percent_off, duration: months ? "repeating" : "forever", duration_in_months: months };
+    const promotion: Json = { id: id("promo"), object: "promotion_code", code, active: true, times_redeemed: 0, max_redemptions: null, expires_at: null, metadata: {}, promotion: { type: "coupon", coupon }, ...overrides };
+    this.promotionCodes.unshift(promotion);
+    return promotion;
+  }
+
+  private redeem(promotionId: unknown): Json[] {
+    const promotion = this.promotionCodes.find((item) => item.id === promotionId);
+    if (!promotion) return [];
+    promotion.times_redeemed = Number(promotion.times_redeemed) + 1;
+    if (promotion.max_redemptions !== null && Number(promotion.times_redeemed) >= Number(promotion.max_redemptions)) promotion.active = false;
+    const { coupon } = promotion.promotion as { coupon: Json };
+    const end = coupon.duration === "repeating" ? Math.floor(Date.now() / 1000) + Number(coupon.duration_in_months) * 30 * 86_400 : null;
+    return [{ id: id("di"), object: "discount", end, promotion_code: promotion.id, source: { type: "coupon", coupon } }];
+  }
+
+  private refusal(method: string, url: URL, body: Json): Json | null {
+    if (method !== "POST") return null;
+    if (url.pathname === "/v1/coupons" && this.coupons.has(String(body.id))) return { code: "resource_already_exists", message: "Coupon already exists." };
+    const wanted = (body.discounts as Record<string, Json> | undefined)?.["0"]?.promotion_code;
+    return wanted && !this.promotionCodes.some((item) => item.id === wanted && item.active) ? { message: "This promotion code has been used up." } : null;
+  }
+
+  addSubscription(customer: string, metadata: Json, status = "active", price: Json = this.prices[0] ?? {}, discounts: Json[] = []): Json {
     const subscription: Json = {
-      id: id("sub"), object: "subscription", customer, status, metadata, cancel_at_period_end: false, cancel_at: null, cancellation_details: { reason: null },
+      id: id("sub"), object: "subscription", customer, status, metadata, cancel_at_period_end: false, cancel_at: null, cancellation_details: { reason: null }, discounts, created: Math.floor(Date.now() / 1000),
       items: { object: "list", data: [{ id: id("si"), object: "subscription_item", current_period_end: Math.floor(Date.now() / 1000) + 30 * 86_400, price }] },
     };
     this.subscriptions.set(subscription.id as string, subscription);
-    this.addInvoice(subscription, { amount: Number(price.unit_amount) });
+    const full = Number(price.unit_amount);
+    const percent = Number((discounts[0]?.source as { coupon: Json } | undefined)?.coupon.percent_off ?? 0);
+    const amount = full - Math.round((full * percent) / 100);
+    this.addInvoice(subscription, { amount, subtotal: full, ...(amount === 0 ? { payments: { object: "list", data: [] }, payment_intent: null } : {}) });
     return subscription;
   }
 
@@ -113,6 +147,31 @@ export class FakeStripe {
       this.customers.set(customer.id, customer);
       return customer;
     }
+    if (method === "POST" && path === "coupons") {
+      const coupon = { object: "coupon", ...body, percent_off: Number(body.percent_off), duration_in_months: body.duration_in_months ? Number(body.duration_in_months) : null };
+      this.coupons.set(String(body.id), coupon);
+      return coupon;
+    }
+    if (method === "POST" && path === "promotion_codes") {
+      const coupon = this.coupons.get(String((body.promotion as Json).coupon))!;
+      return this.addPromotionCode(String(body.code), 0, null, {
+        metadata: body.metadata ?? {}, promotion: { type: "coupon", coupon }, max_redemptions: body.max_redemptions ? Number(body.max_redemptions) : null, expires_at: body.expires_at ? Number(body.expires_at) : null,
+      });
+    }
+    if (method === "GET" && path === "promotion_codes") {
+      const code = url.searchParams.get("code");
+      const found = this.promotionCodes.filter((item) => (!code || String(item.code).toLowerCase() === code.toLowerCase()) && (!url.searchParams.has("active") || item.active));
+      return list(found.slice(0, Number(url.searchParams.get("limit") ?? 10)));
+    }
+    const [, promotionId] = path.match(/^promotion_codes\/(\w+)$/) ?? [];
+    if (method === "POST" && promotionId) {
+      const promotion = this.promotionCodes.find((item) => item.id === promotionId);
+      return promotion ? Object.assign(promotion, { active: body.active === "true" }) : null;
+    }
+    if (method === "POST" && path === "subscriptions") {
+      const price = this.prices.find((item) => item.id === (body.items as Record<string, Json>)["0"]!.price);
+      return this.addSubscription(String(body.customer), body.metadata as Json, "active", price, this.redeem((body.discounts as Record<string, Json> | undefined)?.["0"]?.promotion_code));
+    }
     if (method === "POST" && path === "checkout/sessions") {
       const session: Json = { id: id("cs"), object: "checkout.session", created: Math.floor(Date.now() / 1000), status: "open", payment_status: "paid", ...body, subscription: null };
       session.url = `http://localhost:${this.options.port}/pay/${session.id as string}`;
@@ -129,7 +188,7 @@ export class FakeStripe {
       return session?.status === "open" ? Object.assign(session, { status: "expired" }) : null;
     }
     if (method === "GET" && path === "subscriptions") {
-      return list([...this.subscriptions.values()].filter((subscription) => subscription.customer === url.searchParams.get("customer") && subscription.status !== "canceled"));
+      return list([...this.subscriptions.values()].filter((subscription) => subscription.customer === url.searchParams.get("customer") && (url.searchParams.get("status") === "all" || subscription.status !== "canceled")));
     }
     if (method === "POST" && path === "billing_portal/sessions") return { id: id("bps"), object: "billing_portal.session", url: `http://localhost:${this.options.port}/pay/portal` };
     if (method === "GET" && path === "invoices") {
@@ -164,6 +223,11 @@ export class FakeStripe {
     if (subscription) {
       if (method === "DELETE") Object.assign(subscription, { status: "canceled", cancellation_details: { reason: "cancellation_requested" } });
       if (method === "POST" && body.cancel_at_period_end !== undefined) subscription.cancel_at_period_end = body.cancel_at_period_end === "true";
+      if (method === "POST" && body.cancel_at !== undefined) subscription.cancel_at = Number(body.cancel_at);
+      if (method === "POST" && body.metadata) {
+        const merged = { ...(subscription.metadata as Json), ...(body.metadata as Json) };
+        subscription.metadata = Object.fromEntries(Object.entries(merged).filter(([, value]) => value !== ""));
+      }
       return subscription;
     }
     return null;
@@ -181,7 +245,7 @@ export class FakeStripe {
     }
     if (method === "POST") {
       const price = this.prices.find((item) => item.id === (session.line_items as Record<string, Json>)["0"]!.price);
-      const subscription = this.addSubscription(session.customer as string, (session.subscription_data as { metadata: Json }).metadata, "active", price);
+      const subscription = this.addSubscription(session.customer as string, (session.subscription_data as { metadata: Json }).metadata, "active", price, this.redeem((session.discounts as Record<string, Json> | undefined)?.["0"]?.promotion_code));
       Object.assign(session, { status: "complete", subscription: subscription.id });
       await this.send("checkout.session.completed", session);
       response.writeHead(303, { location: session.success_url as string });

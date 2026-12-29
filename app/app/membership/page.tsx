@@ -16,14 +16,14 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function MembershipPage({ searchParams }: { searchParams: Promise<Record<string, string | undefined>> }) {
-  const [actor, settings, { checkout }] = await Promise.all([requireActor(), getSettings(), searchParams]);
+  const [actor, settings, { checkout, code }] = await Promise.all([requireActor(), getSettings(), searchParams]);
   const db = getDb();
   const [t, format, rows] = await Promise.all([getTranslations("membership"), dateFormat(actor), membershipsOf(db, actor.userId)]);
   if (actor.roles.length === 0) {
     return (
       <>
         <PageHeader title={t("title")} />
-        <EmptyState title={t("none")} action={<ButtonLink href="/app/application">{t("apply")}</ButtonLink>}>{t("noneBody")}</EmptyState>
+        <EmptyState title={t("none")} action={<ButtonLink href="/app/application">{t("apply")}</ButtonLink>}>{t("noneBody")}{code ? ` ${t("noneCode", { code: code.slice(0, 40) })}` : null}</EmptyState>
       </>
     );
   }
@@ -34,7 +34,7 @@ export default async function MembershipPage({ searchParams }: { searchParams: P
     <>
       <PageHeader title={t("title")} />
       <div className="max-w-5xl space-y-6">
-        {actor.roles.map((role) => <MembershipCard key={role} actor={actor} role={role} settings={settings} membership={rows.find((row) => row.product === ROLE_PRODUCT[role])} returned={checkout} />)}
+        {actor.roles.map((role) => <MembershipCard key={role} actor={actor} role={role} settings={settings} membership={rows.find((row) => row.product === ROLE_PRODUCT[role])} returned={checkout} code={code} />)}
         {rows.length > 0 && !actor.isMinor ? (
           <Panel title={t("invoices")}>
             {invoices === null ? <p className="text-soft">{t("invoicesUnavailable")}</p> : invoices.length === 0 ? <p className="text-soft">{t("noInvoices")}</p> : (

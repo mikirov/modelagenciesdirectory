@@ -18,11 +18,14 @@ import { isUnder18 } from "./age";
 import { audit } from "./audit";
 import { acceptPolicies } from "./consents";
 import { needsStartRequest, PRODUCTS, ROLE_PRODUCT, type MembershipStatus, type Product } from "./constants";
-import { confirmContract } from "./contract-confirmation";
+import { confirmCheckout, confirmFreeStart } from "./contract-confirmation";
+import { findDiscountCode, isRefusedCode, usedBefore, type DiscountCode } from "./discount-codes";
 import { DomainError, invalidField } from "./errors";
+import { afterFreePass, claimFreePass, findFreePass } from "./free-passes";
 import { notify, type NotificationType } from "./notify";
 import { registerRefundsOf, registerSale } from "./sales";
 import type { Settings } from "./settings";
+import { discounted, priceOf, type SubscribedPrice } from "./subscribed-price";
 
 type Membership = typeof memberships.$inferSelect;
 type Synced = { membership: Membership; changed: boolean; share?: string; renewal?: "membership_cancelled" | "membership_resumed" };
@@ -67,7 +70,33 @@ async function runningSubscription(customer: string, product: Product): Promise<
   }
 }
 
-async function startCheckout(db: Database, actor: Actor, settings: Settings, product: Product, forUserId: string | null, startNow: boolean) {
+const FREE_START = { startedWithoutPayment: "yes" };
+const STOP_WHEN_FREE_ENDS = { stopWhenFreeEnds: "yes" };
+
+function checkoutNote(amount: number, discount: DiscountCode | null): string {
+  const full = formatPrice(amount);
+  if (!discount) return mailText("contract.checkout", { price: full });
+  const price = formatPrice(discounted(amount, discount.percent));
+  return discount.months === null ? mailText("contract.checkout", { price }) : mailText("contract.checkoutDiscount", { price, full, months: discount.months });
+}
+
+/** One field takes both kinds of code: an invitation is accepted, a discount is shown before it is used. */
+async function redeemCode(db: Database, actor: Actor, input: string, forUserId: string | null): Promise<string> {
+  const forWard = forUserId !== null && forUserId !== actor.userId;
+  if (!forWard && await findFreePass(db, input)) {
+    const { active } = await claimFreePass(db, actor, input);
+    return afterFreePass(db, actor.userId, active);
+  }
+  const discount = await findDiscountCode(input);
+  if (!discount) throw invalidField("code", "code_unknown");
+  const userId = await holderFor(db, actor, forUserId);
+  const [customer] = await db.select().from(stripeCustomers).where(eq(stripeCustomers.userId, userId)).limit(1);
+  if (customer && await usedBefore(customer.customerId, discount.id)) throw invalidField("code", "code_used");
+  const query = new URLSearchParams({ code: discount.code, ...(forWard ? { for: userId } : {}) });
+  return `${forWard ? "/app/guardian" : "/app/membership"}?${query}`;
+}
+
+async function startCheckout(db: Database, actor: Actor, settings: Settings, product: Product, forUserId: string | null, startNow: boolean, code: string | null) {
   if (actor.isMinor && !forUserId && !actor.guardianRelationshipId) throw new DomainError("guardian_required");
   const userId = await holderFor(db, actor, forUserId);
   const roles = await db.select({ role: userRoles.role }).from(userRoles).where(and(eq(userRoles.userId, userId), sql`${userRoles.revokedAt} is null`));
@@ -75,38 +104,57 @@ async function startCheckout(db: Database, actor: Actor, settings: Settings, pro
   if (!roles.some(({ role }) => (PRODUCTS as readonly string[]).includes(role) && ROLE_PRODUCT[role as keyof typeof ROLE_PRODUCT] === product)) throw new DomainError("not_approved");
   const [current] = await db.select().from(memberships).where(and(eq(memberships.userId, userId), eq(memberships.product, product))).limit(1);
   if (current && (current.status === "active" || current.status === "past_due")) throw new DomainError("already_active");
-  if (needsStartRequest(product) && !startNow) throw invalidField("startNow", "must_agree");
+  const discount = code ? await findDiscountCode(code) : null;
+  if (code && !discount) throw new DomainError("code_unknown");
+  const free = discount?.percent === 100;
+  if (needsStartRequest(product) && !startNow && !free) throw invalidField("startNow", "must_agree");
 
   const price = await checkedPrice(product, settings);
   const customer = await customerFor(db, userId, actor);
+  if (discount && await usedBefore(customer, discount.id)) throw new DomainError("code_used");
   const share = shareTokenOf(await currentRequest());
-  const metadata = { userId, product, ...(share ? { share } : {}) };
+  const metadata = { userId, product, ...(share ? { share } : {}), ...(discount ? { promotionCode: discount.id } : {}) };
+  const cardOnly = Boolean(settings["sales.shop_number"]);
   const back = `${siteUrl()}${userId === actor.userId ? "/app/membership" : "/app/guardian"}`;
   const success = userId === actor.userId ? `${siteUrl()}/app/agencies?checkout=done` : `${back}?checkout=done`;
   const opened = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`checkout ${userId} ${product}`}))`);
     await closeOpenCheckouts(tx, userId, product);
     const running = await runningSubscription(customer, product);
-    if (running) return { synced: await syncSubscription(tx, running) };
+    if (running) return { url: null, synced: await syncSubscription(tx, running) };
+    if (discount && free) {
+      const subscription = await getStripe().subscriptions.create({
+        customer, items: [{ price: price.id }], discounts: [{ promotion_code: discount.id }],
+        metadata: { ...metadata, ...FREE_START, payerId: actor.userId, ...(discount.months === null ? {} : STOP_WHEN_FREE_ENDS) },
+        ...(cardOnly ? { payment_settings: { payment_method_types: ["card" as const] } } : {}),
+      });
+      const started = await syncSubscription(tx, subscription.id);
+      const accepted = await acceptPolicies(tx, actor.userId);
+      await audit(tx, { actorId: actor.userId, action: "billing.free_started", entityType: "user", entityId: userId, details: { product, promotionCode: discount.id, termsVersion: accepted.terms } });
+      return { url: success, synced: started };
+    }
     const session = await getStripe().checkout.sessions.create({
       // MAD. is the merchant of record. Accounts that default to Stripe Managed Payments reject products without a tax code.
       managed_payments: { enabled: false },
       mode: "subscription", customer, client_reference_id: userId, line_items: [{ price: price.id, quantity: 1 }], subscription_data: { metadata },
       metadata: { ...metadata, payerId: actor.userId, startNow: startNow ? "yes" : "no" },
-      custom_text: { submit: { message: mailText("contract.checkout", { price: formatPrice(price.unit_amount ?? 0) }) } },
+      custom_text: { submit: { message: checkoutNote(price.unit_amount ?? 0, discount) } },
+      ...(discount ? { discounts: [{ promotion_code: discount.id }] } : {}),
       // Ordinance Н-18, Article 3(17): a sale document replaces the fiscal receipt only for card payments.
-      ...(settings["sales.shop_number"] ? { allowed_payment_method_types: ["card" as const] } : {}),
+      ...(cardOnly ? { allowed_payment_method_types: ["card" as const] } : {}),
       success_url: success, cancel_url: `${back}?checkout=cancelled`,
       ...(settings["billing.automatic_tax"] ? { automatic_tax: { enabled: true }, customer_update: { address: "auto" as const } } : {}),
     });
     if (!session.url) throw new DomainError("billing_unavailable");
     await tx.insert(memberships).values({ userId, product }).onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: { status: "pending", updatedAt: new Date() } });
     const accepted = await acceptPolicies(tx, actor.userId);
-    await audit(tx, { actorId: actor.userId, action: "billing.checkout_started", entityType: "user", entityId: userId, details: { product, startNow, termsVersion: accepted.terms } });
-    return { url: session.url };
+    await audit(tx, { actorId: actor.userId, action: "billing.checkout_started", entityType: "user", entityId: userId, details: { product, startNow, termsVersion: accepted.terms, ...(discount ? { promotionCode: discount.id } : {}) } });
+    return { url: session.url, synced: null };
+  }).catch((error: unknown) => {
+    throw discount && isRefusedCode(error) ? new DomainError("code_unknown") : error;
   });
+  await tellMember(db, opened.synced);
   if (opened.url) return { url: opened.url };
-  await tellMember(db, opened.synced ?? null);
   throw new DomainError("already_active");
 }
 
@@ -129,6 +177,24 @@ const NOTICES: Partial<Record<MembershipStatus, NotificationType>> = {
   active: "membership_active", past_due: "membership_past_due", cancelled: "membership_ended", expired: "membership_ended", refunded: "membership_ended",
 };
 
+const DISCOUNT = ["discounts.source.coupon"];
+
+/** A free period without a card ends the subscription instead of sending an unpaid invoice. Set once, so the member can still undo it. */
+async function readSubscription(id: string): Promise<Stripe.Subscription> {
+  const { subscriptions } = getStripe();
+  const subscription = await subscriptions.retrieve(id, { expand: DISCOUNT });
+  const end = discountOf(subscription)?.end;
+  if (!subscription.metadata.stopWhenFreeEnds || !end || subscription.status === "canceled") return subscription;
+  return subscriptions.update(id, { cancel_at: end, metadata: { stopWhenFreeEnds: "" }, expand: DISCOUNT });
+}
+
+function discountOf(subscription: Stripe.Subscription): { percent: number; end: number | null } | null {
+  const discount = subscription.discounts?.[0];
+  if (!discount || typeof discount === "string") return null;
+  const { coupon } = discount.source;
+  return coupon && typeof coupon !== "string" && coupon.percent_off ? { percent: coupon.percent_off, end: discount.end } : null;
+}
+
 /**
  * Re-reads the subscription from Stripe and stores what it says now. Because the
  * event's own contents are never used, late or out-of-order events cannot set
@@ -136,7 +202,7 @@ const NOTICES: Partial<Record<MembershipStatus, NotificationType>> = {
  */
 export async function syncSubscription(tx: Transaction, subscriptionId: string, options: { refunded?: boolean } = {}): Promise<Synced | null> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${subscriptionId}))`);
-  const subscription = await getStripe().subscriptions.retrieve(subscriptionId);
+  const subscription = await readSubscription(subscriptionId);
   const { userId, product } = subscription.metadata;
   if (!userId || !isProduct(product)) return null; // Not one of ours.
   const customerId = typeof subscription.customer === "string" ? subscription.customer : subscription.customer.id;
@@ -179,7 +245,9 @@ export async function syncSubscription(tx: Transaction, subscriptionId: string, 
   };
   const [membership] = await tx.insert(memberships).values({ userId, product, ...values })
     .onConflictDoUpdate({ target: [memberships.userId, memberships.product], set: values }).returning();
+  const discount = discountOf(subscription);
   const record = {
+    promotionCodeId: subscription.metadata.promotionCode ?? null, discountPercent: discount?.percent ?? null, discountEndsAt: discount?.end ? new Date(discount.end * 1000) : null,
     stripeStatus: subscription.status, priceId: item?.price.id ?? "", unitAmount: item?.price.unit_amount ?? 0, currency: (item?.price.currency ?? "eur").toUpperCase(), currentPeriodEnd: periodEnd, updatedAt: new Date(),
   };
   await tx.insert(subscriptionRecords).values({ membershipId: membership!.id, stripeSubscriptionId: subscriptionId, ...record }).onConflictDoUpdate({ target: subscriptionRecords.stripeSubscriptionId, set: record });
@@ -268,7 +336,8 @@ export async function handleWebhook(db: Database, body: string, signature: strin
   });
   await tellMember(db, result.synced);
   // Also on a repeated event: Stripe delivers it again when the email could not be sent.
-  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") await confirmContract(db, event.data.object);
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") await confirmCheckout(db, event.data.object);
+  if (event.type === "customer.subscription.created" && event.data.object.metadata.startedWithoutPayment) await confirmFreeStart(db, event.data.object);
   if (event.type === "invoice.paid" && event.data.object.id) await registerSale(db, event.data.object.id);
   if (event.type === "charge.refunded") await registerRefundsOf(db, event.data.object.id);
   return result.outcome;
@@ -291,11 +360,11 @@ export async function reconcileOverdue(db: Database): Promise<number> {
 
 export const membershipsOf = (db: Db, userId: string) => db.select().from(memberships).where(eq(memberships.userId, userId));
 
-export async function subscribedAmount(db: Db, membershipId: string): Promise<number | null> {
-  const [record] = await db.select({ amount: subscriptionRecords.unitAmount }).from(subscriptionRecords)
+export async function subscribedPrice(db: Db, membershipId: string): Promise<SubscribedPrice | null> {
+  const [record] = await db.select().from(subscriptionRecords)
     .where(and(eq(subscriptionRecords.membershipId, membershipId), sql`${subscriptionRecords.stripeStatus} in ('active', 'trialing', 'past_due', 'unpaid', 'paused')`))
     .orderBy(desc(subscriptionRecords.createdAt)).limit(1);
-  return record?.amount || null;
+  return record?.unitAmount ? priceOf(record) : null;
 }
 
 export async function invoicesOf(db: Db, userId: string): Promise<Array<{ id: string; date: Date; amount: number; currency: string; status: string; url: string | null }> | null> {
@@ -332,8 +401,13 @@ async function latestSubscription(db: Db, membershipId: string): Promise<string>
 export const billingOperations = [
   op({
     method: "POST", path: "/billing/checkout", tag: "Membership", summary: "Open hosted checkout for your approved account type", auth: "user", output: dto.redirectDto,
-    input: z.object({ product: f.choice(PRODUCTS), forUserId: z.string().max(100).optional().transform((v) => v ?? null), startNow: z.boolean().default(false) }), limit: { max: 10, windowSeconds: 600 },
-    handler: ({ db, actor, settings, input }) => startCheckout(db, actor, settings, input.product, input.forUserId, input.startNow),
+    input: z.object({ product: f.choice(PRODUCTS), forUserId: z.string().max(100).optional().transform((v) => v ?? null), startNow: z.boolean().default(false), code: f.optionalText(300) }), limit: { max: 10, windowSeconds: 600 },
+    handler: ({ db, actor, settings, input }) => startCheckout(db, actor, settings, input.product, input.forUserId, input.startNow, input.code),
+  }),
+  op({
+    method: "POST", path: "/billing/code", tag: "Membership", summary: "Check a discount code, or accept a free membership with an invitation code", auth: "user", output: dto.redirectDto,
+    input: z.object({ code: f.text(300), forUserId: z.string().max(100).optional().transform((v) => v ?? null) }), limit: { max: 10, windowSeconds: 600 },
+    handler: async ({ db, actor, input }) => ({ url: `${siteUrl()}${await redeemCode(db, actor, input.code, input.forUserId)}` }),
   }),
   op({
     method: "POST", path: "/billing/portal", tag: "Membership", summary: "Open the billing portal to cancel, change card or see receipts", auth: "user", output: dto.redirectDto,
@@ -369,10 +443,10 @@ export const billingOperations = [
       const id = await latestSubscription(db, params.id!);
       const invoice = (await stripe.invoices.list({ subscription: id, status: "paid", limit: 1, expand: ["data.payments"] })).data[0];
       const payment = invoice?.payments?.data.find((item) => item.status === "paid")?.payment.payment_intent;
-      if (!invoice || !payment) throw new DomainError("no_subscription");
+      if (!invoice || (invoice.total > 0 && !payment)) throw new DomainError("no_subscription");
       // Recorded first: if the refund then fails, the attempt is still visible.
       await audit(db, { actorId: actor.userId, asStaff: true, action: "membership.refund_requested", entityType: "membership", entityId: params.id!, reason: input.reason });
-      await stripe.refunds.create({ payment_intent: typeof payment === "string" ? payment : payment.id, reason: "requested_by_customer" }, { idempotencyKey: `refund-${invoice.id}` });
+      if (payment) await stripe.refunds.create({ payment_intent: typeof payment === "string" ? payment : payment.id, reason: "requested_by_customer" }, { idempotencyKey: `refund-${invoice.id}` });
       const current = await stripe.subscriptions.retrieve(id);
       if (current.status !== "canceled") await stripe.subscriptions.cancel(id);
       await tellMember(db, await db.transaction((tx) => syncSubscription(tx, id, { refunded: true })));

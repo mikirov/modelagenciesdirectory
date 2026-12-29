@@ -120,6 +120,13 @@
       "when": 1798529765517,
       "tag": "0016_sale_documents",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798534997565,
+      "tag": "0017_discount_codes",
+      "breakpoints": true
     }
   ]
 }

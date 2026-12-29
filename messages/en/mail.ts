@@ -42,6 +42,9 @@ const mail = {
     subject: "Confirmation of your MAD. membership",
     intro: "This confirms your agreement for: {membership}, concluded on {date}. Please keep this message.",
     price: "Price: {price} every month, including VAT where it applies. The membership renews every month on the same day, at the same price, until you cancel.",
+    priceDiscount: "Price: {price} every month until {date}, then {full} every month, including VAT where it applies. The membership renews every month on the same day until you cancel.",
+    priceFree: "Price: free, with no end date. Nothing is charged.",
+    priceFreeUntil: "Price: free until {date}. The membership then stops by itself, and nothing is charged.",
     cancel: "Cancelling: you can cancel at any time, without a reason or a fee. Open {url} and choose Manage or cancel. You keep access until the end of the month you paid for.",
     startNow: "You asked us to start the membership immediately. If you withdraw within 14 days, you pay for the days you have used.",
     withdrawal: "Right of withdrawal: if you subscribed as a consumer, you can withdraw within 14 days of the date above, without giving a reason. Use {url}, which works without signing in, or send us the form below or any other clear statement.",
@@ -51,6 +54,7 @@ const mail = {
     terms: "Terms of use: {terms}\nSubscription terms: {subscriptions}",
     action: "Open your membership",
     checkout: "You will pay {price} every month, including VAT where it applies, until you cancel.",
+    checkoutDiscount: "You will pay {price} every month for {months, plural, one {# month} other {# months}}, then {full} every month, including VAT where it applies, until you cancel.",
   },
   applicationReceived: {
     subject: "We received your application",

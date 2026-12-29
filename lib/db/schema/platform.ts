@@ -1,4 +1,4 @@
-import { bigint, boolean, date, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
+import { bigint, boolean, date, doublePrecision, index, integer, jsonb, pgTable, text, timestamp, unique, uuid, type AnyPgColumn } from "drizzle-orm/pg-core";
 import * as e from "./enums";
 import { users, applications, guardianRelationships } from "./accounts";
 import { freePasses } from "./free-passes";
@@ -94,9 +94,15 @@ export const subscriptionRecords = pgTable("subscription_records", {
   unitAmount: integer("unit_amount").notNull(),
   currency: text("currency").notNull(),
   currentPeriodEnd: at("current_period_end"),
+  /** The Stripe promotion code the subscription started with. Kept after the discount has ended. */
+  promotionCodeId: text("promotion_code_id"),
+  /** Taken off unitAmount at the moment. Empty when the full price is paid. */
+  discountPercent: doublePrecision("discount_percent"),
+  /** Empty while there is a discount means it has no end. */
+  discountEndsAt: at("discount_ends_at"),
   createdAt: createdAt(),
   updatedAt: at("updated_at").notNull().defaultNow(),
-}, (t) => [index("subscription_records_membership_idx").on(t.membershipId)]);
+}, (t) => [index("subscription_records_membership_idx").on(t.membershipId), index("subscription_records_promotion_code_idx").on(t.promotionCodeId)]);
 
 /**
  * Online withdrawals (EU consumer law, Article 11a of Directive 2011/83/EU).

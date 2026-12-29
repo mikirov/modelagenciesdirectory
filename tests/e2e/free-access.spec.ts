@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { grantRole, grantStaff } from "./fixtures";
+import { grantRole, grantStaff, sql } from "./fixtures";
 import { newEmail, newVisitor, register, turnOnTwoFactor } from "./helpers";
 
 async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Page> {
@@ -12,21 +12,18 @@ async function staffPage(browser: Parameters<typeof newVisitor>[0]): Promise<Pag
   return page;
 }
 
-async function createInvitation(admin: Page, recipient: string): Promise<string> {
-  await admin.goto("/admin/free-access");
-  await admin.getByLabel("Who is it for?").fill(recipient);
-  await admin.getByRole("button", { name: "Create link" }).click();
-  await expect(admin.getByText("The link is ready.")).toBeVisible();
-  const row = admin.getByRole("row").filter({ hasText: recipient });
-  await expect(row.getByText("Not used yet")).toBeVisible();
-  const code = (await row.getByText(/^MAD-/).textContent())!;
+/** Links like this one were sent before discount codes replaced them, and have to keep working. */
+async function sentInvitation(recipient: string): Promise<string> {
+  const characters = randomUUID().replaceAll("-", "").slice(0, 12).toUpperCase();
+  const code = `MAD-${characters.match(/.{4}/g)!.join("-")}`;
+  await sql`insert into free_passes (code, recipient, months, expires_at, created_by) select ${code}, ${recipient}, 12, now() + interval '90 days', user_id from staff_roles limit 1`;
   return `/invited/${code}`;
 }
 
 test("an invited person completes the registration without a payment step", async ({ browser }) => {
   const admin = await staffPage(browser);
   const recipient = `Anna ${randomUUID().slice(0, 6)}`;
-  const link = await createInvitation(admin, recipient);
+  const link = await sentInvitation(recipient);
 
   const page = await (await newVisitor(browser)).newPage();
   await page.goto(link);
@@ -67,7 +64,7 @@ test("an invited person completes the registration without a payment step", asyn
   await expect(page.getByRole("button", { name: "Manage or cancel" })).toHaveCount(0);
   await page.goto("/app");
 
-  await admin.goto("/admin/free-access");
+  await admin.goto("/admin/discount-codes");
   await expect(admin.getByRole("row").filter({ hasText: recipient }).getByText("In use")).toBeVisible();
 
   const stranger = await (await newVisitor(browser)).newPage();
@@ -76,18 +73,15 @@ test("an invited person completes the registration without a payment step", asyn
 });
 
 test("an approved member can type the code instead of paying", async ({ browser }) => {
-  const admin = await staffPage(browser);
-  const link = await createInvitation(admin, `Code ${randomUUID().slice(0, 6)}`);
+  await staffPage(browser);
+  const link = await sentInvitation(`Code ${randomUUID().slice(0, 6)}`);
   const page = await (await newVisitor(browser)).newPage();
   const email = newEmail("typed");
   await register(page, email);
   await grantRole(email, "photographer", { paid: false });
   await page.goto("/app/membership");
-  await page.getByText("Have an invitation code?").click();
-  await page.getByLabel("Invitation code").fill("MAD-0000-0000-0000");
-  await page.getByRole("button", { name: "Use code" }).click();
-  await expect(page.getByText("This invitation code does not work.")).toBeVisible();
-  await page.getByLabel("Invitation code").fill(link.split("/").at(-1)!.toLowerCase());
+  await page.getByText("Have a code?").click();
+  await page.getByLabel("Code", { exact: true }).fill(link.split("/").at(-1)!.toLowerCase());
   await page.getByRole("button", { name: "Use code" }).click();
   await expect(page.getByText(/Your membership is free until/)).toBeVisible();
 });

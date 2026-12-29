@@ -258,7 +258,7 @@ describe("consumer information", () => {
   });
 
   test("the confirmation has everything the buyer has to keep", () => {
-    const contract = { product: "represented_model", amount: 599, concludedAt: new Date("2026-12-27T10:00:00Z"), startNow: true, forWard: false } as const;
+    const contract = { product: "represented_model", price: { full: 599, now: 599, discountEndsAt: null }, stops: false, concludedAt: new Date("2026-12-27T10:00:00Z"), startNow: true, forWard: false } as const;
     const { body } = contractMail(contract);
     for (const part of ["Represented model membership", "2026-12-27", "€5.99 every month", "VAT", "Manage or cancel", "within 14 days", "/withdraw", "hereby give notice", entity.legalName, entity.uic, entityAddress, entity.phone, "start the membership immediately", "conforms to the agreement"]) expect(body).toContain(part);
     expect(contractMail({ ...contract, startNow: false }).body).not.toContain("start the membership immediately");

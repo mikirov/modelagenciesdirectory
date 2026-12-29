@@ -12,6 +12,7 @@ import { storeBillingOperations } from "@/lib/domain/store-billing";
 import { brandOperations } from "@/lib/domain/brands";
 import { caseOperations } from "@/lib/domain/cases";
 import { fileOperations } from "@/lib/domain/files";
+import { discountCodeOperations } from "@/lib/domain/discount-codes";
 import { freePassOperations } from "@/lib/domain/free-passes";
 import { guardianOperations } from "@/lib/domain/guardians";
 import { insightOperations } from "@/lib/domain/insights";
@@ -33,5 +34,5 @@ import { withdrawalOperations } from "@/lib/domain/withdrawals";
 import { compile } from "./dispatch";
 
 /** Not annotated on purpose: lib/api/types.ts reads the exact type of each one. */
-export const operations = [...agencyOperations, ...memberReadOperations, ...profileClaimOperations, ...applicationOperations, ...agencyInviteOperations, ...modelOperations, ...photographerOperations, ...brandOperations, ...publicListingOperations, ...guardianOperations, ...relationshipOperations, ...contractOperations, ...reviewOperations, ...caseOperations, ...reportOperations, ...insightOperations, ...billingOperations, ...freePassOperations, ...withdrawalOperations, ...fileOperations, ...accountOperations, ...privacyOperations, ...supportOperations, ...peopleOperations, ...settingOperations, ...policyOperations, ...searchOperations, ...ownReadOperations, ...blockOperations, ...deviceOperations, ...storeBillingOperations];
+export const operations = [...agencyOperations, ...memberReadOperations, ...profileClaimOperations, ...applicationOperations, ...agencyInviteOperations, ...modelOperations, ...photographerOperations, ...brandOperations, ...publicListingOperations, ...guardianOperations, ...relationshipOperations, ...contractOperations, ...reviewOperations, ...caseOperations, ...reportOperations, ...insightOperations, ...billingOperations, ...discountCodeOperations, ...freePassOperations, ...withdrawalOperations, ...fileOperations, ...accountOperations, ...privacyOperations, ...supportOperations, ...peopleOperations, ...settingOperations, ...policyOperations, ...searchOperations, ...ownReadOperations, ...blockOperations, ...deviceOperations, ...storeBillingOperations];
 export const routes = compile(operations);

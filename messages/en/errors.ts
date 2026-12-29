@@ -46,6 +46,10 @@ const errors = {
   answers_incomplete: "Answer every yes or no question.",
   country_closed: "Applications from this country are not open yet.",
 
+  bad_percent: "Enter 100 for free, or a whole number from 1 to 90.",
+  bad_code: "Use 3 to 40 letters, numbers and hyphens, without spaces.",
+  code_taken: "There is already an active code with this name. Choose another one.",
+  date_in_past: "Choose today or a later day.",
   bad_number: "Enter a whole number within the range shown.",
   subject_not_neutral: "This subject would show on a lock screen what the message is about. Keep it general, without words such as review, payment or guardian.",
 
@@ -111,6 +115,8 @@ const errors = {
   price_mismatch: "Checkout is paused because the price at our payment provider is not a monthly price in euros with VAT included.",
   billing_unavailable: "Payments are not available right now. Try again later.",
   already_active: "This membership is already active.",
+  code_unknown: "This code does not work. It may be used up, expired or mistyped.",
+  code_used: "You have already used this code.",
   pass_unknown: "This invitation code does not work. Check it, or ask us for a new one.",
   pass_waiting: "You have already accepted a free membership. It starts when your application is approved.",
   no_subscription: "There is no subscription to manage.",

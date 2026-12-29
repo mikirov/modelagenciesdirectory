@@ -24,7 +24,9 @@ Open `/admin`. It needs a staff role and two-factor sign-in. The first time, you
 
 **Applications.** Check identity and professional proof against the answers. Use *Ask for information* before rejecting something that can be fixed. Approval does not charge anybody; the member pays afterwards.
 
-**Free access.** Under *Free access*, a billing administrator creates a link that lets one person register without paying. The link has to be accepted within 90 days. The application is reviewed as usual, and the membership starts by itself on approval, for the chosen number of months. Nothing is charged when it ends. *Withdraw* stops a link that is not in use yet, and *End free access* closes a running membership.
+**Discount codes.** Under *Discount codes*, a billing administrator creates codes that make a membership free or cheaper. *A different code for each person* makes up to 50 codes at once, and each works for one person. *One code that several people share* can have a name of its own, a limit and a last day. Send the link, or just the code: after approval the member uses it on the Membership page. A completely free code asks for no card, and the membership stops by itself when the free time is over. With any other discount the member pays by card, and the full price follows. *Switch off* stops new uses; whoever already used the code keeps the discount. To end a free membership early, use *Refund and end* under *Billing*. Codes are kept in Stripe, separately for the sandbox and the live account. A free month has no payment, so it has no sale document.
+
+**Earlier free invitations.** Links made before discount codes keep working. They are listed on the same page, where *Withdraw* and *End free access* still apply.
 
 **Guardian checks.** For applicants under 18. Confirm that the guardian is an adult, is who they say, and may act for the young person. Nothing continues without this check. Registration for under 18s is closed until it is opened under Settings, which asks for confirmation of a legal review.
 

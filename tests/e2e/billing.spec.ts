@@ -108,3 +108,68 @@ test("a card payment gives the member a sale document that billing staff can ope
     await sql`delete from platform_settings where key = 'sales.shop_number'`;
   }
 });
+
+test("staff create one-time free codes, and an approved member uses one without a card", async ({ browser }) => {
+  const staff = await (await newVisitor(browser)).newPage();
+  const staffEmail = newEmail("codes-staff");
+  await register(staff, staffEmail);
+  await grantStaff(staffEmail, "billing_admin");
+  await turnOnTwoFactor(staff);
+  await staff.goto("/admin/discount-codes");
+  await staff.getByLabel("Number of codes").fill("3");
+  await staff.getByLabel("Note").fill("Browser test");
+  await staff.getByRole("button", { name: "Create codes" }).click();
+  await expect(staff.getByText("The codes are ready.")).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Copy 3 unused codes" })).toBeVisible();
+  const code = String(stripe.promotionCodes[0]!.code);
+
+  const visitor = await (await newVisitor(browser)).newPage();
+  await visitor.goto(`/invited/${code}`);
+  await expect(visitor.getByRole("heading", { level: 1 })).toHaveText("Your membership is free for 3 months");
+  const email = newEmail("coded");
+  await register(visitor, email, "Synthetic Claimer", `/invited/${code}`);
+  await sql`insert into user_roles (user_id, role, granted_by) select id, 'represented_model', 'browser test' from users where email = ${email}`;
+  await visitor.reload();
+  await visitor.getByRole("link", { name: "Use my code" }).click();
+  await expect(visitor.getByText("Free for 3 months")).toBeVisible();
+  await visitor.getByRole("button", { name: "Start free membership" }).click();
+  await expect(visitor).toHaveURL(/\/app\/agencies/);
+  await visitor.goto("/app/membership");
+  await expect(visitor.getByText(/Your membership is free until .* Then it stops by itself/)).toBeVisible();
+
+  await staff.reload();
+  const row = staff.getByRole("row").filter({ hasText: code });
+  await expect(row.getByText(email)).toBeVisible();
+  await expect(staff.getByRole("button", { name: "Copy 2 unused codes" })).toBeVisible();
+
+  const late = await (await newVisitor(browser)).newPage();
+  const lateEmail = newEmail("late");
+  await register(late, lateEmail);
+  await sql`insert into user_roles (user_id, role, granted_by) select id, 'represented_model', 'browser test' from users where email = ${lateEmail}`;
+  await late.goto("/app/membership");
+  await late.getByText("Have a code?").click();
+  await late.getByLabel("Code", { exact: true }).fill(code);
+  await late.getByRole("button", { name: "Use code" }).click();
+  await expect(late.getByText("This code does not work.").first()).toBeVisible();
+});
+
+test("a discount code shows both prices before the payment page", async ({ browser }) => {
+  stripe.addPromotionCode("HALF3", 50, 3);
+  const page = await (await newVisitor(browser)).newPage();
+  const email = newEmail("discounted");
+  await register(page, email);
+  await sql`insert into user_roles (user_id, role, granted_by) select id, 'represented_model', 'browser test' from users where email = ${email}`;
+  await page.goto("/app/membership");
+  await page.getByText("Have a code?").click();
+  await page.getByLabel("Code", { exact: true }).fill("half3");
+  await page.getByRole("button", { name: "Use code" }).click();
+  await expect(page.getByText("Code HALF3 is applied")).toBeVisible();
+  await expect(page.getByText("for 3 months, then €12.00 a month")).toBeVisible();
+  await page.getByLabel(/Start my membership now/).check();
+  await page.getByRole("button", { name: "Continue to payment" }).click();
+  await page.getByRole("button", { name: "Pay" }).click();
+  await expect(page).toHaveURL(/\/app\/agencies/);
+  await page.goto("/app/membership");
+  await expect(page.getByText("€6.00 a month")).toBeVisible();
+  await expect(page.getByText(/until .*, then €12\.00 a month/)).toBeVisible();
+});

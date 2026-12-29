@@ -370,13 +370,25 @@ Prices are shown in euros and include VAT where it applies. The price you see is
 
 ## How the agreement is made
 
-You choose the membership, check the summary on the payment page and confirm with your payment method. The agreement starts when Stripe confirms the payment. Access opens only after Stripe sends us a signed message confirming the successful payment; returning to our site does not open it by itself. We send a confirmation email, and you can find every receipt under Membership.
+You choose the membership, check the summary on the payment page and confirm with your payment method. The agreement starts when Stripe confirms the payment. Access opens only after Stripe sends us a signed message confirming the successful payment; returning to our site does not open it by itself. If a discount code makes the membership free, there is no payment page: the agreement starts when you choose Start free membership, and access opens at once. We send a confirmation email, and you can find every receipt under Membership.
 
 Stripe processes the payment. We never see your full card number.
 
 ## Renewal
 
-The membership renews every month on the same day, at the same price, until you cancel. Your Membership page shows the date of the next payment.
+The membership renews every month on the same day, at the same price, until you cancel. If you used a discount code, the price can change once, when the discount ends, as described under Discount codes. Your Membership page shows the date of the next payment.
+
+## Discount codes
+
+A discount code makes a membership free or cheaper, for a number of months or with no end date. Before you confirm, we show you the price with the code, how long it applies and the price after that. The confirmation email repeats them.
+
+- Free for a number of months: you do not need a card. When the free time is over, the membership stops by itself and nothing is charged, unless you have chosen under Membership to keep it at the full price.
+- Cheaper for a number of months: you pay the lower price for those months. After that, the membership renews every month at the full price we showed you before you confirmed, until you cancel.
+- Free or cheaper with no end date: the free or lower price applies until the membership ends.
+
+You can use a code when you start a membership, but not for one that is already running. Each person can use the same code only once. A code can have a last day or a limited number of uses, and we can stop a code that has not been used yet. A discount that has started continues for the time we showed you. If you end the membership earlier, the rest of the discount is lost.
+
+The rules on cancelling, withdrawal and refunds in these terms also apply to a membership with a discount code.
 
 ## Cancelling
 

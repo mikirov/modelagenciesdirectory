@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { notFound } from "next/navigation";
+import { AgencySourceLink, ApproveAgencyButton } from "@/components/admin/agency-approval";
 import { imageField, ProfileArchiveButton, reasonField } from "@/components/admin/profile";
 import { OpForm } from "@/components/form/op-form";
 import { Details, Notice, PageHeader, Panel } from "@/components/ui/primitives";
 import { requireStaff } from "@/lib/auth/staff";
 import { getDb } from "@/lib/db";
 import { adminAgencyDetail } from "@/lib/domain/admin-profiles";
+import { agencySources, isAwaitingApproval } from "@/lib/domain/agency-imports";
 import { MARKETS, type JobCategory } from "@/lib/domain/constants";
 import { countryName, countryOptions } from "@/lib/domain/countries";
 import { canStaff } from "@/lib/permissions/check";
@@ -21,6 +23,9 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
   if (!isNew && !agency) notFound();
   const [t, labels, common] = await Promise.all([getTranslations("admin"), getTranslations("labels"), getTranslations("admin.common")]);
   const archived = Boolean(agency?.archived);
+  const [source, waiting] = agency
+    ? await Promise.all([agencySources(getDb(), [id]).then((sources) => sources.get(id)), isAwaitingApproval(getDb(), id)])
+    : [undefined, false];
   return (
     <>
       <PageHeader
@@ -30,6 +35,7 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
         actions={agency ? <ProfileArchiveButton apiPath={`/api/v1/admin/agencies/${id}`} archived={archived} /> : null}
       />
       {archived ? <div className="mb-6"><Notice tone="caution" title={t("profiles.archivedTitle")}>{t("profiles.archivedBody")}</Notice></div> : null}
+      {agency && waiting ? <div className="mb-6"><Notice title={t("agencies.waitingOne")}><p className="mb-4">{t("agencies.waitingOneBody")}</p><ApproveAgencyButton id={id} name={agency.name} /></Notice></div> : null}
       <div className="grid items-start gap-6 xl:grid-cols-[1.5fr_1fr]">
         <Panel>
           {agency && archived ? (
@@ -81,6 +87,7 @@ export default async function AdminAgencyPage({ params }: { params: Promise<{ id
         </Panel>
         {agency ? (
           <div className="space-y-6">
+            {source ? <Panel title={t("agencies.source")}><AgencySourceLink source={source} /></Panel> : null}
             <Panel title={t("agencies.representatives")}>
               {agency.people.length === 0 ? <p className="text-soft">{t("agencies.noRepresentatives")}</p> : <ul className="space-y-3">{agency.people.map((person) => <li key={person.userId}><p className="font-medium">{canStaff(actor, "users") ? <Link className="link" href={`/admin/users/${person.userId}`}>{person.name}</Link> : person.name}</p><p className="break-all text-sm text-soft">{[person.position, person.email].filter(Boolean).join(", ")}</p></li>)}</ul>}
             </Panel>

@@ -11,6 +11,7 @@ import {
 import { authorize, type Actor } from "@/lib/permissions/check";
 import { NOTHING_HIDDEN, type Hidden } from "./blocks";
 import { adminAgencyOperations } from "./admin-profiles";
+import { agencyImportOperations, awaitingApproval } from "./agency-imports";
 import { audit } from "./audit";
 import { COUNTED_REVIEW_STATUSES, MARKETS } from "./constants";
 import { DomainError, invalidField } from "./errors";
@@ -133,6 +134,7 @@ export const staffAgencyFilterSchema = z.object({
   state: z.enum(LISTING_STATES).optional(),
   archived: z.enum(["all", "active", "archived"]).default("all"),
   claimable: z.enum(["true", "false"]).optional(),
+  approval: z.enum(["waiting"]).optional(),
   sort: z.enum(["name", "newest", "updated"]).default("name"),
   page: z.coerce.number().int().min(1).max(10_000).default(1),
 });
@@ -140,7 +142,7 @@ export const staffAgencyFilterSchema = z.object({
 export interface StaffAgency {
   id: string; slug: string; name: string; kind: "mother" | "local"; country: string; city: string; listed: boolean;
   claimed: boolean; businessVerified: boolean; claimable: boolean; archived: boolean; founderAffiliated: boolean;
-  createdAt: Date; updatedAt: Date;
+  website: string | null; createdAt: Date; updatedAt: Date;
 }
 
 export async function searchAgenciesForStaff(db: Db, filter: z.input<typeof staffAgencyFilterSchema>): Promise<{ rows: StaffAgency[]; total: number }> {
@@ -155,6 +157,7 @@ export async function searchAgenciesForStaff(db: Db, filter: z.input<typeof staf
     filter.state === "unclaimed" ? isNull(agencyProfiles.claimedAt) : filter.state === "claimed" ? isNotNull(agencyProfiles.claimedAt) : filter.state === "verified" ? isNotNull(agencyProfiles.businessVerifiedAt) : undefined,
     archivedAt === "active" ? isNull(agencyProfiles.archivedAt) : archivedAt === "archived" ? isNotNull(agencyProfiles.archivedAt) : undefined,
     filter.claimable === "true" ? eq(agencyProfiles.claimable, true) : filter.claimable === "false" ? eq(agencyProfiles.claimable, false) : undefined,
+    filter.approval === "waiting" ? awaitingApproval : undefined,
   );
   const order: SQL[] = sort === "updated" ? [desc(agencyProfiles.updatedAt), asc(agencyProfiles.name)] : sort === "newest" ? [desc(agencyProfiles.createdAt), asc(agencyProfiles.name)] : [asc(agencyProfiles.name), asc(agencyProfiles.id)];
   const columns = {
@@ -162,7 +165,7 @@ export async function searchAgenciesForStaff(db: Db, filter: z.input<typeof staf
     country: agencyProfiles.country, city: agencyProfiles.city, listed: agencyProfiles.listed,
     claimed: sql<boolean>`${agencyProfiles.claimedAt} is not null`, businessVerified: sql<boolean>`${agencyProfiles.businessVerifiedAt} is not null`,
     claimable: agencyProfiles.claimable, archived: sql<boolean>`${agencyProfiles.archivedAt} is not null`,
-    founderAffiliated: agencyProfiles.founderAffiliated, createdAt: agencyProfiles.createdAt, updatedAt: agencyProfiles.updatedAt,
+    founderAffiliated: agencyProfiles.founderAffiliated, website: agencyProfiles.website, createdAt: agencyProfiles.createdAt, updatedAt: agencyProfiles.updatedAt,
   };
   const [rows, [total]] = await Promise.all([
     db.select(columns).from(agencyProfiles).where(where).orderBy(...order).limit(AGENCIES_PER_PAGE).offset((current - 1) * AGENCIES_PER_PAGE),
@@ -326,6 +329,7 @@ export const agencyOperations = [
     handler: ({ db, actor, params, input }) => decideClaim(db, actor, params.id!, input),
   }),
   ...adminAgencyOperations,
+  ...agencyImportOperations,
 ];
 
 /** Staff view. The private part is joined only here. */
